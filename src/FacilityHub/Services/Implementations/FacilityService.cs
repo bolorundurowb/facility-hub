@@ -98,8 +98,9 @@ public class FacilityService(FacilityHubDbContext dbContext) : IFacilityService
             .FirstOrDefaultAsync(x => x.Id == invitationId);
     }
 
-    public async Task<Tenant> SetTenant(Facility facility, User inviter, User? user, string name, string emailAddress,
-        string? phoneNumber, DateOnly startsAt, DateOnly endsAt, DateOnly paidAt)
+    public async Task<(Tenant Tenant, FacilityInvitation? Invitation)> SetTenant(Facility facility, User inviter,
+        User? user, string name, string emailAddress, string? phoneNumber, DateOnly startsAt, DateOnly endsAt,
+        DateOnly paidAt)
     {
         await ExpireOutstandingTenantInvitations(facility.Id);
 
@@ -107,14 +108,15 @@ public class FacilityService(FacilityHubDbContext dbContext) : IFacilityService
         await dbContext.SaveChangesAsync();
 
         // if the tenant doesn't have a user account, invite them
+        FacilityInvitation? invitation = null;
         if (user == null)
-            await InviteContributor(facility, inviter, FacilityInvitationType.FacilityTenant, emailAddress);
+            invitation = await InviteContributor(facility, inviter, FacilityInvitationType.FacilityTenant, emailAddress);
 
-        return tenant;
+        return (tenant, invitation);
     }
 
-    public async Task InviteContributor(Facility facility, User user, FacilityInvitationType invitationType,
-        string emailAddress)
+    public async Task<FacilityInvitation?> InviteContributor(Facility facility, User user,
+        FacilityInvitationType invitationType, string emailAddress)
     {
         var normalizedEmailAddress = emailAddress.Trim().ToLowerInvariant();
         var invitation = await dbContext.FacilityInvitations
@@ -131,7 +133,7 @@ public class FacilityService(FacilityHubDbContext dbContext) : IFacilityService
         }
         else if (invitation.IsClaimed)
         {
-            throw new InvalidOperationException();
+            return null;
         }
         else
         {
@@ -139,6 +141,7 @@ public class FacilityService(FacilityHubDbContext dbContext) : IFacilityService
         }
 
         await dbContext.SaveChangesAsync();
+        return invitation;
     }
 
     public async Task ClaimInvitation(FacilityInvitation invitation, User user)

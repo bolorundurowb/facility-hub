@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Reflection;
 using dotenv.net.Utilities;
 using FacilityHub.Models.Email;
@@ -34,7 +35,9 @@ public static class EmailTemplateHelpers
         return new EmailMessage("Your password has been changed", html);
     }
 
-    public static async Task<EmailMessage> GetFacilityContributorInvitationEmailAsync(string? firstName, string? inviterName, string facilityName, string invitationType)
+    public static async Task<EmailMessage> GetFacilityContributorInvitationEmailAsync(string? firstName,
+        string? inviterName, string facilityName, string invitationType, Guid invitationId, Guid claimToken,
+        DateTimeOffset expiresAt)
     {
         const string templateName = "FacilityContributorInvitation";
         var payload = new
@@ -43,6 +46,10 @@ public static class EmailTemplateHelpers
             InviterName = inviterName ?? "Someone",
             FacilityName = facilityName,
             InvitationType = invitationType,
+            InvitationId = invitationId,
+            ClaimToken = claimToken,
+            ExpiresAt = expiresAt.UtcDateTime.ToString("d MMMM yyyy 'at' HH:mm 'UTC'",
+                CultureInfo.GetCultureInfo("en-GB")),
             AppUrl = FrontendUrl
         };
 

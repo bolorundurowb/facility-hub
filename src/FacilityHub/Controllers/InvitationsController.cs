@@ -1,6 +1,7 @@
 ﻿using FacilityHub.Enums;
 using FacilityHub.Extensions;
 using FacilityHub.Helpers;
+using FacilityHub.Models.Data;
 using FacilityHub.Models.Email;
 using FacilityHub.Models.Request;
 using FacilityHub.Models.Response;
@@ -22,6 +23,7 @@ public class InvitationsController(
     [ProducesResponseType(204)]
     [ProducesResponseType(typeof(GenericRes), 403)]
     [ProducesResponseType(typeof(GenericRes), 404)]
+    [ProducesResponseType(typeof(GenericRes), 409)]
     public Task<IActionResult> InviteManager([FromBody] FacilityInvitationReq req) =>
         InviteContributor(req, FacilityInvitationType.FacilityManager);
 
@@ -29,6 +31,7 @@ public class InvitationsController(
     [ProducesResponseType(204)]
     [ProducesResponseType(typeof(GenericRes), 403)]
     [ProducesResponseType(typeof(GenericRes), 404)]
+    [ProducesResponseType(typeof(GenericRes), 409)]
     public Task<IActionResult> InviteOwner([FromBody] FacilityInvitationReq req) =>
         InviteContributor(req, FacilityInvitationType.FacilityOwner);
 
@@ -53,8 +56,11 @@ public class InvitationsController(
             return Forbidden("You cannot set the tenant of this facility");
 
         var user = await userService.FindByEmail(req.EmailAddress);
-        var tenant = await facilityService.SetTenant(facility, inviter, user, req.Name, req.EmailAddress,
+        var (tenant, invitation) = await facilityService.SetTenant(facility, inviter, user, req.Name, req.EmailAddress,
             req.PhoneNumber, req.StartsAt, req.EndsAt, req.PaidAt);
+
+        if (invitation != null)
+            await SendInvitationEmailAsync(req.EmailAddress, inviter, facility, invitation);
 
         return Created(Mapper.Map<TenantRes>(tenant));
     }
@@ -123,21 +129,32 @@ public class InvitationsController(
         if (!await facilityService.IsOwnerOrManager(userId, facility.Id))
             return Forbidden("You cannot invite people to this facility");
 
-        await facilityService.InviteContributor(facility, user, invitationType, req.EmailAddress);
+        var invitation = await facilityService.InviteContributor(facility, user, invitationType, req.EmailAddress);
 
-        var invitationTypeString = invitationType switch
+        if (invitation == null)
+            return Conflict("This invitation has already been claimed");
+
+        await SendInvitationEmailAsync(req.EmailAddress, user, facility, invitation);
+
+        return NoContent();
+    }
+
+    [NonAction]
+    private async Task SendInvitationEmailAsync(string emailAddress, User inviter, Facility facility,
+        FacilityInvitation invitation)
+    {
+        var invitationTypeString = invitation.Type switch
         {
             FacilityInvitationType.FacilityManager => "Facility Manager",
             FacilityInvitationType.FacilityOwner => "Facility Owner",
             _ => "Facility Tenant"
         };
 
-        var recipient = new EmailRecipient(req.EmailAddress);
+        var recipient = new EmailRecipient(emailAddress);
         var emailMessage = await EmailTemplateHelpers.GetFacilityContributorInvitationEmailAsync(null,
-            user.FullName(), facility.Name, invitationTypeString);
+            inviter.FullName(), facility.Name, invitationTypeString, invitation.Id, invitation.ClaimToken,
+            invitation.ExpiresAt);
         await emailService.SendAsync(recipient, emailMessage);
-
-        return NoContent();
     }
 
     #endregion

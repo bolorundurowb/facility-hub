@@ -82,6 +82,7 @@ Validated ──► RepairScheduled ──► Repaired ──► Closed (tenant 
 - Only the tenant who filed the issue can close it once it is marked repaired.
 - Managers and owners invite contributors, set or replace the tenant, and manage facility documents. A tenant cannot do those things.
 - An invitation can be claimed only by an account whose email address matches the invited address. Replacing a tenant expires any unclaimed tenant invitation for the previous address.
+- Invitation emails include the invitation ID, claim token, expiry time and instructions for claiming. A tenant without an account is sent that email when they are set on a facility. Re-inviting an address that has already claimed the invitation is rejected.
 
 ## Frontend (`src/FacilityHub/ClientApp/`)
 

@@ -7,6 +7,14 @@
                     <br/>
                     <h3>You have been invited to contribute to the facility {{FacilityName}} on FacilityHub as
                         a {{InvitationType}} by {{InviterName}}.</h3>
+                    <h3>To claim this invitation, sign in or create an account with the email address this message was
+                        sent to. Then validate the invitation and claim it using the details below.</h3>
+                    <p>Invitation ID: <b>{{InvitationId}}</b></p>
+                    <p>Claim token: <b>{{ClaimToken}}</b></p>
+                    <p>This invitation expires on {{ExpiresAt}}.</p>
+                    <p>Send a POST request to /api/invitations/{{InvitationId}}/validate and then to
+                        /api/invitations/{{InvitationId}}/claim, with a JSON body of
+                        { "claimToken": "{{ClaimToken}}" }.</p>
                     <h3>Here is the link to get you started on contributing to the facility.</h3>
                     <p style="font-size: 25px; font-weight: bolder;"><b>{{AppUrl}}</b></p>
                 </div>

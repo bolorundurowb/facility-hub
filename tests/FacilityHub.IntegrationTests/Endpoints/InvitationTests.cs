@@ -22,6 +22,7 @@ public class InvitationTests(ApiFixture api) : IntegrationTest(api)
         var email = Assert.Single(Api.Emails.SentTo(invitee.EmailAddress));
         Assert.Contains($"a {emailedRole} by Mary Manager.", email.Content);
         var invitation = await FindInvitationAsync(facilityId, invitee.EmailAddress);
+        AssertInvitationEmailContainsClaimDetails(email.Content, invitation);
         Assert.Equal(storedType, invitation.Type);
         await ValidateAsync(invitation).MessageAsync(200, "Invitation valid");
         await invitee.GetAsync($"/api/facilities/{facilityId}").StatusAsync(404);
@@ -34,7 +35,7 @@ public class InvitationTests(ApiFixture api) : IntegrationTest(api)
     }
 
     [Fact]
-    public async Task Known_defect_invitation_email_does_not_contain_what_is_needed_to_claim_it()
+    public async Task Invitation_email_contains_what_is_needed_to_claim_it()
     {
         var manager = await RegisterAsync();
         var emailAddress = NewEmailAddress();
@@ -44,8 +45,7 @@ public class InvitationTests(ApiFixture api) : IntegrationTest(api)
 
         var email = Assert.Single(Api.Emails.SentTo(emailAddress));
         var invitation = await FindInvitationAsync(facilityId, emailAddress);
-        Assert.DoesNotContain(invitation.Id.ToString(), email.Content);
-        Assert.DoesNotContain(invitation.ClaimToken.ToString(), email.Content);
+        AssertInvitationEmailContainsClaimDetails(email.Content, invitation);
     }
 
     [Fact]
@@ -66,12 +66,21 @@ public class InvitationTests(ApiFixture api) : IntegrationTest(api)
     }
 
     [Fact]
-    public async Task Known_defect_inviting_someone_who_already_claimed_is_a_server_error()
+    public async Task Inviting_someone_who_already_claimed_is_a_conflict()
     {
         var scenario = await CreateScenarioAsync();
+        var invitation = await FindInvitationAsync(scenario.FacilityId, scenario.Owner.EmailAddress);
+        var claimToken = invitation.ClaimToken;
+        var expiresAt = invitation.ExpiresAt;
 
         await InviteAsync(scenario.Manager, "owner", scenario.FacilityId, scenario.Owner.EmailAddress)
-            .StatusAsync(500);
+            .MessageAsync(409, "This invitation has already been claimed");
+
+        var unchanged = await FindInvitationAsync(scenario.FacilityId, scenario.Owner.EmailAddress);
+        Assert.True(unchanged.IsClaimed);
+        Assert.Equal(claimToken, unchanged.ClaimToken);
+        Assert.Equal(expiresAt, unchanged.ExpiresAt);
+        Assert.Single(Api.Emails.SentTo(scenario.Owner.EmailAddress));
     }
 
     [Fact]
@@ -140,6 +149,7 @@ public class InvitationTests(ApiFixture api) : IntegrationTest(api)
         Assert.Equal("2024-12-31", created.Text("endsAt"));
         await tenant.GetAsync($"/api/facilities/{facilityId}").StatusAsync(200);
         Assert.False(await WithDatabase(db => db.FacilityInvitations.AnyAsync(x => x.Facility.Id == facilityId)));
+        Assert.Empty(Api.Emails.SentTo(tenant.EmailAddress));
     }
 
     [Fact]
@@ -179,16 +189,19 @@ public class InvitationTests(ApiFixture api) : IntegrationTest(api)
     }
 
     [Fact]
-    public async Task Known_defect_a_new_tenant_without_an_account_is_not_emailed()
+    public async Task A_new_tenant_without_an_account_is_emailed_an_invitation()
     {
-        var manager = await RegisterAsync();
+        var manager = await RegisterAsync("Mary", "Manager");
         var facilityId = await CreateFacilityAsync(manager);
         var emailAddress = NewEmailAddress();
 
         await SetTenantAsync(manager, facilityId, emailAddress);
 
-        Assert.False((await FindInvitationAsync(facilityId, emailAddress)).IsClaimed);
-        Assert.Empty(Api.Emails.SentTo(emailAddress));
+        var invitation = await FindInvitationAsync(facilityId, emailAddress);
+        Assert.False(invitation.IsClaimed);
+        var email = Assert.Single(Api.Emails.SentTo(emailAddress));
+        Assert.Contains("a Facility Tenant by Mary Manager.", email.Content);
+        AssertInvitationEmailContainsClaimDetails(email.Content, invitation);
     }
 
     [Fact]
@@ -295,4 +308,14 @@ public class InvitationTests(ApiFixture api) : IntegrationTest(api)
     private Task<HttpResponseMessage> ValidateAsync(FacilityInvitation invitation) =>
         Api.CreateClient().SendJsonAsync(HttpMethod.Post, $"/api/invitations/{invitation.Id}/validate",
             new { claimToken = invitation.ClaimToken });
+
+    private static void AssertInvitationEmailContainsClaimDetails(string content, FacilityInvitation invitation)
+    {
+        Assert.Contains(invitation.Id.ToString(), content);
+        Assert.Contains(invitation.ClaimToken.ToString(), content);
+        Assert.Contains("expires on", content);
+        Assert.Contains($"/api/invitations/{invitation.Id}/validate", content);
+        Assert.Contains($"/api/invitations/{invitation.Id}/claim", content);
+        Assert.Contains("claimToken", content);
+    }
 }

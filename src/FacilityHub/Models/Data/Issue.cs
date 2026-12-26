@@ -70,8 +70,13 @@ public class Issue : Entity
         TransitionToStatus(manager, IssueStatus.Validated, notes);
     }
 
+    public bool CanScheduleRepair() => Status is IssueStatus.Validated;
+
     public void ScheduleRepair(User manager, string? notes, string? repairerName, string repairerPhoneNumber)
     {
+        if (!CanScheduleRepair())
+            throw new InvalidOperationException("Only validated issues can be scheduled for repair");
+
         TransitionToStatus(manager, IssueStatus.RepairScheduled, notes);
         Repairer = new ContactInformation(repairerName, repairerPhoneNumber);
     }

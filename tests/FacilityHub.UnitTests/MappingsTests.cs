@@ -95,7 +95,9 @@ public class MappingsTests
     {
         var tenantUser = TestData.User("Grace", "Hopper");
         var issue = TestData.Issue(tenantUser);
-        issue.ScheduleRepair(TestData.User(), null, "Bob", "0900");
+        var manager = TestData.User();
+        issue.Validate(manager, null);
+        issue.ScheduleRepair(manager, null, "Bob", "0900");
 
         var response = _mapper.Map<IssueRes>(issue);
 

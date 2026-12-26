@@ -128,12 +128,17 @@ public class IssueTests(ApiFixture api) : IntegrationTest(api)
         await scenario.Manager.PatchAsync($"{path}/mark-as-repaired", new { })
             .MessageAsync(400, "Issue cannot be marked as repaired");
         await scenario.Tenant.PatchAsync($"{path}/close").MessageAsync(400, "Issue cannot be closed/resolved");
+        await scenario.Manager.PatchAsync($"{path}/schedule-repair", new { })
+            .MessageAsync(400, "Issue cannot be scheduled for repair");
+        Assert.Equal(IssueStatus.Filed, await IssueStatusAsync(issueId));
 
         await scenario.Manager.PatchAsync($"{path}/mark-as-duplicate", new { }).StatusAsync(200);
         await scenario.Manager.PatchAsync($"{path}/mark-as-duplicate", new { })
             .MessageAsync(400, "Issue cannot be marked as a duplicate");
         await scenario.Manager.PatchAsync($"{path}/validate", new { })
             .MessageAsync(400, "Issue cannot be validated");
+        await scenario.Manager.PatchAsync($"{path}/schedule-repair", new { })
+            .MessageAsync(400, "Issue cannot be scheduled for repair");
         Assert.Equal(IssueStatus.Duplicate, await IssueStatusAsync(issueId));
     }
 
@@ -142,6 +147,7 @@ public class IssueTests(ApiFixture api) : IntegrationTest(api)
     {
         var scenario = await CreateScenarioAsync();
         var path = $"/api/issues/{await ReportIssueAsync(scenario.Tenant, scenario.FacilityId)}";
+        await scenario.Manager.PatchAsync($"{path}/validate", new { }).StatusAsync(200);
         await scenario.Manager.PatchAsync($"{path}/schedule-repair", new { }).StatusAsync(200);
         await scenario.Manager.PatchAsync($"{path}/mark-as-repaired", new { }).StatusAsync(200);
 
@@ -150,14 +156,23 @@ public class IssueTests(ApiFixture api) : IntegrationTest(api)
     }
 
     [Fact]
-    public async Task Known_defect_repair_can_be_scheduled_for_a_duplicate_issue()
+    public async Task Repair_can_be_scheduled_only_after_the_issue_is_validated()
     {
         var scenario = await CreateScenarioAsync();
         var issueId = await ReportIssueAsync(scenario.Tenant, scenario.FacilityId);
-        await scenario.Manager.PatchAsync($"/api/issues/{issueId}/mark-as-duplicate", new { }).StatusAsync(200);
+        var path = $"/api/issues/{issueId}";
 
-        await scenario.Manager.PatchAsync($"/api/issues/{issueId}/schedule-repair", new { }).StatusAsync(200);
+        await scenario.Manager.PatchAsync($"{path}/schedule-repair", new { })
+            .MessageAsync(400, "Issue cannot be scheduled for repair");
+        Assert.Equal(IssueStatus.Filed, await IssueStatusAsync(issueId));
 
+        await scenario.Manager.PatchAsync($"{path}/validate", new { }).StatusAsync(200);
+        await scenario.Manager.PatchAsync($"{path}/schedule-repair",
+            new { notes = "Booked", repairerName = "Bob", repairerPhoneNumber = "0900" }).StatusAsync(200);
+        Assert.Equal(IssueStatus.RepairScheduled, await IssueStatusAsync(issueId));
+
+        await scenario.Manager.PatchAsync($"{path}/schedule-repair", new { })
+            .MessageAsync(400, "Issue cannot be scheduled for repair");
         Assert.Equal(IssueStatus.RepairScheduled, await IssueStatusAsync(issueId));
     }
 
@@ -174,6 +189,7 @@ public class IssueTests(ApiFixture api) : IntegrationTest(api)
 
         Assert.Equal(IssueStatus.Filed, await IssueStatusAsync(issueId));
 
+        await scenario.Manager.PatchAsync($"{path}/validate", new { }).StatusAsync(200);
         await scenario.Manager.PatchAsync($"{path}/schedule-repair", new { }).StatusAsync(200);
         await scenario.Manager.PatchAsync($"{path}/mark-as-repaired", new { }).StatusAsync(200);
         await scenario.Tenant.PatchAsync($"{path}/close").StatusAsync(200);

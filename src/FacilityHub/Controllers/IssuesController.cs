@@ -165,6 +165,7 @@ public class IssuesController(
 
     [HttpPatch("{issueId:guid}/schedule-repair")]
     [ProducesResponseType(typeof(IssueRes), 200)]
+    [ProducesResponseType(typeof(GenericRes), 400)]
     [ProducesResponseType(typeof(GenericRes), 404)]
     public async Task<IActionResult> ScheduleRepair(Guid issueId, [FromBody] ReadyToRepairReq req)
     {
@@ -181,6 +182,9 @@ public class IssuesController(
 
         if (!await facilityService.IsOwnerOrManager(userId, issue.Facility.Id))
             return Forbidden("You cannot manage this issue");
+
+        if (!issue.CanScheduleRepair())
+            return BadRequest("Issue cannot be scheduled for repair");
 
         await issueService.ScheduleRepair(issue, user, req.Notes, req.RepairerName, req.RepairerPhoneNumber);
 

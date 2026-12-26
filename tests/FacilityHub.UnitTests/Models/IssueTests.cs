@@ -21,19 +21,20 @@ public class IssueTests
     }
 
     [Theory]
-    [InlineData(IssueStatus.Filed, true, true, false, false)]
-    [InlineData(IssueStatus.Validated, false, false, false, false)]
-    [InlineData(IssueStatus.RepairScheduled, false, false, true, false)]
-    [InlineData(IssueStatus.Repaired, false, false, false, true)]
-    [InlineData(IssueStatus.Closed, false, false, false, false)]
-    [InlineData(IssueStatus.Duplicate, false, false, false, false)]
+    [InlineData(IssueStatus.Filed, true, true, false, false, false)]
+    [InlineData(IssueStatus.Validated, false, false, true, false, false)]
+    [InlineData(IssueStatus.RepairScheduled, false, false, false, true, false)]
+    [InlineData(IssueStatus.Repaired, false, false, false, false, true)]
+    [InlineData(IssueStatus.Closed, false, false, false, false, false)]
+    [InlineData(IssueStatus.Duplicate, false, false, false, false, false)]
     public void Allowed_transitions_depend_on_the_status(IssueStatus status, bool canValidate, bool canMarkAsDuplicate,
-        bool canMarkAsRepaired, bool canClose)
+        bool canScheduleRepair, bool canMarkAsRepaired, bool canClose)
     {
         var issue = IssueInStatus(status);
 
         Assert.Equal(canValidate, issue.CanValidate());
         Assert.Equal(canMarkAsDuplicate, issue.CanMarkAsDuplicate());
+        Assert.Equal(canScheduleRepair, issue.CanScheduleRepair());
         Assert.Equal(canMarkAsRepaired, issue.CanMarkAsRepaired());
         Assert.Equal(canClose, issue.CanClose(_tenantUser));
     }
@@ -67,6 +68,7 @@ public class IssueTests
     public void Nobody_can_close_an_issue_filed_by_a_tenant_without_an_account()
     {
         var issue = TestData.Issue(tenantUser: null);
+        issue.Validate(_manager, null);
         issue.ScheduleRepair(_manager, null, null, null!);
         issue.MarkRepaired(_manager, null);
 
@@ -77,25 +79,27 @@ public class IssueTests
     public void ScheduleRepair_records_the_repairer()
     {
         var issue = TestData.Issue();
+        issue.Validate(_manager, null);
 
         issue.ScheduleRepair(_manager, null, "Bob", "0900");
 
+        Assert.Equal(IssueStatus.RepairScheduled, issue.Status);
         Assert.Equal("Bob", issue.Repairer?.Name);
         Assert.Equal("0900", issue.Repairer?.PhoneNumber);
     }
 
     [Theory]
     [InlineData(IssueStatus.Filed)]
+    [InlineData(IssueStatus.RepairScheduled)]
     [InlineData(IssueStatus.Repaired)]
     [InlineData(IssueStatus.Closed)]
     [InlineData(IssueStatus.Duplicate)]
-    public void Known_defect_repair_can_be_scheduled_from_any_status(IssueStatus status)
+    public void ScheduleRepair_throws_unless_the_issue_is_validated(IssueStatus status)
     {
         var issue = IssueInStatus(status);
 
-        issue.ScheduleRepair(_manager, null, "Bob", "0900");
-
-        Assert.Equal(IssueStatus.RepairScheduled, issue.Status);
+        Assert.Throws<InvalidOperationException>(() => issue.ScheduleRepair(_manager, null, "Bob", "0900"));
+        Assert.Equal(status, issue.Status);
     }
 
     [Fact]
@@ -147,13 +151,16 @@ public class IssueTests
                 issue.MarkAsDuplicate(_manager, null);
                 break;
             case IssueStatus.RepairScheduled:
+                issue.Validate(_manager, null);
                 issue.ScheduleRepair(_manager, null, null, null!);
                 break;
             case IssueStatus.Repaired:
+                issue.Validate(_manager, null);
                 issue.ScheduleRepair(_manager, null, null, null!);
                 issue.MarkRepaired(_manager, null);
                 break;
             case IssueStatus.Closed:
+                issue.Validate(_manager, null);
                 issue.ScheduleRepair(_manager, null, null, null!);
                 issue.MarkRepaired(_manager, null);
                 issue.Close(_tenantUser);

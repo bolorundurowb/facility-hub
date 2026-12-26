@@ -10,10 +10,10 @@ FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 RUN curl -fsSL https://deb.nodesource.com/setup_24.x | bash - && apt-get install -y nodejs && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /src
-COPY ["facilityhub/facilityhub.csproj", "facilityhub/"]
-RUN dotnet restore "facilityhub/facilityhub.csproj"
+COPY ["src/FacilityHub/facilityhub.csproj", "src/FacilityHub/"]
+RUN dotnet restore "src/FacilityHub/facilityhub.csproj"
 COPY . .
-WORKDIR "/src/facilityhub"
+WORKDIR "/src/src/FacilityHub"
 RUN dotnet build "facilityhub.csproj" -c Release -o /app/build
 
 FROM build AS publish

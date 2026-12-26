@@ -1,8 +1,8 @@
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="facilityhub/ClientApp/src/assets/logo/white-transparent.svg">
-    <source media="(prefers-color-scheme: light)" srcset="facilityhub/ClientApp/src/assets/logo/main-transparent.svg">
-    <img alt="Facility Hub logo" src="facilityhub/ClientApp/src/assets/logo/main-transparent.svg" width="120">
+    <source media="(prefers-color-scheme: dark)" srcset="src/FacilityHub/ClientApp/src/assets/logo/white-transparent.svg">
+    <source media="(prefers-color-scheme: light)" srcset="src/FacilityHub/ClientApp/src/assets/logo/main-transparent.svg">
+    <img alt="Facility Hub logo" src="src/FacilityHub/ClientApp/src/assets/logo/main-transparent.svg" width="120">
   </picture>
 </p>
 
@@ -37,8 +37,8 @@ Facility Hub is a free and open-source web application for managing facilities. 
 
 ### Requirements
 
-- The [.NET SDK](https://dotnet.microsoft.com/download) for the target framework in [`facilityhub.csproj`](facilityhub/facilityhub.csproj)
-- A [Node.js](https://nodejs.org/) release supported by the Angular version in [`package.json`](facilityhub/ClientApp/package.json). See the [Angular compatibility table](https://angular.dev/reference/versions).
+- The [.NET SDK](https://dotnet.microsoft.com/download) for the target framework in [`facilityhub.csproj`](src/FacilityHub/facilityhub.csproj)
+- A [Node.js](https://nodejs.org/) release supported by the Angular version in [`package.json`](src/FacilityHub/ClientApp/package.json). See the [Angular compatibility table](https://angular.dev/reference/versions).
 - PostgreSQL with PostGIS, or [Docker](https://www.docker.com/) to run it in a container
 
 ### 1. Clone the repository
@@ -60,7 +60,7 @@ These credentials are for local development only.
 
 ### 3. Add your settings
 
-Copy `facilityhub/.env.example` to `facilityhub/.env` and fill in the values. Git ignores the `.env` file, so your settings stay on your computer.
+Copy `src/FacilityHub/.env.example` to `src/FacilityHub/.env` and fill in the values. Git ignores the `.env` file, so your settings stay on your computer.
 
 | Variable | Purpose | Example |
 | --- | --- | --- |
@@ -79,7 +79,7 @@ You need real Cloudinary and Mailgun accounts only to upload documents and send 
 
 ```sh
 dotnet dev-certs https --trust
-dotnet run --project facilityhub
+dotnet run --project src/FacilityHub
 ```
 
 The first run also installs the web client's packages, so it takes longer. The API applies any outstanding database migrations when it starts.
@@ -89,7 +89,7 @@ The first run also installs the web client's packages, so it takes longer. The A
 | `https://localhost:44485` | Web client |
 | `http://localhost:5276/swagger` | API documentation |
 
-If the web client does not start by itself, run `npm start` in `facilityhub/ClientApp`.
+If the web client does not start by itself, run `npm start` in `src/FacilityHub/ClientApp`.
 
 ## Run with Docker
 
@@ -97,7 +97,7 @@ The image contains both the API and the web client. You need to provide a databa
 
 ```sh
 docker build -t facility-hub .
-docker run --env-file facilityhub/.env -p 8080:80 facility-hub
+docker run --env-file src/FacilityHub/.env -p 8080:80 facility-hub
 ```
 
 Then open `http://localhost:8080`. Inside a container, `localhost` means the container itself. If the database runs on your computer, use `host.docker.internal` as the host name in `DATABASE_URL` with Docker Desktop.
@@ -107,7 +107,7 @@ Use HTTPS in front of the container for any public deployment.
 ## Project structure
 
 ```text
-facilityhub/
+src/FacilityHub/
   ClientApp/      Angular web client
   Controllers/    API endpoints
   DataContext/    Entity Framework Core context and configuration

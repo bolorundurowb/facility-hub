@@ -21,10 +21,10 @@ jobs:
         with:
           node-version: "24"
           cache: "npm"
-          cache-dependency-path: facilityhub/ClientApp/package-lock.json
+          cache-dependency-path: src/FacilityHub/ClientApp/package-lock.json
 
       - name: Install Node.js dependencies and build frontend
-        working-directory: facilityhub/ClientApp
+        working-directory: src/FacilityHub/ClientApp
         run: |
           npm ci
           npm run build

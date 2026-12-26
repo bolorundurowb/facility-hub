@@ -9,7 +9,7 @@ Browser (Angular 17 + CoreUI + Leaflet)
         │
         │  HTTPS / JSON + JWT Bearer
         ▼
-ASP.NET Core API (facilityhub/)
+ASP.NET Core API (src/FacilityHub/)
   ├── Controllers        HTTP endpoints, auth and request routing
   ├── Validators         FluentValidation request checks
   ├── Services           Business logic and external integrations
@@ -22,7 +22,7 @@ ASP.NET Core API (facilityhub/)
         └──► Sentry                 (optional error monitoring)
 ```
 
-## Backend (`facilityhub/`)
+## Backend (`src/FacilityHub/`)
 
 ### Entry point and pipeline
 
@@ -80,7 +80,7 @@ Validated ──► RepairScheduled ──► Repaired ──► Closed (tenant 
 - Managers validate a freshly filed issue (or mark it as a duplicate), schedule a repair with repairer contact details, and mark it as repaired.
 - Only the tenant who filed the issue can close it once it is marked repaired.
 
-## Frontend (`facilityhub/ClientApp/`)
+## Frontend (`src/FacilityHub/ClientApp/`)
 
 The web client is an Angular 17 application styled with CoreUI and Quicksand typography, using Leaflet (`@asymmetrik/ngx-leaflet`) to display facility locations on maps.
 

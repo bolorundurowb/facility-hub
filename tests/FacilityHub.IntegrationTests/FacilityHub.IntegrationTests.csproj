@@ -24,7 +24,7 @@
     </ItemGroup>
 
     <ItemGroup>
-        <ProjectReference Include="..\..\facilityhub\facilityhub.csproj" />
+        <ProjectReference Include="..\..\src\FacilityHub\facilityhub.csproj" />
     </ItemGroup>
 
     <ItemGroup>

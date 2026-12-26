@@ -51,7 +51,7 @@ dotnet build
 Build the web client:
 
 ```sh
-cd facilityhub/ClientApp
+cd src/FacilityHub/ClientApp
 npm ci
 npm run build
 ```

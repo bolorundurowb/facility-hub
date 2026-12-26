@@ -1,5 +1,5 @@
 using FacilityHub.Models.Request;
-using FacilityHub.Models.Validators;
+using FacilityHub.Validators;
 using FluentValidation.TestHelper;
 
 namespace FacilityHub.UnitTests.Validators;

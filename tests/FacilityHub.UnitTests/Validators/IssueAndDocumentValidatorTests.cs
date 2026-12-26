@@ -1,6 +1,6 @@
 using FacilityHub.Enums;
 using FacilityHub.Models.Request;
-using FacilityHub.Models.Validators;
+using FacilityHub.Validators;
 using FluentValidation.TestHelper;
 using Microsoft.AspNetCore.Http;
 

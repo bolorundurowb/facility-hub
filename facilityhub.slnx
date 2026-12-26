@@ -3,5 +3,5 @@
     <Project Path="tests/FacilityHub.IntegrationTests/FacilityHub.IntegrationTests.csproj" />
     <Project Path="tests/FacilityHub.UnitTests/FacilityHub.UnitTests.csproj" />
   </Folder>
-  <Project Path="facilityhub/facilityhub.csproj" />
+  <Project Path="src/FacilityHub/facilityhub.csproj" />
 </Solution>

@@ -12,8 +12,8 @@ Run these from the repository root unless stated otherwise.
 | Run the API and web client | `dotnet run --project facilityhub` |
 | Run one test project | `dotnet test <path-to-project>` |
 | Add a migration | `dotnet ef migrations add <Name> --project facilityhub` |
-| Install web client packages | `npm ci` in `facilityhub/ClientApp` |
-| Build the web client | `npm run build` in `facilityhub/ClientApp` |
+| Install web client packages | `npm ci` in `src/FacilityHub/ClientApp` |
+| Build the web client | `npm run build` in `src/FacilityHub/ClientApp` |
 
 - A Debug build runs `npm install` when `ClientApp/node_modules` is missing. Use `-c Release` to build only the API.
 - `dotnet publish` always builds the web client as well.
@@ -21,7 +21,7 @@ Run these from the repository root unless stated otherwise.
 
 ## Where things belong
 
-| Path under `facilityhub/` | Responsibility |
+| Path under `src/FacilityHub/` | Responsibility |
 | --- | --- |
 | `Controllers/` | HTTP concerns only: find the caller, call services, return a response |
 | `Services/Interfaces`, `Services/Implementations` | Business operations, database queries and external services |
@@ -55,7 +55,7 @@ Run these from the repository root unless stated otherwise.
 
 ## Configuration
 
-Settings come from environment variables or `facilityhub/.env`. When you add one, update `.env.example` and the table in the README. Never commit or print real credentials, and never call the live Mailgun, Cloudinary or Sentry services from a test.
+Settings come from environment variables or `src/FacilityHub/.env`. When you add one, update `.env.example` and the table in the README. Never commit or print real credentials, and never call the live Mailgun, Cloudinary or Sentry services from a test.
 
 ## Style
 

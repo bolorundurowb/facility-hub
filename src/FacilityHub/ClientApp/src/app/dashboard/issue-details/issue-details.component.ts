@@ -21,6 +21,9 @@ interface TransitionIssuePayload {
   notes?: string;
   repairerName?: string;
   repairerPhoneNumber?: string;
+  scheduledRepairDate?: string;
+  scheduledRepairStartTime?: string;
+  scheduledRepairEndTime?: string;
 }
 
 interface IssueEntryRes {
@@ -190,7 +193,8 @@ export class IssueDetailsComponent implements OnInit {
     this.isTransitioning = true;
 
     try {
-      const response = await this.issueService.transition(this.issueId!, this.getTransitionStatus()!, this.transitionPayload);
+      const response = await this.issueService.transition(this.issueId!, this.getTransitionStatus()!,
+        this.scheduleRepairPayload());
 
       this.dismissTransitionModal();
       this.notificationService.showSuccess('Issue status successfully updated');
@@ -281,6 +285,71 @@ export class IssueDetailsComponent implements OnInit {
     } finally {
       this.isTransitioning = false;
     }
+  }
+
+  scheduledRepairWindow(): string {
+    const issue = this.issue;
+    if (!issue?.scheduledRepairDate) {
+      return '';
+    }
+
+    const date = this.formatRepairDate(issue.scheduledRepairDate);
+    const start = this.formatRepairTime(issue.scheduledRepairDate, issue.scheduledRepairStartTime);
+    const end = this.formatRepairTime(issue.scheduledRepairDate, issue.scheduledRepairEndTime);
+
+    if (start && end) {
+      return `${date}, ${start} to ${end}`;
+    }
+
+    if (start) {
+      return `${date} from ${start}`;
+    }
+
+    if (end) {
+      return `${date} until ${end}`;
+    }
+
+    return date;
+  }
+
+  private scheduleRepairPayload(): TransitionIssuePayload {
+    const payload: TransitionIssuePayload = { ...this.transitionPayload };
+
+    if (!payload.scheduledRepairDate) {
+      delete payload.scheduledRepairDate;
+    }
+
+    if (!payload.scheduledRepairStartTime) {
+      delete payload.scheduledRepairStartTime;
+    }
+
+    if (!payload.scheduledRepairEndTime) {
+      delete payload.scheduledRepairEndTime;
+    }
+
+    return payload;
+  }
+
+  private formatRepairDate(value: string): string {
+    return new Intl.DateTimeFormat('en-GB', {
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric',
+      timeZone: 'UTC'
+    }).format(new Date(`${value}T00:00:00Z`));
+  }
+
+  private formatRepairTime(date: string, time?: string): string | undefined {
+    if (!time) {
+      return undefined;
+    }
+
+    return new Intl.DateTimeFormat('en-GB', {
+      hour: 'numeric',
+      minute: '2-digit',
+      hour12: true,
+      timeZone: 'UTC'
+    }).format(new Date(`${date}T${time}Z`));
   }
 
   private getTransitionStatus(): IssueTransitions | null {

@@ -119,9 +119,11 @@ public class IssueService(FacilityHubDbContext dbContext) : IIssueService
     }
 
     public async Task ScheduleRepair(Issue issue, User manager, string? notes, string? repairerName,
-        string? repairerPhoneNumber)
+        string? repairerPhoneNumber, DateOnly? scheduledRepairDate, TimeOnly? scheduledRepairStartTime,
+        TimeOnly? scheduledRepairEndTime)
     {
-        issue.ScheduleRepair(manager, notes, repairerName, repairerPhoneNumber);
+        issue.ScheduleRepair(manager, notes, repairerName, repairerPhoneNumber, scheduledRepairDate,
+            scheduledRepairStartTime, scheduledRepairEndTime);
         await dbContext.SaveChangesAsync();
     }
 

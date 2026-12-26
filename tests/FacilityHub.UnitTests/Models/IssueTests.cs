@@ -88,6 +88,25 @@ public class IssueTests
         issue.Repairer.VerifyNullable().NotBeNull();
         issue.Repairer!.Name.Must().Be("Bob");
         issue.Repairer.PhoneNumber.Must().Be("0900");
+        issue.ScheduledRepairDate.VerifyNullable().BeNull();
+        issue.ScheduledRepairStartTime.VerifyNullable().BeNull();
+        issue.ScheduledRepairEndTime.VerifyNullable().BeNull();
+    }
+
+    [Fact]
+    public void ScheduleRepairRecordsTheWindow()
+    {
+        var issue = TestData.Issue();
+        issue.Validate(_manager, null);
+        var date = new DateOnly(2026, 12, 28);
+        var start = new TimeOnly(9, 0);
+        var end = new TimeOnly(12, 0);
+
+        issue.ScheduleRepair(_manager, null, "Bob", "0900", date, start, end);
+
+        issue.ScheduledRepairDate.Must().Be(date);
+        issue.ScheduledRepairStartTime.Must().Be(start);
+        issue.ScheduledRepairEndTime.Must().Be(end);
     }
 
     [Theory]

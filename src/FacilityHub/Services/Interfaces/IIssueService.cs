@@ -23,7 +23,8 @@ public interface IIssueService
 
     Task MarkAsValidated(Issue issue, User manager, string? notes);
 
-    Task ScheduleRepair(Issue issue, User manager, string? notes, string? repairerName, string? repairerPhoneNumber);
+    Task ScheduleRepair(Issue issue, User manager, string? notes, string? repairerName, string? repairerPhoneNumber,
+        DateOnly? scheduledRepairDate, TimeOnly? scheduledRepairStartTime, TimeOnly? scheduledRepairEndTime);
 
     Task MarkAsDuplicate(Issue issue, User manager, string? notes);
 

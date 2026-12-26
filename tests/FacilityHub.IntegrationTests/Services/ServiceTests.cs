@@ -56,6 +56,7 @@ public class ServiceTests(ApiFixture api) : IntegrationTest(api)
             await StatisticsAsync(scenario.Owner));
 
         var path = $"/api/issues/{filedId}";
+        await scenario.Manager.PatchAsync($"{path}/validate", new { }).StatusAsync(200);
         await scenario.Manager.PatchAsync($"{path}/schedule-repair", new { }).StatusAsync(200);
         await scenario.Manager.PatchAsync($"{path}/mark-as-repaired", new { }).StatusAsync(200);
         await scenario.Tenant.PatchAsync($"{path}/close").StatusAsync(200);

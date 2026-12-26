@@ -1,5 +1,5 @@
 import { Component, OnInit, ChangeDetectionStrategy } from '@angular/core';
-import { DocumentRes, DocumentUploadPayload, IssueRes, IssueStatus, IssueTransitions } from '../../models';
+import { DocumentRes, DocumentUploadPayload, IssueCommentRes, IssueRes, IssueStatus, IssueTransitions } from '../../models';
 import { Title } from '@angular/platform-browser';
 import { ActivatedRoute } from '@angular/router';
 import { Location } from '@angular/common';
@@ -57,6 +57,10 @@ export class IssueDetailsComponent implements OnInit {
   isTenant = true;
   documents: Array<DocumentRes> = [];
   logs: Array<IssueEntryRes> = [];
+  comments: Array<IssueCommentRes> = [];
+  commentBody = '';
+  isAddingComment = false;
+  commentError?: string;
 
   hasError = false;
   errorMessage?: string;
@@ -94,6 +98,7 @@ export class IssueDetailsComponent implements OnInit {
       this.issue = await this.issueService.getOne(issueId);
       this.documents = await this.issueService.getOneDocuments(issueId);
       this.logs = await this.issueService.getOneLogs(issueId);
+      this.comments = await this.issueService.getOneComments(issueId);
 
       this.issueId = issueId;
       this.isTenant = this.issue?.filerUserId === this.authService.getUser().id;
@@ -104,6 +109,27 @@ export class IssueDetailsComponent implements OnInit {
 
   goBack() {
     this.location.back();
+  }
+
+  async addComment() {
+    const body = this.commentBody.trim();
+    if (!body) {
+      return;
+    }
+
+    this.isAddingComment = true;
+    this.commentError = undefined;
+
+    try {
+      const comment = await this.issueService.addComment(this.issueId!, body);
+      this.comments = [...this.comments, comment];
+      this.commentBody = '';
+      this.notificationService.showSuccess('Comment added');
+    } catch (e) {
+      this.commentError = e as string;
+    } finally {
+      this.isAddingComment = false;
+    }
   }
 
   showDocumentModal() {

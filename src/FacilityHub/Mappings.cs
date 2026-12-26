@@ -35,6 +35,10 @@ public class Mappings : IRegister
             .Map(x => x.Latitude, y => y.Y)
             .Compile();
 
+        config.NewConfig<IssueComment, IssueCommentRes>()
+            .Map(x => x.AuthorName, y => y.Author == null ? null : y.Author.FullName())
+            .Compile();
+
         config.NewConfig<Issue, IssueRes>()
             .AfterMapping((model, vm) =>
             {

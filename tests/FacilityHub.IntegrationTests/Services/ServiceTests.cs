@@ -110,12 +110,15 @@ public class ServiceTests(ApiFixture api) : IntegrationTest(api)
         var issueId = await ReportIssueAsync(scenario.Tenant, scenario.FacilityId);
         var document = await scenario.Tenant.UploadAsync($"/api/issues/{issueId}/documents", "leak.jpg")
             .JsonAsync(201);
+        await scenario.Tenant.PostAsync($"/api/issues/{issueId}/comments", new { body = "Any news?" })
+            .StatusAsync(201);
 
         (await WithService((IIssueService x) => x.FindById(userId, issueId)) is not null).Must().Be(hasAccess);
         ((await WithService((IIssueService x) => x.GetAll(userId))).Count == 1).Must().Be(hasAccess);
         ((await WithService((IIssueService x) => x.GetAllForFacility(userId, scenario.FacilityId))).Count == 1)
             .Must().Be(hasAccess);
         ((await WithService((IIssueService x) => x.GetLogs(userId, issueId))).Count == 1).Must().Be(hasAccess);
+        ((await WithService((IIssueService x) => x.GetComments(userId, issueId))).Count == 1).Must().Be(hasAccess);
         ((await WithService((IIssueService x) => x.GetAllDocuments(userId, issueId))).Count == 1).Must()
             .Be(hasAccess);
         (await WithService((IIssueService x) => x.FindDocument(userId, issueId, document.Id())) is not null).Must()

@@ -47,7 +47,7 @@ All API controllers inherit from `ApiController` and map cleanly to the main dom
 | `UsersController` | Current user profile and password updates |
 | `FacilitiesController` | Creating and viewing facilities, managing tenants, documents and facility-scoped issues |
 | `InvitationsController` | Sending and responding to owner, manager and tenant invitations |
-| `IssuesController` | Viewing issues and transitioning issue status |
+| `IssuesController` | Viewing issues, transitioning issue status, and listing or adding comments |
 | `StatisticsController` | Dashboard summary counts for the signed-in user |
 
 ### Services
@@ -60,12 +60,12 @@ Business logic lives behind interfaces in `Services/Interfaces/` with implementa
 
 ### Data model
 
-`FacilityHubDbContext` configures six main tables (`Users`, `Facilities`, `FacilityInvitations`, `Tenants`, `Issues`, `Documents`), using `uuid-ossp` for UUID primary keys and `DateTimeOffsetConverter` to store timestamps consistently.
+`FacilityHubDbContext` configures seven main tables (`Users`, `Facilities`, `FacilityInvitations`, `Tenants`, `Issues`, `IssueComments`, `Documents`), using `uuid-ossp` for UUID primary keys and `DateTimeOffsetConverter` to store timestamps consistently.
 
 - **User and Facility:** a user can own many facilities (`Owned`) and manage many facilities (`Managed`) through many-to-many relationships. Facilities store geographic coordinates using PostGIS / NetTopologySuite.
 - **Tenant and TenancyHistory:** a facility can have an active `Tenant` (linked to a `User` once an invitation is accepted) along with tenancy start/end dates and historical records.
 - **Document:** metadata and Cloudinary references attached to facilities or issues.
-- **Issue:** each issue has a short 8-character `Code`, description, location, optional remedial action, attached `Documents`, optional `Repairer` contact details, and an append-only `Log` (`IssueLogEntry`) recording every status change.
+- **Issue:** each issue has a short 8-character `Code`, description, location, optional remedial action, attached `Documents`, optional `Repairer` contact details, an append-only `Log` (`IssueLogEntry`) recording every status change, and `IssueComment` entries for conversation that does not change the status.
 
 ### Issue lifecycle
 
@@ -92,7 +92,7 @@ It is split into three routed feature modules:
 
 - **`public/`:** landing page and public navigation.
 - **`auth/`:** sign-in, registration, forgot-password and password-reset flows.
-- **`dashboard/`:** authenticated workspace containing the summary dashboard, facilities list and details (map, tenant info, documents, issue reporting), issues list and details (status transitions and activity log), and user profile.
+- **`dashboard/`:** authenticated workspace containing the summary dashboard, facilities list and details (map, tenant info, documents, issue reporting), issues list and details (status transitions, comments and activity log), and user profile.
 
 Cross-cutting behaviour lives in `app/interceptors/` and `app/services/`:
 

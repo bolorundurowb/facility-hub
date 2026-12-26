@@ -47,6 +47,30 @@ public class IssueAndDocumentValidatorTests
     }
 
     [Fact]
+    public void CommentAcceptsTextAtTheMaximumLength()
+    {
+        new AddIssueCommentReqValidator()
+            .TestValidate(new AddIssueCommentReq { Body = new string('c', 4096) })
+            .ShouldNotHaveAnyValidationErrors();
+    }
+
+    [Fact]
+    public void CommentRejectsEmptyOrOverlongText()
+    {
+        new AddIssueCommentReqValidator()
+            .TestValidate(new AddIssueCommentReq())
+            .ShouldHaveValidationErrorFor(x => x.Body);
+
+        new AddIssueCommentReqValidator()
+            .TestValidate(new AddIssueCommentReq { Body = "   " })
+            .ShouldHaveValidationErrorFor(x => x.Body);
+
+        new AddIssueCommentReqValidator()
+            .TestValidate(new AddIssueCommentReq { Body = new string('c', 4097) })
+            .ShouldHaveValidationErrorFor(x => x.Body);
+    }
+
+    [Fact]
     public void ReportIssueRejectsATimeInTheFuture()
     {
         var request = IssueRequest();

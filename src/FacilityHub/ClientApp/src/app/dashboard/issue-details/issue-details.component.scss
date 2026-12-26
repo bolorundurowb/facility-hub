@@ -24,3 +24,32 @@
     }
   }
 }
+
+.comments {
+  margin-bottom: 1.5rem;
+}
+
+.comment {
+  margin-bottom: 1rem;
+  padding: 0.75rem 0.5rem;
+  border-bottom: 1px solid #d8dbe0;
+}
+
+.comment-meta {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 0.35rem;
+  font-weight: bold;
+  font-size: 0.9rem;
+}
+
+.comment-body {
+  white-space: pre-wrap;
+  font-size: 1rem;
+}
+
+.comment-form {
+  margin-top: 1rem;
+  margin-bottom: 1.5rem;
+}

@@ -135,6 +135,44 @@ public class IssuesController(
         return Ok(logs);
     }
 
+    [HttpGet("{issueId:guid}/comments")]
+    [ProducesResponseType(typeof(List<IssueCommentRes>), 200)]
+    [ProducesResponseType(typeof(GenericRes), 404)]
+    public async Task<IActionResult> GetComments(Guid issueId)
+    {
+        var userId = User.GetCallerId();
+        var issue = await issueService.FindById(userId, issueId);
+
+        if (issue == null)
+            return NotFound("Issue not found");
+
+        var comments = await issueService.GetComments(userId, issueId);
+
+        return Ok(Mapper.Map<List<IssueCommentRes>>(comments));
+    }
+
+    [HttpPost("{issueId:guid}/comments")]
+    [ProducesResponseType(typeof(IssueCommentRes), 201)]
+    [ProducesResponseType(typeof(GenericRes), 403)]
+    [ProducesResponseType(typeof(GenericRes), 404)]
+    public async Task<IActionResult> AddComment(Guid issueId, [FromBody] AddIssueCommentReq req)
+    {
+        var userId = User.GetCallerId();
+        var user = await userService.FindById(userId);
+
+        if (user == null)
+            return Forbidden("User account not found");
+
+        var issue = await issueService.FindById(userId, issueId);
+
+        if (issue == null)
+            return NotFound("Issue not found");
+
+        var comment = await issueService.AddComment(issue, user, req.Body);
+
+        return Created(Mapper.Map<IssueCommentRes>(comment));
+    }
+
     [HttpPatch("{issueId:guid}/validate")]
     [ProducesResponseType(typeof(IssueRes), 200)]
     [ProducesResponseType(typeof(GenericRes), 400)]

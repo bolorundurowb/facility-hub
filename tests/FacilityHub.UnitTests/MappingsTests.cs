@@ -127,6 +127,21 @@ public class MappingsTests
     }
 
     [Fact]
+    public void CommentMapsTheAuthorsFullName()
+    {
+        var author = TestData.User("Grace", "Hopper");
+        var issue = TestData.Issue(author);
+        var comment = issue.AddComment(author, "Please call before visiting.");
+
+        var response = _mapper.Map<IssueCommentRes>(comment);
+
+        response.Id.Must().Be(comment.Id);
+        response.Body.Must().Be("Please call before visiting.");
+        response.AuthorName.Must().Be("Grace Hopper");
+        response.CreatedAt.Must().Be(comment.CreatedAt);
+    }
+
+    [Fact]
     public void DocumentMapsTheCreatorsFullNameWhenKnown()
     {
         var withCreator = new Document("lease.pdf", DocumentType.TenancyAgreement, 42, "external-1",

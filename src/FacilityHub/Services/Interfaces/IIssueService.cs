@@ -32,4 +32,8 @@ public interface IIssueService
     Task MarkAsResolved(Issue issue, User tenantUser);
 
     Task<List<IssueLogEntry>> GetLogs(Guid userId, Guid issueId);
+
+    Task<List<IssueComment>> GetComments(Guid userId, Guid issueId);
+
+    Task<IssueComment> AddComment(Issue issue, User author, string body);
 }

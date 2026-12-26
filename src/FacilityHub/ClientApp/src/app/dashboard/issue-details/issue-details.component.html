@@ -168,6 +168,51 @@
       </c-container>
       <c-container>
         <c-header>
+          <h5>Comments</h5>
+        </c-header>
+        @if (!comments.length) {
+          <c-callout color="success">
+            No comments have been added to this issue.
+          </c-callout>
+        }
+        @if (comments.length) {
+          <div class="comments">
+            @for (comment of comments; track comment.id) {
+              <div class="comment">
+                <div class="comment-meta">
+                  <span>{{ comment.authorName || 'Unknown' }}</span>
+                  <span>{{ comment.createdAt | date : 'MMM d, y h:mma' }}</span>
+                </div>
+                <div class="comment-body">{{ comment.body }}</div>
+              </div>
+            }
+          </div>
+        }
+        <form cForm class="comment-form">
+          @if (commentError) {
+            <c-alert color="danger">
+              {{ commentError }}
+            </c-alert>
+          }
+          <div class="mb-3">
+            <label cLabel>Add a comment</label>
+            <textarea cFormControl
+              rows="3"
+              name="issue-comment"
+              [(ngModel)]="commentBody"></textarea>
+          </div>
+          <button cButton
+            type="button"
+            color="primary"
+            [disabled]="isAddingComment || !commentBody.trim()"
+            (click)="addComment()">
+            <svg [cIcon]="icons.cilNoteAdd"></svg>
+            Add Comment
+          </button>
+        </form>
+      </c-container>
+      <c-container>
+        <c-header>
           <h5>Logs</h5>
         </c-header>
         @if (!logs.length) {

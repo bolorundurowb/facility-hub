@@ -109,6 +109,7 @@ public class IssueTests(ApiFixture api) : IntegrationTest(api)
 
         await scenario[role].GetAsync($"/api/issues/{issueId}").StatusAsync(200);
         await scenario[role].GetAsync($"/api/issues/{issueId}/logs").StatusAsync(200);
+        await scenario[role].GetAsync($"/api/issues/{issueId}/comments").StatusAsync(200);
         (await scenario[role].GetAsync("/api/issues").JsonAsync(200)).Ids().Must().BeSequenceEqual([issueId]);
     }
 
@@ -124,6 +125,9 @@ public class IssueTests(ApiFixture api) : IntegrationTest(api)
         (await scenario.Stranger.GetAsync($"{path}/documents").JsonAsync(200)).Ids().Must().BeEmpty();
         await scenario.Stranger.GetAsync(path).MessageAsync(404, "Issue not found");
         await scenario.Stranger.GetAsync($"{path}/logs").StatusAsync(404);
+        await scenario.Stranger.GetAsync($"{path}/comments").MessageAsync(404, "Issue not found");
+        await scenario.Stranger.PostAsync($"{path}/comments", new { body = "Can I help?" })
+            .MessageAsync(404, "Issue not found");
         await scenario.Stranger.UploadAsync($"{path}/documents", "leak.jpg").StatusAsync(404);
         foreach (var action in new[]
                      { "validate", "schedule-repair", "mark-as-duplicate", "mark-as-repaired", "close" })
@@ -252,12 +256,80 @@ public class IssueTests(ApiFixture api) : IntegrationTest(api)
     }
 
     [Fact]
+    public async Task ParticipantsCanCommentWithoutChangingTheIssueStatus()
+    {
+        var scenario = await CreateScenarioAsync();
+        var issueId = await ReportIssueAsync(scenario.Tenant, scenario.FacilityId);
+        var path = $"/api/issues/{issueId}";
+
+        var tenantComment = await scenario.Tenant.PostAsync($"{path}/comments",
+            new { body = "The leak started this morning." }).JsonAsync(201);
+        tenantComment.Text("body").Must().Be("The leak started this morning.");
+        tenantComment.Text("authorName").Must().Be("Tara Tenant");
+        tenantComment.GetProperty("createdAt").GetDateTimeOffset()
+            .Must().BeWithin(TimeSpan.FromMinutes(1), DateTimeOffset.UtcNow);
+
+        await scenario.Manager.PostAsync($"{path}/comments", new { body = "We will send a plumber." })
+            .StatusAsync(201);
+        await scenario.Owner.PostAsync($"{path}/comments", new { body = "Please share access times." })
+            .StatusAsync(201);
+
+        var comments = (await scenario.Tenant.GetAsync($"{path}/comments").JsonAsync(200))
+            .EnumerateArray().ToArray();
+        comments.Select(x => (x.Text("authorName"), x.Text("body"))).Must().BeSequenceEqual(
+        [
+            ("Tara Tenant", "The leak started this morning."),
+            ("Mary Manager", "We will send a plumber."),
+            ("Olu Owner", "Please share access times.")
+        ]);
+        comments.Select(x => x.GetProperty("createdAt").GetDateTimeOffset())
+            .Must().BeSequenceEqual(comments.Select(x => x.GetProperty("createdAt").GetDateTimeOffset())
+                .OrderBy(x => x));
+
+        (await scenario.Manager.GetAsync($"{path}/comments").JsonAsync(200)).Ids()
+            .Must().BeSequenceEqual(comments.Select(x => x.Id()));
+        (await IssueStatusAsync(issueId)).Must().Be(IssueStatus.Filed);
+        (await scenario.Tenant.GetAsync($"{path}/logs").JsonAsync(200)).EnumerateArray().Must().HaveCount(1);
+    }
+
+    [Fact]
+    public async Task CommentIsValidated()
+    {
+        var scenario = await CreateScenarioAsync();
+        var path = $"/api/issues/{await ReportIssueAsync(scenario.Tenant, scenario.FacilityId)}/comments";
+
+        (await scenario.Tenant.PostAsync(path, new { body = "" }).InvalidFieldsAsync())
+            .Must().BeSequenceEqual(["Body"]);
+        (await scenario.Manager.PostAsync(path, new { body = new string('c', 4097) }).InvalidFieldsAsync())
+            .Must().BeSequenceEqual(["Body"]);
+        (await scenario.Tenant.GetAsync(path).JsonAsync(200)).Ids().Must().BeEmpty();
+    }
+
+    [Fact]
+    public async Task PreviousTenantCanCommentOnIssuesTheyFiledButTheNewTenantCannot()
+    {
+        var scenario = await CreateScenarioAsync();
+        var issueId = await ReportIssueAsync(scenario.Tenant, scenario.FacilityId);
+        var path = $"/api/issues/{issueId}/comments";
+        var newTenant = await RegisterAsync("Nina", "Newtenant");
+        await SetTenantAsync(scenario.Manager, scenario.FacilityId, newTenant.EmailAddress);
+
+        await scenario.Tenant.PostAsync(path, new { body = "I still need an update." }).StatusAsync(201);
+        (await scenario.Tenant.GetAsync(path).JsonAsync(200)).EnumerateArray().Must().HaveCount(1);
+
+        await newTenant.GetAsync(path).MessageAsync(404, "Issue not found");
+        await newTenant.PostAsync(path, new { body = "Is this mine now?" })
+            .MessageAsync(404, "Issue not found");
+    }
+
+    [Fact]
     public async Task ChangingAnIssueIsForbiddenWhenTheAccountNoLongerExists()
     {
         var user = await RegisterDeletedUserAsync();
         var path = $"/api/issues/{Guid.NewGuid()}";
 
         await user.GetAsync($"{path}/logs").StatusAsync(403);
+        await user.PostAsync($"{path}/comments", new { body = "Still here?" }).StatusAsync(403);
         await user.UploadAsync($"{path}/documents", "leak.jpg").StatusAsync(403);
         foreach (var action in new[]
                      { "validate", "schedule-repair", "mark-as-duplicate", "mark-as-repaired", "close" })

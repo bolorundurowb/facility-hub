@@ -162,6 +162,32 @@ public class IssueService(FacilityHubDbContext dbContext) : IIssueService
             .ToList();
     }
 
+    public async Task<List<IssueComment>> GetComments(Guid userId, Guid issueId)
+    {
+        var managedFacilityIds = await GetManagedFacilityIds(userId);
+        return await dbContext.IssueComments
+            .AsNoTracking()
+            .Include(x => x.Author)
+            .Where(x => x.Issue.Id == issueId)
+            .Where(x =>
+                // you are referenced in the issue
+                x.Issue.FiledBy.User!.Id == userId
+                // or you manage the facility the report is on
+                || managedFacilityIds.Contains(x.Issue.Facility.Id)
+            )
+            .OrderBy(x => x.CreatedAt)
+            .ThenBy(x => x.Id)
+            .ToListAsync();
+    }
+
+    public async Task<IssueComment> AddComment(Issue issue, User author, string body)
+    {
+        var comment = issue.AddComment(author, body);
+        await dbContext.SaveChangesAsync();
+
+        return comment;
+    }
+
     #region Private Helpers
 
     private Task<List<Guid>> GetManagedFacilityIds(Guid userId) => dbContext.Facilities

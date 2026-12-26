@@ -135,6 +135,25 @@ public class IssueTests
         issue.Log[^1].Notes.Must().Be("Transitioned By: Ada Lovelace\nConfirmed");
     }
 
+    [Fact]
+    public void AddingACommentDoesNotChangeTheStatusOrTheLog()
+    {
+        var issue = TestData.Issue(_tenantUser);
+        var status = issue.Status;
+        var logCount = issue.Log.Count;
+
+        var comment = issue.AddComment(_tenantUser, "  The leak is worse at night.  ");
+
+        comment.Body.Must().Be("The leak is worse at night.");
+        comment.Author.Must().Be(_tenantUser);
+        comment.Issue.Must().Be(issue);
+        comment.CreatedAt.Must().BeWithin(TimeSpan.FromMinutes(1), DateTimeOffset.UtcNow);
+        issue.Comments.Must().HaveCount(1);
+        issue.Comments.Single().Must().Be(comment);
+        issue.Status.Must().Be(status);
+        issue.Log.Must().HaveCount(logCount);
+    }
+
     private Issue IssueInStatus(IssueStatus status)
     {
         var issue = TestData.Issue(_tenantUser);

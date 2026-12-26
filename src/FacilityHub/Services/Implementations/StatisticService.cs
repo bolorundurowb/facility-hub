@@ -22,8 +22,8 @@ public class StatisticService(FacilityHubDbContext dbContext) : IStatisticServic
             x.Facility.Managers.Any(y => y.Id == userId) || x.Facility.Owners.Any(y => y.Id == userId)).CountAsync();
         var issuesResolved = await issQuery.Where(x =>
             (x.Status == IssueStatus.Closed || x.Status == IssueStatus.Duplicate)
-            && x.Facility.Managers.Any(y => y.Id == userId)
-            || x.Facility.Owners.Any(y => y.Id == userId))
+            && (x.Facility.Managers.Any(y => y.Id == userId)
+                || x.Facility.Owners.Any(y => y.Id == userId)))
             .CountAsync();
 
         return new StatisticsDto(rented, owned, managed, issuesFiled, issuesManaged, issuesResolved);

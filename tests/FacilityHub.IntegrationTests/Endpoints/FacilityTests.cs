@@ -119,16 +119,16 @@ public class FacilityTests(ApiFixture api) : IntegrationTest(api)
     }
 
     [Fact]
-    public async Task Known_defect_tenant_can_add_facility_documents_but_cannot_list_or_delete_them()
+    public async Task Tenant_cannot_add_facility_documents()
     {
         var scenario = await CreateScenarioAsync();
         var path = $"/api/facilities/{scenario.FacilityId}/documents";
 
-        var uploaded = await scenario.Tenant.UploadAsync(path, "lease.pdf").JsonAsync(201);
+        await scenario.Tenant.UploadAsync(path, "lease.pdf")
+            .MessageAsync(403, "You cannot upload documents to this facility");
 
         Assert.Empty((await scenario.Tenant.GetAsync(path).JsonAsync(200)).Ids());
-        await scenario.Tenant.DeleteAsync($"{path}/{uploaded.Id()}").StatusAsync(404);
-        Assert.Equal([uploaded.Id()], (await scenario.Manager.GetAsync(path).JsonAsync(200)).Ids());
+        Assert.Empty((await scenario.Manager.GetAsync(path).JsonAsync(200)).Ids());
     }
 
     [Fact]

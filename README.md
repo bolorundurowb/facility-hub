@@ -66,7 +66,7 @@ Copy `src/FacilityHub/.env.example` to `src/FacilityHub/.env` and fill in the va
 | --- | --- | --- |
 | `DATABASE_URL` | PostgreSQL connection URL | `postgres://facilityhub:facilityhub@localhost:5432/facilityhub` |
 | `SECRET` | Key used to sign login tokens. Use a random value of at least 32 characters. | |
-| `FRONTEND_URL` | Address of the web client, used for links in emails | `https://localhost:44485` |
+| `FRONTEND_URL` | Address of the web client, used for links in emails and as the allowed browser origin for API requests | `https://localhost:44485` |
 | `SERVICE_EMAIL` | Address that emails are sent from | `no-reply@example.com` |
 | `CLOUDINARY_URL` | Cloudinary account URL, used for document uploads | `cloudinary://<key>:<secret>@<cloud-name>` |
 | `MAILGUN_DOMAIN` | Mailgun sending domain | `mg.example.com` |

@@ -35,6 +35,15 @@ public class FacilityService(FacilityHubDbContext dbContext) : IFacilityService
             .FirstOrDefaultAsync(x => x.Id == facilityId);
     }
 
+    public Task<bool> IsOwnerOrManager(Guid userId, Guid facilityId)
+    {
+        return dbContext.Facilities
+            .AnyAsync(x =>
+                x.Id == facilityId
+                && (x.Owners.Any(y => y.Id == userId) || x.Managers.Any(y => y.Id == userId))
+            );
+    }
+
     public async Task<Facility> Create(User manager, string name, string address, LocationDto? location)
     {
         var facility = new Facility(name, manager, address, location);
@@ -85,12 +94,15 @@ public class FacilityService(FacilityHubDbContext dbContext) : IFacilityService
     {
         return dbContext.FacilityInvitations
             .Include(x => x.Facility)
+            .Include(x => x.Facility.Tenant)
             .FirstOrDefaultAsync(x => x.Id == invitationId);
     }
 
     public async Task<Tenant> SetTenant(Facility facility, User inviter, User? user, string name, string emailAddress,
         string? phoneNumber, DateOnly startsAt, DateOnly endsAt, DateOnly paidAt)
     {
+        await ExpireOutstandingTenantInvitations(facility.Id);
+
         var tenant = facility.SetTenant(inviter, user, name, emailAddress, phoneNumber, startsAt, endsAt, paidAt);
         await dbContext.SaveChangesAsync();
 
@@ -131,6 +143,9 @@ public class FacilityService(FacilityHubDbContext dbContext) : IFacilityService
 
     public async Task ClaimInvitation(FacilityInvitation invitation, User user)
     {
+        if (!user.EmailAddress.EmailEquals(invitation.EmailAddress))
+            throw new InvalidOperationException("The invitation was sent to a different email address.");
+
         invitation.Claim();
 
         var facility = invitation.Facility;
@@ -142,6 +157,9 @@ public class FacilityService(FacilityHubDbContext dbContext) : IFacilityService
 
             if (facility.Tenant == null)
                 throw new ArgumentNullException(nameof(facility.Tenant), "No tenant set on facility to be claimed");
+
+            if (!facility.Tenant.EmailAddress.EmailEquals(invitation.EmailAddress))
+                throw new InvalidOperationException("The invitation is not for the facility's current tenant.");
 
             // update the user details if not set
             var tenant = facility.Tenant;
@@ -174,5 +192,19 @@ public class FacilityService(FacilityHubDbContext dbContext) : IFacilityService
         }
 
         await dbContext.SaveChangesAsync();
+    }
+
+    private async Task ExpireOutstandingTenantInvitations(Guid facilityId)
+    {
+        var invitations = await dbContext.FacilityInvitations
+            .Where(x =>
+                x.Facility.Id == facilityId
+                && x.Type == FacilityInvitationType.FacilityTenant
+                && !x.IsClaimed
+            )
+            .ToListAsync();
+
+        foreach (var invitation in invitations)
+            invitation.Expire();
     }
 }

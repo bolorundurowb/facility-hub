@@ -110,7 +110,7 @@ public class InvitationTests(ApiFixture api) : IntegrationTest(api)
     }
 
     [Fact]
-    public async Task Known_defect_an_invitation_can_be_claimed_by_an_account_with_another_email_address()
+    public async Task Invitation_cannot_be_claimed_by_an_account_with_another_email_address()
     {
         var manager = await RegisterAsync();
         var someoneElse = await RegisterAsync();
@@ -118,9 +118,11 @@ public class InvitationTests(ApiFixture api) : IntegrationTest(api)
         var invitedAddress = NewEmailAddress();
         await InviteAsync(manager, "owner", facilityId, invitedAddress).StatusAsync(204);
 
-        await ClaimAsync(someoneElse, await FindInvitationAsync(facilityId, invitedAddress)).StatusAsync(204);
+        await ClaimAsync(someoneElse, await FindInvitationAsync(facilityId, invitedAddress))
+            .MessageAsync(400, "Invalid invitation");
 
-        await someoneElse.GetAsync($"/api/facilities/{facilityId}").StatusAsync(200);
+        await someoneElse.GetAsync($"/api/facilities/{facilityId}").StatusAsync(404);
+        Assert.False((await FindInvitationAsync(facilityId, invitedAddress)).IsClaimed);
     }
 
     [Fact]
@@ -190,18 +192,21 @@ public class InvitationTests(ApiFixture api) : IntegrationTest(api)
     }
 
     [Fact]
-    public async Task Known_defect_a_replaced_tenant_can_still_claim_and_takes_over_the_new_tenancy()
+    public async Task Replaced_tenant_cannot_claim_a_stale_invitation()
     {
         var manager = await RegisterAsync();
         var facilityId = await CreateFacilityAsync(manager);
         var previousTenant = NewEmailAddress();
+        var currentTenant = await RegisterAsync();
         await SetTenantAsync(manager, facilityId, previousTenant);
-        await SetTenantAsync(manager, facilityId, NewEmailAddress());
+        await SetTenantAsync(manager, facilityId, currentTenant.EmailAddress);
         var user = await RegisterAsync(emailAddress: previousTenant);
 
-        await ClaimAsync(user, await FindInvitationAsync(facilityId, previousTenant)).StatusAsync(204);
+        await ClaimAsync(user, await FindInvitationAsync(facilityId, previousTenant))
+            .MessageAsync(400, "Invalid invitation");
 
-        var facility = await user.GetAsync($"/api/facilities/{facilityId}").JsonAsync(200);
+        await user.GetAsync($"/api/facilities/{facilityId}").StatusAsync(404);
+        var facility = await currentTenant.GetAsync($"/api/facilities/{facilityId}").JsonAsync(200);
         Assert.True(facility.GetProperty("isTenant").GetBoolean());
     }
 
@@ -220,25 +225,30 @@ public class InvitationTests(ApiFixture api) : IntegrationTest(api)
     [Theory]
     [InlineData("manager")]
     [InlineData("owner")]
-    public async Task Known_defect_tenant_can_invite_managers_and_owners(string type)
+    public async Task Tenant_cannot_invite_managers_and_owners(string type)
     {
         var scenario = await CreateScenarioAsync();
 
-        await InviteAsync(scenario.Tenant, type, scenario.FacilityId, scenario.Stranger.EmailAddress).StatusAsync(204);
+        await InviteAsync(scenario.Tenant, type, scenario.FacilityId, scenario.Stranger.EmailAddress)
+            .MessageAsync(403, "You cannot invite people to this facility");
 
-        var invitation = await FindInvitationAsync(scenario.FacilityId, scenario.Stranger.EmailAddress);
-        await ClaimAsync(scenario.Stranger, invitation).StatusAsync(204);
-        await scenario.Stranger.GetAsync($"/api/facilities/{scenario.FacilityId}").StatusAsync(200);
+        Assert.Empty(Api.Emails.SentTo(scenario.Stranger.EmailAddress));
+        await scenario.Stranger.GetAsync($"/api/facilities/{scenario.FacilityId}").StatusAsync(404);
+        Assert.False(await WithDatabase(db => db.FacilityInvitations.AnyAsync(x =>
+            x.Facility.Id == scenario.FacilityId && x.EmailAddress == scenario.Stranger.EmailAddress)));
     }
 
     [Fact]
-    public async Task Known_defect_tenant_can_replace_the_tenant()
+    public async Task Tenant_cannot_replace_the_tenant()
     {
         var scenario = await CreateScenarioAsync();
 
-        await SetTenantAsync(scenario.Tenant, scenario.FacilityId, scenario.Stranger.EmailAddress);
+        await scenario.Tenant.PostAsync("/api/invitations/tenant",
+                TenantRequest(scenario.FacilityId, scenario.Stranger.EmailAddress))
+            .MessageAsync(403, "You cannot set the tenant of this facility");
 
-        await scenario.Tenant.GetAsync($"/api/facilities/{scenario.FacilityId}").StatusAsync(404);
+        await scenario.Tenant.GetAsync($"/api/facilities/{scenario.FacilityId}").StatusAsync(200);
+        await scenario.Stranger.GetAsync($"/api/facilities/{scenario.FacilityId}").StatusAsync(404);
     }
 
     [Fact]

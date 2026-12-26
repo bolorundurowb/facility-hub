@@ -40,12 +40,12 @@ public class AccountTests(ApiFixture api) : IntegrationTest(api)
     }
 
     [Fact]
-    public async Task Known_defect_login_status_reveals_whether_an_account_exists()
+    public async Task Login_does_not_reveal_whether_an_account_exists()
     {
         var user = await RegisterAsync();
 
         await LoginAsync(user.EmailAddress, "wrong").MessageAsync(400, "Invalid email address or password");
-        await LoginAsync(NewEmailAddress(), "wrong").MessageAsync(404, "Invalid email address or password");
+        await LoginAsync(NewEmailAddress(), "wrong").MessageAsync(400, "Invalid email address or password");
     }
 
     [Theory]

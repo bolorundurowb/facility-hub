@@ -162,26 +162,34 @@ public class IssueTests(ApiFixture api) : IntegrationTest(api)
     }
 
     [Fact]
-    public async Task Known_defect_tenant_can_take_an_issue_through_every_step_without_a_manager()
+    public async Task Tenant_cannot_take_an_issue_through_manager_steps()
     {
         var scenario = await CreateScenarioAsync();
         var issueId = await ReportIssueAsync(scenario.Tenant, scenario.FacilityId);
+        var path = $"/api/issues/{issueId}";
 
-        foreach (var action in new[] { "validate", "schedule-repair", "mark-as-repaired", "close" })
-            await scenario.Tenant.PatchAsync($"/api/issues/{issueId}/{action}", new { }).StatusAsync(200);
+        foreach (var action in new[] { "validate", "schedule-repair", "mark-as-repaired" })
+            await scenario.Tenant.PatchAsync($"{path}/{action}", new { })
+                .MessageAsync(403, "You cannot manage this issue");
 
+        Assert.Equal(IssueStatus.Filed, await IssueStatusAsync(issueId));
+
+        await scenario.Manager.PatchAsync($"{path}/schedule-repair", new { }).StatusAsync(200);
+        await scenario.Manager.PatchAsync($"{path}/mark-as-repaired", new { }).StatusAsync(200);
+        await scenario.Tenant.PatchAsync($"{path}/close").StatusAsync(200);
         Assert.Equal(IssueStatus.Closed, await IssueStatusAsync(issueId));
     }
 
     [Fact]
-    public async Task Known_defect_tenant_can_mark_an_issue_as_duplicate()
+    public async Task Tenant_cannot_mark_an_issue_as_duplicate()
     {
         var scenario = await CreateScenarioAsync();
         var issueId = await ReportIssueAsync(scenario.Tenant, scenario.FacilityId);
 
-        await scenario.Tenant.PatchAsync($"/api/issues/{issueId}/mark-as-duplicate", new { }).StatusAsync(200);
+        await scenario.Tenant.PatchAsync($"/api/issues/{issueId}/mark-as-duplicate", new { })
+            .MessageAsync(403, "You cannot manage this issue");
 
-        Assert.Equal(IssueStatus.Duplicate, await IssueStatusAsync(issueId));
+        Assert.Equal(IssueStatus.Filed, await IssueStatusAsync(issueId));
     }
 
     [Fact]

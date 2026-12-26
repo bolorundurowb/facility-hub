@@ -10,6 +10,8 @@ public interface IFacilityService
 
     Task<Facility?> FindById(Guid userId, Guid facilityId);
 
+    Task<bool> IsOwnerOrManager(Guid userId, Guid facilityId);
+
     Task<Facility> Create(User manager, string name, string address, LocationDto? location);
 
     Task<List<Document>> GetAllDocuments(Guid userId, Guid facilityId);

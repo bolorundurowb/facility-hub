@@ -152,6 +152,9 @@ public class IssuesController(
         if (issue == null)
             return NotFound("Issue not found");
 
+        if (!await facilityService.IsOwnerOrManager(userId, issue.Facility.Id))
+            return Forbidden("You cannot manage this issue");
+
         if (!issue.CanValidate())
             return BadRequest("Issue cannot be validated");
 
@@ -176,6 +179,9 @@ public class IssuesController(
         if (issue == null)
             return NotFound("Issue not found");
 
+        if (!await facilityService.IsOwnerOrManager(userId, issue.Facility.Id))
+            return Forbidden("You cannot manage this issue");
+
         await issueService.ScheduleRepair(issue, user, req.Notes, req.RepairerName, req.RepairerPhoneNumber);
 
         return Ok(Mapper.Map<IssueRes>(issue));
@@ -197,6 +203,9 @@ public class IssuesController(
 
         if (issue == null)
             return NotFound("Issue not found");
+
+        if (!await facilityService.IsOwnerOrManager(userId, issue.Facility.Id))
+            return Forbidden("You cannot manage this issue");
 
         if (!issue.CanMarkAsDuplicate())
             return BadRequest("Issue cannot be marked as a duplicate");
@@ -222,6 +231,9 @@ public class IssuesController(
 
         if (issue == null)
             return NotFound("Issue not found");
+
+        if (!await facilityService.IsOwnerOrManager(userId, issue.Facility.Id))
+            return Forbidden("You cannot manage this issue");
 
         if (!issue.CanMarkAsRepaired())
             return BadRequest("Issue cannot be marked as repaired");

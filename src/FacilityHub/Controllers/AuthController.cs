@@ -14,6 +14,9 @@ namespace FacilityHub.Controllers;
 
 public class AuthController(IMapper mapper, IUserService userService) : ApiController(mapper)
 {
+    // Used when no account exists so that a missing user still pays the BCrypt cost of a password check.
+    private static readonly string DummyPasswordHash = BCrypt.Net.BCrypt.HashPassword("invalid-password");
+
     [AllowAnonymous]
     [HttpPost("login")]
     [ProducesResponseType(typeof(AuthRes), 200)]
@@ -23,7 +26,10 @@ public class AuthController(IMapper mapper, IUserService userService) : ApiContr
         var user = await userService.FindByEmail(req.EmailAddress);
 
         if (user == null)
-            return NotFound("Invalid email address or password");
+        {
+            BCrypt.Net.BCrypt.Verify(req.Password, DummyPasswordHash);
+            return BadRequest("Invalid email address or password");
+        }
 
         if (!user.VerifyPassword(req.Password))
             return BadRequest("Invalid email address or password");

@@ -50,5 +50,7 @@ public class FacilityInvitation : Entity
 
     public bool IsExpired() => ExpiresAt < DateTimeOffset.UtcNow;
 
+    public void Expire() => ExpiresAt = DateTimeOffset.UtcNow.AddMinutes(-1);
+
     public void Claim() => IsClaimed = true;
 }

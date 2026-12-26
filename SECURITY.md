@@ -21,5 +21,7 @@ Security fixes are made to the latest code only. Older versions do not receive s
 
 - Serve the application over HTTPS.
 - Use a long, random value for `SECRET`. Anyone who knows it can sign in as any user.
+- Set `FRONTEND_URL` to the public address of the web client. The API accepts browser requests from that origin.
 - Keep `.env` files and database backups private.
 - Do not expose the database to the internet.
+- Swagger is available only when the application runs in development.

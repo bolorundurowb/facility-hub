@@ -11,6 +11,8 @@ public static class Config
 
     public static string Secret => EnvReader.GetStringValue("SECRET");
 
+    public static string FrontendUrl => EnvReader.GetStringValue("FRONTEND_URL");
+
     public static string Audience => "facilityhub.africa";
 
     public static string Issuer => "facilityhub.africa";

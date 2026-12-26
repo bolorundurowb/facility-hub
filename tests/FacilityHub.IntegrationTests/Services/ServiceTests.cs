@@ -151,10 +151,12 @@ public class ServiceTests(ApiFixture api) : IntegrationTest(api)
             return await db.SaveChangesAsync();
         });
         var invitation = await FindInvitationAsync(facilityId, emailAddress);
+        var claimant = await RegisterAsync(emailAddress: emailAddress);
 
-        await ClaimAsync(manager, invitation).StatusAsync(500);
+        await ClaimAsync(claimant, invitation).MessageAsync(400, "Invalid invitation");
 
         Assert.False((await FindInvitationAsync(facilityId, emailAddress)).IsClaimed);
+        await claimant.GetAsync($"/api/facilities/{facilityId}").StatusAsync(404);
     }
 
     [Fact]

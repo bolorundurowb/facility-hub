@@ -89,6 +89,9 @@ public class FacilitiesController(
         if (facility == null)
             return NotFound("Facility not found");
 
+        if (!await facilityService.IsOwnerOrManager(userId, facility.Id))
+            return Forbidden("You cannot upload documents to this facility");
+
         await using var stream = req.File.OpenReadStream();
         var result = await mediaService.UploadAsync(req.File.FileName, stream);
 

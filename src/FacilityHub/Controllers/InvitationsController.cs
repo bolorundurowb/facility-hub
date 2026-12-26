@@ -49,6 +49,9 @@ public class InvitationsController(
         if (facility == null)
             return NotFound("Facility not found");
 
+        if (!await facilityService.IsOwnerOrManager(userId, facility.Id))
+            return Forbidden("You cannot set the tenant of this facility");
+
         var user = await userService.FindByEmail(req.EmailAddress);
         var tenant = await facilityService.SetTenant(facility, inviter, user, req.Name, req.EmailAddress,
             req.PhoneNumber, req.StartsAt, req.EndsAt, req.PaidAt);
@@ -87,7 +90,12 @@ public class InvitationsController(
         var invitation = await facilityService.FindInvitationById(invitationId);
 
         if (invitation == null || invitation.ClaimToken != handlingReq.ClaimToken || invitation.IsClaimed ||
-            invitation.IsExpired())
+            invitation.IsExpired() || !user.EmailAddress.EmailEquals(invitation.EmailAddress))
+            return BadRequest("Invalid invitation");
+
+        if (invitation.Type == FacilityInvitationType.FacilityTenant &&
+            (invitation.Facility.Tenant == null ||
+             !invitation.Facility.Tenant.EmailAddress.EmailEquals(invitation.EmailAddress)))
             return BadRequest("Invalid invitation");
 
         await facilityService.ClaimInvitation(invitation, user);
@@ -111,6 +119,9 @@ public class InvitationsController(
 
         if (facility == null)
             return NotFound("Facility not found");
+
+        if (!await facilityService.IsOwnerOrManager(userId, facility.Id))
+            return Forbidden("You cannot invite people to this facility");
 
         await facilityService.InviteContributor(facility, user, invitationType, req.EmailAddress);
 

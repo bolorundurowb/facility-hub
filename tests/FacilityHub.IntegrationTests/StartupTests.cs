@@ -37,6 +37,16 @@ public class StartupTests(ApiFixture api) : IntegrationTest(api)
         Assert.True(document.GetProperty("paths").TryGetProperty("/api/issues/report", out _));
     }
 
+    [Fact]
+    public async Task Cors_allows_the_configured_frontend_origin()
+    {
+        var allowed = await PreflightAsync("https://app.facilityhub.test");
+        var rejected = await PreflightAsync("https://evil.example");
+
+        Assert.Equal("https://app.facilityhub.test", allowed.Headers.GetValues("Access-Control-Allow-Origin").Single());
+        Assert.False(rejected.Headers.Contains("Access-Control-Allow-Origin"));
+    }
+
     [Theory]
     [InlineData("GET", "/api/facilities")]
     [InlineData("POST", "/api/facilities")]
@@ -94,5 +104,13 @@ public class StartupTests(ApiFixture api) : IntegrationTest(api)
             new AuthenticationHeaderValue("Bearer", new JwtSecurityTokenHandler().WriteToken(token));
 
         await client.GetAsync("/api/users/current").StatusAsync(expectedStatus);
+    }
+
+    private Task<HttpResponseMessage> PreflightAsync(string origin)
+    {
+        var request = new HttpRequestMessage(HttpMethod.Options, "/api/facilities");
+        request.Headers.Add("Origin", origin);
+        request.Headers.Add("Access-Control-Request-Method", "GET");
+        return Api.CreateClient().SendAsync(request);
     }
 }

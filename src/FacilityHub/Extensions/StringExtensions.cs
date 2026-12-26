@@ -9,4 +9,7 @@ public static class StringExtensions
         var lastName = nameParts.Length > 1 ? nameParts[^1] : string.Empty;
         return (firstName, lastName);
     }
+
+    public static bool EmailEquals(this string? left, string? right) =>
+        string.Equals(left?.Trim(), right?.Trim(), StringComparison.OrdinalIgnoreCase);
 }

@@ -92,9 +92,9 @@ public class Startup(IWebHostEnvironment environment)
             app.UseDeveloperExceptionPage();
 
         app.UseCors(options => options
+            .WithOrigins(AllowedOrigins())
             .AllowAnyHeader()
-            .AllowAnyMethod()
-            .AllowAnyOrigin());
+            .AllowAnyMethod());
 
         app.UseHttpsRedirection();
         app.UseStaticFiles();
@@ -112,7 +112,26 @@ public class Startup(IWebHostEnvironment environment)
             endpoints.MapFallbackToFile("index.html");
         });
 
-        app.UseSwagger();
-        app.UseSwaggerUI();
+        if (environment.IsDevelopment())
+        {
+            app.UseSwagger();
+            app.UseSwaggerUI();
+        }
+    }
+
+    private string[] AllowedOrigins()
+    {
+        var origins = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        if (!string.IsNullOrWhiteSpace(Config.FrontendUrl))
+            origins.Add(Config.FrontendUrl.Trim().TrimEnd('/'));
+
+        if (environment.IsDevelopment())
+        {
+            origins.Add("https://localhost:44485");
+            origins.Add("http://localhost:44485");
+        }
+
+        return [.. origins];
     }
 }

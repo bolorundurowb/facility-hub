@@ -32,7 +32,8 @@ ASP.NET Core API (src/FacilityHub/)
 - **Validation:** FluentValidation validators are registered automatically from the assembly and run before controller actions.
 - **Authentication:** stateless JWT bearer tokens (`JwtBearerDefaults`) signed with a symmetric key from `SECRET`. Passwords are hashed with BCrypt in `User`.
 - **Mapping:** Mapster (`Mappings.cs`) maps between domain entities and response DTOs.
-- **API documentation:** Swagger / OpenAPI is generated with Swashbuckle and served at `/swagger`.
+- **API documentation:** Swagger / OpenAPI is generated with Swashbuckle and served at `/swagger` in development only.
+- **CORS:** browser requests are accepted from `FRONTEND_URL`. Development also allows the Angular dev server at `https://localhost:44485` and `http://localhost:44485`.
 - **Database migrations:** `DatabaseMigrationService` runs as a hosted service on startup to apply pending Entity Framework Core migrations automatically.
 - **SPA fallback:** unmatched routes fall back to `index.html` so Angular's client-side router can handle them.
 
@@ -77,8 +78,10 @@ Filed ──► Duplicate
 Validated ──► RepairScheduled ──► Repaired ──► Closed (tenant only)
 ```
 
-- Managers validate a freshly filed issue (or mark it as a duplicate), schedule a repair with repairer contact details, and mark it as repaired.
+- Managers and owners validate a freshly filed issue (or mark it as a duplicate), schedule a repair with repairer contact details, and mark it as repaired.
 - Only the tenant who filed the issue can close it once it is marked repaired.
+- Managers and owners invite contributors, set or replace the tenant, and manage facility documents. A tenant cannot do those things.
+- An invitation can be claimed only by an account whose email address matches the invited address. Replacing a tenant expires any unclaimed tenant invitation for the previous address.
 
 ## Frontend (`src/FacilityHub/ClientApp/`)
 

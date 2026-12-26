@@ -47,6 +47,14 @@ public class FacilityInvitationTests
     }
 
     [Fact]
+    public void Expire_makes_the_invitation_unusable()
+    {
+        _invitation.Expire();
+
+        Assert.True(_invitation.IsExpired());
+    }
+
+    [Fact]
     public void Claim_does_not_check_the_expiry_itself()
     {
         SetExpiry(DateTimeOffset.UtcNow.AddDays(-1));

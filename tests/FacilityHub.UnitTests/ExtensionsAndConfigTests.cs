@@ -19,6 +19,13 @@ public class ExtensionsAndConfigTests
         string lastName) =>
         Assert.Equal((firstName, lastName), fullName.SplitName());
 
+    [Theory]
+    [InlineData("Ada@Example.COM", "  ada@example.com ", true)]
+    [InlineData("ada@example.com", "grace@example.com", false)]
+    [InlineData(null, "ada@example.com", false)]
+    public void EmailEquals_ignores_case_and_surrounding_spaces(string? left, string? right, bool expected) =>
+        Assert.Equal(expected, left.EmailEquals(right));
+
     [Fact]
     public void GetCallerId_reads_the_user_claim()
     {

@@ -1,2 +1,5 @@
 .idea/
 **/.idea/
+/tests/**/bin/
+/tests/**/obj/
+TestResults/

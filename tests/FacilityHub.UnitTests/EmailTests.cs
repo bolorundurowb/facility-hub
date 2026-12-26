@@ -67,14 +67,15 @@ public class EmailTests
     }
 
     [Fact]
-    public async Task KnownDefectMailgunServiceReplacesAttachmentsWithEmptyOnes()
+    public async Task MailgunServiceSendsAttachmentFilenameContentTypeAndData()
     {
         var service = new MailgunEmailService(NullLogger<MailgunEmailService>.Instance);
         // The constructor installs the real Mailgun sender globally. Replacing it keeps the test offline.
         var sender = new CapturingSender();
         Email.DefaultSender = sender;
+        var content = new byte[] { 1, 2, 3 };
         var message = new EmailMessage("Subject", "<p>Body</p>",
-            [new EmailAttachment("lease.pdf", "application/pdf", [1, 2, 3])]);
+            [new EmailAttachment("lease.pdf", "application/pdf", content)]);
 
         var sent = await service.SendAsync(new EmailRecipient("grace@example.com", "Grace"), message);
 
@@ -87,9 +88,11 @@ public class EmailTests
         email.IsHtml.Must().BeTrue();
         email.Attachments.Must().HaveCount(1);
         var attachment = email.Attachments.Single();
-        attachment.Filename.Must().BeNull();
-        attachment.ContentType.Must().BeNull();
-        attachment.Data.VerifyNullable().BeNull();
+        attachment.Filename.Must().Be("lease.pdf");
+        attachment.ContentType.Must().Be("application/pdf");
+        using var data = new MemoryStream();
+        await attachment.Data.CopyToAsync(data);
+        data.ToArray().Must().BeSequenceEqual(content);
     }
 
     private sealed class CapturingSender : ISender

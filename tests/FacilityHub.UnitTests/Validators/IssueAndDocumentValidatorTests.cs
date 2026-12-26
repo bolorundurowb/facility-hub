@@ -1,0 +1,145 @@
+using FacilityHub.Enums;
+using FacilityHub.Models.Request;
+using FacilityHub.Models.Validators;
+using FluentValidation.TestHelper;
+using Microsoft.AspNetCore.Http;
+
+namespace FacilityHub.UnitTests.Validators;
+
+public class IssueAndDocumentValidatorTests
+{
+    [Fact]
+    public void Report_issue_accepts_text_at_the_maximum_lengths()
+    {
+        var request = IssueRequest();
+        request.Description = new string('d', 4096);
+        request.Location = new string('l', 256);
+        request.RemedialAction = new string('r', 512);
+
+        new ReportIssueReqValidator().TestValidate(request).ShouldNotHaveAnyValidationErrors();
+    }
+
+    [Fact]
+    public void Report_issue_rejects_text_above_the_maximum_lengths()
+    {
+        var request = IssueRequest();
+        request.Description = new string('d', 4097);
+        request.Location = new string('l', 257);
+        request.RemedialAction = new string('r', 513);
+
+        var result = new ReportIssueReqValidator().TestValidate(request);
+
+        result.ShouldHaveValidationErrorFor(x => x.Description);
+        result.ShouldHaveValidationErrorFor(x => x.Location);
+        result.ShouldHaveValidationErrorFor(x => x.RemedialAction);
+    }
+
+    [Fact]
+    public void Report_issue_requires_every_field_except_the_remedial_action()
+    {
+        var result = new ReportIssueReqValidator().TestValidate(new ReportIssueReq());
+
+        result.ShouldHaveValidationErrorFor(x => x.FacilityId);
+        result.ShouldHaveValidationErrorFor(x => x.OccurredAt);
+        result.ShouldHaveValidationErrorFor(x => x.Description);
+        result.ShouldHaveValidationErrorFor(x => x.Location);
+        result.ShouldNotHaveValidationErrorFor(x => x.RemedialAction);
+    }
+
+    [Fact]
+    public void Report_issue_rejects_a_time_in_the_future()
+    {
+        var request = IssueRequest();
+        request.OccurredAt = DateTimeOffset.UtcNow.AddHours(1);
+
+        new ReportIssueReqValidator().TestValidate(request)
+            .ShouldHaveValidationErrorFor(x => x.OccurredAt)
+            .WithErrorMessage("The issue must have occurred in the past")
+            .Only();
+    }
+
+    [Theory]
+    [InlineData("lease.pdf", true, true)]
+    [InlineData("photo.jpg", true, true)]
+    [InlineData("lease.docx", true, false)]
+    [InlineData("rent.xlsx", true, false)]
+    [InlineData("clip.mp4", false, true)]
+    [InlineData("photo.webp", false, true)]
+    [InlineData("script.exe", false, false)]
+    [InlineData("no-extension", false, false)]
+    public void Accepted_file_types_differ_between_facilities_and_issues(string fileName, bool validForFacility,
+        bool validForIssue)
+    {
+        var file = File(fileName);
+
+        Assert.Equal(validForFacility, ValidateForFacility(file).IsValid);
+        Assert.Equal(validForIssue, ValidateForIssue(file).IsValid);
+    }
+
+    [Fact]
+    public void Known_defect_upper_case_file_extensions_are_rejected()
+    {
+        var file = File("LEASE.PDF");
+
+        Assert.False(ValidateForFacility(file).IsValid);
+        Assert.False(ValidateForIssue(file).IsValid);
+    }
+
+    [Theory]
+    [InlineData(0, "Selected file must not be empty.")]
+    [InlineData(Config.MaxDocumentSize + 1, "Selected file is too large.")]
+    public void Files_outside_the_size_limits_are_rejected(long size, string message)
+    {
+        var file = File("lease.pdf", size);
+
+        ValidateForFacility(file).ShouldHaveValidationErrorFor(x => x.File).WithErrorMessage(message).Only();
+        ValidateForIssue(file).ShouldHaveValidationErrorFor(x => x.File).WithErrorMessage(message).Only();
+    }
+
+    [Fact]
+    public void A_file_of_exactly_the_maximum_size_is_accepted()
+    {
+        var file = File("lease.pdf", Config.MaxDocumentSize);
+
+        ValidateForFacility(file).ShouldNotHaveAnyValidationErrors();
+        ValidateForIssue(file).ShouldNotHaveAnyValidationErrors();
+    }
+
+    [Fact]
+    public void A_missing_file_is_reported_without_throwing()
+    {
+        ValidateForFacility(null).ShouldHaveValidationErrorFor(x => x.File).WithErrorMessage("A file is required.");
+        ValidateForIssue(null).ShouldHaveValidationErrorFor(x => x.File).WithErrorMessage("A file is required.");
+    }
+
+    [Fact]
+    public void Unknown_document_types_are_rejected()
+    {
+        var file = File("lease.pdf");
+
+        new UploadDocumentReqValidator()
+            .TestValidate(new UploadDocumentReq { File = file, Type = (DocumentType)999 })
+            .ShouldHaveValidationErrorFor(x => x.Type);
+        new UploadIssueDocumentReqValidator()
+            .TestValidate(new UploadIssueDocumentReq { File = file, Type = (DocumentType)999 })
+            .ShouldHaveValidationErrorFor(x => x.Type);
+    }
+
+    private static TestValidationResult<UploadDocumentReq> ValidateForFacility(IFormFile? file) =>
+        new UploadDocumentReqValidator()
+            .TestValidate(new UploadDocumentReq { File = file!, Type = DocumentType.TenancyAgreement });
+
+    private static TestValidationResult<UploadIssueDocumentReq> ValidateForIssue(IFormFile? file) =>
+        new UploadIssueDocumentReqValidator()
+            .TestValidate(new UploadIssueDocumentReq { File = file!, Type = DocumentType.IssueEvidence });
+
+    private static FormFile File(string fileName, long size = 100) => new(Stream.Null, 0, size, "File", fileName);
+
+    private static ReportIssueReq IssueRequest() => new()
+    {
+        FacilityId = Guid.NewGuid(),
+        OccurredAt = DateTimeOffset.UtcNow.AddHours(-1),
+        Description = "The tap leaks",
+        Location = "Kitchen"
+    };
+}

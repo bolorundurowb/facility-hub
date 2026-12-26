@@ -1,4 +1,5 @@
 ﻿using System.ComponentModel.DataAnnotations;
+using FacilityHub.Enums;
 using FacilityHub.Models.DTOs;
 using NetTopologySuite.Geometries;
 
@@ -71,9 +72,10 @@ public class Facility : Entity
 
     public void DeleteDocument(Document document) => Documents.Remove(document);
 
-    public Issue ReportIssue(DateTimeOffset occurredAt, string description, string location, string? remedialAction)
+    public Issue ReportIssue(DateTimeOffset occurredAt, string description, string location, string? remedialAction,
+        IssuePriority priority, IssueCategory category)
     {
-        var issue = new Issue(this, occurredAt, description, location, remedialAction);
+        var issue = new Issue(this, occurredAt, description, location, remedialAction, priority, category);
         Issues.Add(issue);
 
         return issue;

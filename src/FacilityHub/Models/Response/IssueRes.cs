@@ -23,6 +23,10 @@ public class IssueRes
 
     public IssueStatus Status { get; set; }
 
+    public IssuePriority Priority { get; set; }
+
+    public IssueCategory Category { get; set; }
+
     public Guid? FilerUserId { get; set; }
 
     public Guid? FilerTenantId { get; set; }

@@ -65,7 +65,7 @@ Business logic lives behind interfaces in `Services/Interfaces/` with implementa
 - **User and Facility:** a user can own many facilities (`Owned`) and manage many facilities (`Managed`) through many-to-many relationships. Facilities store geographic coordinates using PostGIS / NetTopologySuite.
 - **Tenant and TenancyHistory:** a facility can have an active `Tenant` (linked to a `User` once an invitation is accepted) along with tenancy start/end dates and historical records.
 - **Document:** metadata and Cloudinary references attached to facilities or issues.
-- **Issue:** each issue has a short 8-character `Code`, description, location, optional remedial action, attached `Documents`, optional `Repairer` contact details, and an append-only `Log` (`IssueLogEntry`) recording every status change.
+- **Issue:** each issue has a short 8-character `Code`, description, location, optional remedial action, priority, category, attached `Documents`, optional `Repairer` contact details, and an append-only `Log` (`IssueLogEntry`) recording every status change.
 
 ### Issue lifecycle
 
@@ -78,7 +78,7 @@ Filed ──► Duplicate
 Validated ──► RepairScheduled ──► Repaired ──► Closed (tenant only)
 ```
 
-- Managers and owners validate a freshly filed issue (or mark it as a duplicate), schedule a repair with repairer contact details, and mark it as repaired.
+- Managers and owners validate a freshly filed issue (or mark it as a duplicate), schedule a repair with repairer contact details, and mark it as repaired. They can also change the priority after reviewing the report.
 - Only the tenant who filed the issue can close it once it is marked repaired.
 - Managers and owners invite contributors, set or replace the tenant, and manage facility documents. A tenant cannot do those things.
 - An invitation can be claimed only by an account whose email address matches the invited address. Replacing a tenant expires any unclaimed tenant invitation for the previous address.

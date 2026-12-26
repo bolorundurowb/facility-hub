@@ -14,6 +14,8 @@ public class IssueTests(ApiFixture api) : IntegrationTest(api)
             .JsonAsync(201);
         var path = $"/api/issues/{reported.Id()}";
         reported.Text("status").Must().Be("Filed");
+        reported.Text("priority").Must().Be("Medium");
+        reported.Text("category").Must().Be("Plumbing");
         reported.GetProperty("facilityId").GetGuid().Must().Be(scenario.FacilityId);
         reported.GetProperty("filerUserId").GetGuid().Must().Be(scenario.Tenant.Id);
 
@@ -95,7 +97,91 @@ public class IssueTests(ApiFixture api) : IntegrationTest(api)
             location = ""
         }).InvalidFieldsAsync();
 
-        invalidFields.Must().BeSequenceEqual(["Description", "FacilityId", "Location", "OccurredAt"]);
+        invalidFields.Must().BeSequenceEqual(["Category", "Description", "FacilityId", "Location", "OccurredAt"]);
+    }
+
+    [Fact]
+    public async Task ReportStoresTheChosenPriorityAndCategory()
+    {
+        var scenario = await CreateScenarioAsync();
+
+        var reported = await scenario.Tenant.PostAsync("/api/issues/report", new
+        {
+            facilityId = scenario.FacilityId,
+            occurredAt = new DateTimeOffset(2024, 3, 1, 9, 30, 0, TimeSpan.FromHours(1)),
+            description = "The boiler is cold",
+            location = "Utility room",
+            priority = "Low",
+            category = "HeatingAndCooling"
+        }).JsonAsync(201);
+
+        reported.Text("priority").Must().Be("Low");
+        reported.Text("category").Must().Be("HeatingAndCooling");
+
+        var stored = await scenario.Manager.GetAsync($"/api/issues/{reported.Id()}").JsonAsync(200);
+        stored.Text("priority").Must().Be("Low");
+        stored.Text("category").Must().Be("HeatingAndCooling");
+    }
+
+    [Fact]
+    public async Task ReportRejectsUnknownPriorityAndCategoryValues()
+    {
+        var scenario = await CreateScenarioAsync();
+
+        (await scenario.Tenant.PostAsync("/api/issues/report", new
+        {
+            facilityId = scenario.FacilityId,
+            occurredAt = new DateTimeOffset(2024, 3, 1, 9, 30, 0, TimeSpan.FromHours(1)),
+            description = "The tap leaks",
+            location = "Kitchen",
+            priority = 999,
+            category = 999
+        }).InvalidFieldsAsync()).Must().BeSequenceEqual(["Category", "Priority"]);
+    }
+
+    [Theory]
+    [InlineData("manager")]
+    [InlineData("owner")]
+    public async Task ManagersAndOwnersCanChangeThePriority(string role)
+    {
+        var scenario = await CreateScenarioAsync();
+        var issueId = await ReportIssueAsync(scenario.Tenant, scenario.FacilityId);
+        var path = $"/api/issues/{issueId}";
+
+        await scenario.Manager.PatchAsync($"{path}/validate", new { notes = "Seen" }).StatusAsync(200);
+
+        var updated = await scenario[role].PatchAsync($"{path}/priority", new { priority = "Emergency" })
+            .JsonAsync(200);
+        updated.Text("priority").Must().Be("Emergency");
+        updated.Text("category").Must().Be("Plumbing");
+        updated.Text("status").Must().Be("Validated");
+
+        (await scenario.Tenant.GetAsync(path).JsonAsync(200)).Text("priority").Must().Be("Emergency");
+    }
+
+    [Fact]
+    public async Task TenantCannotChangeThePriority()
+    {
+        var scenario = await CreateScenarioAsync();
+        var issueId = await ReportIssueAsync(scenario.Tenant, scenario.FacilityId);
+
+        await scenario.Tenant.PatchAsync($"/api/issues/{issueId}/priority", new { priority = "High" })
+            .MessageAsync(403, "You cannot manage this issue");
+
+        (await scenario.Manager.GetAsync($"/api/issues/{issueId}").JsonAsync(200)).Text("priority")
+            .Must().Be("Medium");
+    }
+
+    [Fact]
+    public async Task PriorityChangeIsValidated()
+    {
+        var scenario = await CreateScenarioAsync();
+        var issueId = await ReportIssueAsync(scenario.Tenant, scenario.FacilityId);
+
+        (await scenario.Manager.PatchAsync($"/api/issues/{issueId}/priority", new { })
+            .InvalidFieldsAsync()).Must().BeSequenceEqual(["Priority"]);
+        (await scenario.Manager.PatchAsync($"/api/issues/{issueId}/priority", new { priority = 999 })
+            .InvalidFieldsAsync()).Must().BeSequenceEqual(["Priority"]);
     }
 
     [Theory]
@@ -128,6 +214,7 @@ public class IssueTests(ApiFixture api) : IntegrationTest(api)
         foreach (var action in new[]
                      { "validate", "schedule-repair", "mark-as-duplicate", "mark-as-repaired", "close" })
             await scenario.Stranger.PatchAsync($"{path}/{action}", new { }).StatusAsync(404);
+        await scenario.Stranger.PatchAsync($"{path}/priority", new { priority = "High" }).StatusAsync(404);
 
         (await IssueStatusAsync(issueId)).Must().Be(IssueStatus.Filed);
     }
@@ -262,5 +349,6 @@ public class IssueTests(ApiFixture api) : IntegrationTest(api)
         foreach (var action in new[]
                      { "validate", "schedule-repair", "mark-as-duplicate", "mark-as-repaired", "close" })
             await user.PatchAsync($"{path}/{action}", new { }).StatusAsync(403);
+        await user.PatchAsync($"{path}/priority", new { priority = "High" }).StatusAsync(403);
     }
 }

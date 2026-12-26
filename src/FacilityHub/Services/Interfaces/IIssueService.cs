@@ -12,7 +12,7 @@ public interface IIssueService
     Task<Issue?> FindById(Guid userId, Guid issueId);
 
     Task<Issue> Create(Facility facility, DateTimeOffset occurredAt, string description,
-        string location, string? remedialAction);
+        string location, string? remedialAction, IssuePriority priority, IssueCategory category);
 
     Task<List<Document>> GetAllDocuments(Guid userId, Guid issueId);
 
@@ -30,6 +30,8 @@ public interface IIssueService
     Task MarkAsRepaired(Issue issue, User manager, string? notes);
 
     Task MarkAsResolved(Issue issue, User tenantUser);
+
+    Task ChangePriority(Issue issue, IssuePriority priority);
 
     Task<List<IssueLogEntry>> GetLogs(Guid userId, Guid issueId);
 }

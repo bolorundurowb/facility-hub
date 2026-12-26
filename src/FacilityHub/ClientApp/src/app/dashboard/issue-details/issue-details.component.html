@@ -23,7 +23,7 @@
     }
     @if (issue) {
       <c-container>
-        @if (transitionAvailable()) {
+        @if (transitionAvailable() || !isTenant) {
           <div class="action-row">
             @if (canBeMarkedAsDuplicated()) {
               <button cButton
@@ -43,6 +43,15 @@
                 (click)="showTransitionModal()">
                 <svg [cIcon]="icons.cilChevronDoubleRight"></svg>
                 {{ getTransitionButtonText() }}
+              </button>
+            }
+            @if (!isTenant) {
+              <button cButton
+                color="primary"
+                shape="rounded-pill"
+                style="margin-left: 10px"
+                (click)="showPriorityModal()">
+                Change Priority
               </button>
             }
             @if (isTenant && canTenantTransition()) {
@@ -69,6 +78,11 @@
           <div>Facility: <span>{{ issue.facilityName }}</span></div>
           <div>Status:
             <c-badge [color]="getIssueColour(issue.status)">{{ mapIssueStatusToText(issue.status) | uppercase }}
+            </c-badge>
+          </div>
+          <div>Category: <span>{{ mapIssueCategoryToText(issue.category) }}</span></div>
+          <div>Priority:
+            <c-badge [color]="mapIssuePriorityToColour(issue.priority)">{{ issue.priority | uppercase }}
             </c-badge>
           </div>
           <div>Description: <span>{{ issue.description }}</span></div>
@@ -359,6 +373,47 @@
             [disabled]="isTransitioning"
             (click)="markAsDuplicate()">
             Mark As Duplicate
+          </button>
+        </c-modal-footer>
+      </c-modal>
+
+      <c-modal backdrop="static" [(visible)]="isPriorityModalVisible">
+        <c-modal-header>
+          <h5 cModalTitle>Change Priority</h5>
+        </c-modal-header>
+
+        <c-modal-body>
+          <form cForm>
+            <c-alert
+              fade
+              dismissible
+              color="danger"
+              [(visible)]="hasError">
+              {{ errorMessage }}
+            </c-alert>
+
+            <div class="mb-3">
+              <label cLabel>Priority</label>
+              <select cSelect name="issue-priority" [(ngModel)]="selectedPriority">
+                @for (priority of issuePriorities; track priority) {
+                  <option [value]="priority">{{ priority }}</option>
+                }
+              </select>
+            </div>
+          </form>
+        </c-modal-body>
+
+        <c-modal-footer>
+          <button cButton
+            color="secondary"
+            [disabled]="isUpdatingPriority"
+            (click)="dismissPriorityModal()">
+            Cancel
+          </button>
+          <button cButton color="success"
+            [disabled]="isUpdatingPriority"
+            (click)="updatePriority()">
+            Update Priority
           </button>
         </c-modal-footer>
       </c-modal>

@@ -34,6 +34,8 @@ export interface IssueRes {
   location: string;
   remedialAction?: string;
   status: IssueStatus;
+  priority: IssuePriority;
+  category: IssueCategory;
   filerTenantId?: string;
   filerUserId?: string;
   filerName?: string;
@@ -65,4 +67,20 @@ export enum IssueStatus {
   REPAIR_SCHEDULED = 'RepairScheduled',
   CLOSED = 'Closed',
   REPAIRED = 'Repaired',
+}
+
+export enum IssuePriority {
+  LOW = 'Low',
+  MEDIUM = 'Medium',
+  HIGH = 'High',
+  EMERGENCY = 'Emergency',
+}
+
+export enum IssueCategory {
+  PLUMBING = 'Plumbing',
+  ELECTRICAL = 'Electrical',
+  HEATING_AND_COOLING = 'HeatingAndCooling',
+  STRUCTURAL = 'Structural',
+  APPLIANCES = 'Appliances',
+  OTHER = 'Other',
 }

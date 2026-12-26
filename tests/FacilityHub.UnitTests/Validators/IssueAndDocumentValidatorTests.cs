@@ -35,7 +35,7 @@ public class IssueAndDocumentValidatorTests
     }
 
     [Fact]
-    public void ReportIssueRequiresEveryFieldExceptTheRemedialAction()
+    public void ReportIssueRequiresEveryFieldExceptTheRemedialActionAndPriority()
     {
         var result = new ReportIssueReqValidator().TestValidate(new ReportIssueReq());
 
@@ -43,7 +43,56 @@ public class IssueAndDocumentValidatorTests
         result.ShouldHaveValidationErrorFor(x => x.OccurredAt);
         result.ShouldHaveValidationErrorFor(x => x.Description);
         result.ShouldHaveValidationErrorFor(x => x.Location);
+        result.ShouldHaveValidationErrorFor(x => x.Category);
         result.ShouldNotHaveValidationErrorFor(x => x.RemedialAction);
+        result.ShouldNotHaveValidationErrorFor(x => x.Priority);
+    }
+
+    [Fact]
+    public void ReportIssueAcceptsEveryPriorityAndCategory()
+    {
+        foreach (var priority in Enum.GetValues<IssuePriority>())
+        {
+            var request = IssueRequest();
+            request.Priority = priority;
+            new ReportIssueReqValidator().TestValidate(request).ShouldNotHaveAnyValidationErrors();
+        }
+
+        foreach (var category in Enum.GetValues<IssueCategory>())
+        {
+            var request = IssueRequest();
+            request.Category = category;
+            new ReportIssueReqValidator().TestValidate(request).ShouldNotHaveAnyValidationErrors();
+        }
+    }
+
+    [Fact]
+    public void ReportIssueRejectsUnknownPriorityAndCategoryValues()
+    {
+        var request = IssueRequest();
+        request.Priority = (IssuePriority)999;
+        request.Category = (IssueCategory)999;
+
+        var result = new ReportIssueReqValidator().TestValidate(request);
+
+        result.ShouldHaveValidationErrorFor(x => x.Priority);
+        result.ShouldHaveValidationErrorFor(x => x.Category);
+    }
+
+    [Fact]
+    public void UpdatingPriorityRequiresAKnownValue()
+    {
+        new UpdateIssuePriorityReqValidator()
+            .TestValidate(new UpdateIssuePriorityReq())
+            .ShouldHaveValidationErrorFor(x => x.Priority);
+
+        new UpdateIssuePriorityReqValidator()
+            .TestValidate(new UpdateIssuePriorityReq { Priority = (IssuePriority)999 })
+            .ShouldHaveValidationErrorFor(x => x.Priority);
+
+        new UpdateIssuePriorityReqValidator()
+            .TestValidate(new UpdateIssuePriorityReq { Priority = IssuePriority.High })
+            .ShouldNotHaveAnyValidationErrors();
     }
 
     [Fact]
@@ -146,6 +195,7 @@ public class IssueAndDocumentValidatorTests
         FacilityId = Guid.NewGuid(),
         OccurredAt = DateTimeOffset.UtcNow.AddHours(-1),
         Description = "The tap leaks",
-        Location = "Kitchen"
+        Location = "Kitchen",
+        Category = IssueCategory.Plumbing
     };
 }

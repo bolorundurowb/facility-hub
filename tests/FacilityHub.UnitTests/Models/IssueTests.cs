@@ -14,6 +14,8 @@ public class IssueTests
         var issue = TestData.Issue();
 
         issue.Status.Must().Be(IssueStatus.Filed);
+        issue.Priority.Must().Be(IssuePriority.Medium);
+        issue.Category.Must().Be(IssueCategory.Plumbing);
         issue.Code.Must().Match("^[a-zA-Z0-9]{8}$");
         issue.Log.Must().HaveCount(1);
         var entry = issue.Log.Single();
@@ -38,6 +40,18 @@ public class IssueTests
         issue.CanScheduleRepair().Must().Be(canScheduleRepair);
         issue.CanMarkAsRepaired().Must().Be(canMarkAsRepaired);
         issue.CanClose(_tenantUser).Must().Be(canClose);
+    }
+
+    [Fact]
+    public void ChangePriorityUpdatesThePriority()
+    {
+        var issue = TestData.Issue();
+
+        issue.ChangePriority(IssuePriority.Emergency);
+
+        issue.Priority.Must().Be(IssuePriority.Emergency);
+        issue.Category.Must().Be(IssueCategory.Plumbing);
+        issue.Status.Must().Be(IssueStatus.Filed);
     }
 
     [Fact]

@@ -110,6 +110,8 @@ public class MappingsTests
         response.FilerUserId!.Value.Must().Be(tenantUser.Id);
         response.FilerName.Must().Be("Grace Hopper");
         response.Status.Must().Be(IssueStatus.RepairScheduled);
+        response.Priority.Must().Be(IssuePriority.Medium);
+        response.Category.Must().Be(IssueCategory.Plumbing);
         response.Code.Must().Be(issue.Code);
         response.Location.Must().Be("Kitchen");
         response.Repairer.VerifyNullable().NotBeNull();

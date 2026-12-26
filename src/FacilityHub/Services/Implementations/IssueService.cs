@@ -56,9 +56,9 @@ public class IssueService(FacilityHubDbContext dbContext) : IIssueService
     }
 
     public async Task<Issue> Create(Facility facility, DateTimeOffset occurredAt, string description,
-        string location, string? remedialAction)
+        string location, string? remedialAction, IssuePriority priority, IssueCategory category)
     {
-        var issue = facility.ReportIssue(occurredAt, description, location, remedialAction);
+        var issue = facility.ReportIssue(occurredAt, description, location, remedialAction, priority, category);
         await dbContext.SaveChangesAsync();
 
         return issue;
@@ -140,6 +140,12 @@ public class IssueService(FacilityHubDbContext dbContext) : IIssueService
     public async Task MarkAsResolved(Issue issue, User tenantUser)
     {
         issue.Close(tenantUser);
+        await dbContext.SaveChangesAsync();
+    }
+
+    public async Task ChangePriority(Issue issue, IssuePriority priority)
+    {
+        issue.ChangePriority(priority);
         await dbContext.SaveChangesAsync();
     }
 

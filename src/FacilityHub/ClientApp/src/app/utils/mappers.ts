@@ -1,4 +1,4 @@
-import { IssueStatus } from '../models';
+import { IssueCategory, IssuePriority, IssueStatus } from '../models';
 
 export const mapIssueStatusToColour = (status: IssueStatus): string => {
   if (status === IssueStatus.REPAIRED || status === IssueStatus.CLOSED) {
@@ -33,5 +33,25 @@ export const mapIssueStatusToText = (status: string): string => {
     return 'Repair Scheduled';
   } else {
     return status;
+  }
+};
+
+export const mapIssuePriorityToColour = (priority: IssuePriority): string => {
+  if (priority === IssuePriority.EMERGENCY) {
+    return 'danger';
+  } else if (priority === IssuePriority.HIGH) {
+    return 'warning';
+  } else if (priority === IssuePriority.LOW) {
+    return 'secondary';
+  } else {
+    return 'info';
+  }
+};
+
+export const mapIssueCategoryToText = (category: IssueCategory | string): string => {
+  if (category === IssueCategory.HEATING_AND_COOLING) {
+    return 'Heating and cooling';
+  } else {
+    return category;
   }
 };

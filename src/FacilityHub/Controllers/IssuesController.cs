@@ -1,4 +1,5 @@
-﻿using FacilityHub.Extensions;
+﻿using FacilityHub.Enums;
+using FacilityHub.Extensions;
 using FacilityHub.Models.Data;
 using FacilityHub.Models.Request;
 using FacilityHub.Models.Response;
@@ -53,7 +54,7 @@ public class IssuesController(
             return Forbidden("You cannot report issues on this facility");
 
         var issue = await issueService.Create(facility, req.OccurredAt, req.Description, req.Location,
-            req.RemedialAction);
+            req.RemedialAction, req.Priority ?? IssuePriority.Medium, req.Category!.Value);
 
         return Created(Mapper.Map<IssueRes>(issue));
     }
@@ -133,6 +134,31 @@ public class IssuesController(
         var logs = await issueService.GetLogs(userId, issueId);
 
         return Ok(logs);
+    }
+
+    [HttpPatch("{issueId:guid}/priority")]
+    [ProducesResponseType(typeof(IssueRes), 200)]
+    [ProducesResponseType(typeof(GenericRes), 403)]
+    [ProducesResponseType(typeof(GenericRes), 404)]
+    public async Task<IActionResult> UpdatePriority(Guid issueId, [FromBody] UpdateIssuePriorityReq req)
+    {
+        var userId = User.GetCallerId();
+        var user = await userService.FindById(userId);
+
+        if (user == null)
+            return Forbidden("User account not found");
+
+        var issue = await issueService.FindById(userId, issueId);
+
+        if (issue == null)
+            return NotFound("Issue not found");
+
+        if (!await facilityService.IsOwnerOrManager(userId, issue.Facility.Id))
+            return Forbidden("You cannot manage this issue");
+
+        await issueService.ChangePriority(issue, req.Priority!.Value);
+
+        return Ok(Mapper.Map<IssueRes>(issue));
     }
 
     [HttpPatch("{issueId:guid}/validate")]

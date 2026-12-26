@@ -1,5 +1,5 @@
 import { Component, OnInit, ChangeDetectionStrategy } from '@angular/core';
-import { DocumentRes, DocumentUploadPayload, IssueRes, IssueStatus, IssueTransitions } from '../../models';
+import { DocumentRes, DocumentUploadPayload, IssuePriority, IssueRes, IssueStatus, IssueTransitions } from '../../models';
 import { Title } from '@angular/platform-browser';
 import { ActivatedRoute } from '@angular/router';
 import { Location } from '@angular/common';
@@ -14,7 +14,13 @@ import {
   cilTrash,
   cilUserPlus
 } from '@coreui/icons';
-import { mapDocumentTypeToText, mapIssueStatusToColour, mapIssueStatusToText } from '../../utils';
+import {
+  mapDocumentTypeToText,
+  mapIssueCategoryToText,
+  mapIssuePriorityToColour,
+  mapIssueStatusToColour,
+  mapIssueStatusToText
+} from '../../utils';
 import { HttpEventType } from '@angular/common/http';
 
 interface TransitionIssuePayload {
@@ -73,6 +79,10 @@ export class IssueDetailsComponent implements OnInit {
   isCloseModalVisible = false;
   isReopenModalVisible = false;
 
+  isPriorityModalVisible = false;
+  isUpdatingPriority = false;
+  selectedPriority?: IssuePriority;
+
   constructor(title: Title, private route: ActivatedRoute, private location: Location, private authService: AuthService,
               private downloadService: FileDownloadService, private issueService: IssuesService,
               private notificationService: NotificationService) {
@@ -84,6 +94,12 @@ export class IssueDetailsComponent implements OnInit {
   protected readonly getIssueColour = mapIssueStatusToColour;
 
   protected readonly mapIssueStatusToText = mapIssueStatusToText;
+
+  protected readonly mapIssuePriorityToColour = mapIssuePriorityToColour;
+
+  protected readonly mapIssueCategoryToText = mapIssueCategoryToText;
+
+  protected readonly issuePriorities = Object.values(IssuePriority);
 
   async ngOnInit() {
     this.isLoading = true;
@@ -280,6 +296,35 @@ export class IssueDetailsComponent implements OnInit {
       this.hasError = true;
     } finally {
       this.isTransitioning = false;
+    }
+  }
+
+  showPriorityModal() {
+    this.selectedPriority = this.issue?.priority;
+    this.isPriorityModalVisible = true;
+  }
+
+  dismissPriorityModal() {
+    this.isPriorityModalVisible = false;
+    this.selectedPriority = undefined;
+  }
+
+  async updatePriority() {
+    this.isUpdatingPriority = true;
+    this.hasError = false;
+
+    try {
+      const response = await this.issueService.updatePriority(this.issueId!, this.selectedPriority!);
+
+      this.dismissPriorityModal();
+      this.notificationService.showSuccess('Issue priority successfully updated');
+
+      this.issue = response;
+    } catch (e) {
+      this.errorMessage = e as string;
+      this.hasError = true;
+    } finally {
+      this.isUpdatingPriority = false;
     }
   }
 

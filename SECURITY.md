@@ -24,4 +24,5 @@ Security fixes are made to the latest code only. Older versions do not receive s
 - Set `FRONTEND_URL` to the public address of the web client. The API accepts browser requests from that origin.
 - Keep `.env` files and database backups private.
 - Do not expose the database to the internet.
+- Set `ASPNETCORE_FORWARDEDHEADERS_ENABLED` to `true` only when a reverse proxy is in front of the container.
 - Swagger is available only when the application runs in development.

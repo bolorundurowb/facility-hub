@@ -10,18 +10,26 @@ namespace FacilityHub.Services.Implementations;
 public class CloudinaryService : IMediaHandlerService
 {
     private ILogger<CloudinaryService> _logger;
-    private readonly Cloudinary _cloudinary;
+    private readonly Cloudinary? _cloudinary;
 
     public CloudinaryService(ILogger<CloudinaryService> logger)
     {
         EnvReader.TryGetStringValue("CLOUDINARY_URL", out var cloudinaryUrl);
 
         _logger = logger;
-        _cloudinary = new Cloudinary(cloudinaryUrl);
+        // Controllers that list facilities or issues also depend on this service, so a missing
+        // Cloudinary account must not prevent those requests from being constructed.
+        _cloudinary = string.IsNullOrWhiteSpace(cloudinaryUrl) ? null : new Cloudinary(cloudinaryUrl);
     }
 
     public async Task<IUploadResult?> UploadAsync(string fileName, Stream stream)
     {
+        if (_cloudinary is null)
+        {
+            _logger.LogError("Image upload failed because CLOUDINARY_URL is not configured");
+            return null;
+        }
+
         try
         {
             var mimeType = MimeTypeMap.GetMimeType(fileName);
@@ -43,6 +51,12 @@ public class CloudinaryService : IMediaHandlerService
 
     public async Task DeleteAsync(string id)
     {
+        if (_cloudinary is null)
+        {
+            _logger.LogError("Image delete failed because CLOUDINARY_URL is not configured");
+            return;
+        }
+
         var deleteParam = new DeletionParams(id);
         await _cloudinary.DestroyAsync(deleteParam);
     }

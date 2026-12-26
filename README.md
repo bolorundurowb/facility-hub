@@ -62,18 +62,26 @@ These credentials are for local development only.
 
 Copy `src/FacilityHub/.env.example` to `src/FacilityHub/.env` and fill in the values. Git ignores the `.env` file, so your settings stay on your computer.
 
-| Variable | Purpose | Example |
-| --- | --- | --- |
-| `DATABASE_URL` | PostgreSQL connection URL | `postgres://facilityhub:facilityhub@localhost:5432/facilityhub` |
-| `SECRET` | Key used to sign login tokens. Use a random value of at least 32 characters. | |
-| `FRONTEND_URL` | Address of the web client, used for links in emails and as the allowed browser origin for API requests | `https://localhost:44485` |
-| `SERVICE_EMAIL` | Address that emails are sent from | `no-reply@example.com` |
-| `CLOUDINARY_URL` | Cloudinary account URL, used for document uploads | `cloudinary://<key>:<secret>@<cloud-name>` |
-| `MAILGUN_DOMAIN` | Mailgun sending domain | `mg.example.com` |
-| `MAILGUN_API_KEY` | Mailgun API key | |
-| `SENTRY_DSN` | Sentry project address. Leave it empty to turn Sentry off. | |
+| Variable | Required | Purpose | Example |
+| --- | --- | --- | --- |
+| `DATABASE_URL` | Required | PostgreSQL connection URL | `postgres://facilityhub:facilityhub@localhost:5432/facilityhub` |
+| `SECRET` | Required | Key used to sign login tokens. Use a random value of at least 32 characters. | |
+| `FRONTEND_URL` | Required | Address of the web client, used for links in emails and as the allowed browser origin for API requests | `https://localhost:44485` |
+| `SERVICE_EMAIL` | Required | Address that emails are sent from | `no-reply@example.com` |
+| `CLOUDINARY_URL` | Optional | Cloudinary account URL, used for document uploads | `cloudinary://<key>:<secret>@<cloud-name>` |
+| `MAILGUN_DOMAIN` | Optional | Mailgun sending domain | `mg.example.com` |
+| `MAILGUN_API_KEY` | Optional | Mailgun API key | |
+| `SENTRY_DSN` | Optional | Sentry project address. Leave it empty to turn Sentry off. | |
+| `TOKEN_ISSUER` | Optional | Issuer written into login tokens. Defaults to `facilityhub.africa`. | `facilityhub.africa` |
+| `TOKEN_AUDIENCE` | Optional | Audience written into login tokens. Defaults to `facilityhub.africa`. | `facilityhub.africa` |
 
-You need real Cloudinary and Mailgun accounts only to upload documents and send emails. For other local work, use placeholder values in the same format.
+You need real Cloudinary and Mailgun accounts only to upload documents and send emails. For other local work, leave those values empty. The application refuses to start if a required setting is missing or malformed.
+
+To generate a `SECRET`:
+
+```sh
+openssl rand -base64 48
+```
 
 ### 4. Run the application
 
@@ -93,7 +101,9 @@ If the web client does not start by itself, run `npm start` in `src/FacilityHub/
 
 ## Run with Docker
 
-The image contains both the API and the web client. You need to provide a database.
+The supported way to run your own instance is Docker Compose. It starts the application and PostGIS together, keeps data in a named volume, and publishes only the application port. Follow [SELF_HOSTING.md](SELF_HOSTING.md) for installation, settings, upgrades, backups and HTTPS.
+
+The image contains both the API and the web client. You can still build and run it by hand if you already have a database:
 
 ```sh
 docker build -t facility-hub .

@@ -9,6 +9,7 @@ using FluentValidation;
 using FluentValidation.AspNetCore;
 using Mapster;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Npgsql;
@@ -93,6 +94,8 @@ public class Startup(IWebHostEnvironment environment)
 
     public void Configure(IApplicationBuilder app)
     {
+        app.UseForwardedHeaders(CreateForwardedHeadersOptions());
+
         if (environment.IsDevelopment())
             app.UseDeveloperExceptionPage();
 
@@ -138,5 +141,25 @@ public class Startup(IWebHostEnvironment environment)
         }
 
         return [.. origins];
+    }
+
+    private static ForwardedHeadersOptions CreateForwardedHeadersOptions()
+    {
+        var options = new ForwardedHeadersOptions
+        {
+            ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto |
+                               ForwardedHeaders.XForwardedHost
+        };
+
+        // A reverse proxy on the host or in another container is not the loopback address, so the
+        // default known-proxy list would ignore its headers. Enable this only when a proxy is in front.
+        if (string.Equals(Environment.GetEnvironmentVariable("ASPNETCORE_FORWARDEDHEADERS_ENABLED"), "true",
+                StringComparison.OrdinalIgnoreCase))
+        {
+            options.KnownIPNetworks.Clear();
+            options.KnownProxies.Clear();
+        }
+
+        return options;
     }
 }

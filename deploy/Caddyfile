@@ -1,0 +1,18 @@
+# Replace facilityhub.example.com with your domain.
+# Point DNS at this host, open ports 80 and 443, and install Caddy on the host.
+# In .env set:
+#   FRONTEND_URL=https://facilityhub.example.com
+#   ASPNETCORE_FORWARDEDHEADERS_ENABLED=true
+# Then restart Compose so the application trusts the forwarded headers.
+#
+# Caddy obtains and renews certificates automatically. The application container
+# continues to listen on HTTP only.
+
+facilityhub.example.com {
+	encode gzip
+	reverse_proxy 127.0.0.1:8080 {
+		header_up X-Forwarded-Proto {scheme}
+		header_up X-Forwarded-Host {host}
+		header_up X-Forwarded-For {remote_host}
+	}
+}

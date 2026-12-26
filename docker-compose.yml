@@ -1,0 +1,59 @@
+services:
+  db:
+    image: postgis/postgis:16-3.4
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+    networks:
+      - facilityhub
+
+  app:
+    image: ${FACILITY_HUB_IMAGE:-facility-hub:local}
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      # Production defaults hide Information logs, including the migration messages.
+      Logging__LogLevel__FacilityHub: Information
+      DATABASE_URL: postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
+      SECRET: ${SECRET}
+      FRONTEND_URL: ${FRONTEND_URL}
+      SERVICE_EMAIL: ${SERVICE_EMAIL}
+      CLOUDINARY_URL: ${CLOUDINARY_URL:-}
+      MAILGUN_DOMAIN: ${MAILGUN_DOMAIN:-}
+      MAILGUN_API_KEY: ${MAILGUN_API_KEY:-}
+      SENTRY_DSN: ${SENTRY_DSN:-}
+      TOKEN_ISSUER: ${TOKEN_ISSUER:-facilityhub.africa}
+      TOKEN_AUDIENCE: ${TOKEN_AUDIENCE:-facilityhub.africa}
+      ASPNETCORE_FORWARDEDHEADERS_ENABLED: ${ASPNETCORE_FORWARDEDHEADERS_ENABLED:-false}
+    ports:
+      - "${HTTP_PORT:-8080}:80"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 40s
+    networks:
+      - facilityhub
+
+volumes:
+  postgres-data:
+
+networks:
+  facilityhub:

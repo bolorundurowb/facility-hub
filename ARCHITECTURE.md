@@ -30,11 +30,12 @@ ASP.NET Core API (src/FacilityHub/)
 
 - **Routing and JSON:** lowercase URLs, string-based enum serialisation, and formatted validation error responses via `ActionContextExtensions`.
 - **Validation:** FluentValidation validators are registered automatically from the assembly and run before controller actions.
-- **Authentication:** stateless JWT bearer tokens (`JwtBearerDefaults`) signed with a symmetric key from `SECRET`. Passwords are hashed with BCrypt in `User`.
+- **Authentication:** stateless JWT bearer tokens (`JwtBearerDefaults`) signed with a symmetric key from `SECRET`. The token issuer and audience default to `facilityhub.africa` and can be changed with `TOKEN_ISSUER` and `TOKEN_AUDIENCE`. Passwords are hashed with BCrypt in `User`.
 - **Mapping:** Mapster (`Mappings.cs`) maps between domain entities and response DTOs.
 - **API documentation:** Swagger / OpenAPI is generated with Swashbuckle and served at `/swagger` in development only.
 - **CORS:** browser requests are accepted from `FRONTEND_URL`. Development also allows the Angular dev server at `https://localhost:44485` and `http://localhost:44485`.
 - **Database migrations:** `DatabaseMigrationService` runs as a hosted service on startup to apply pending Entity Framework Core migrations automatically.
+- **Health:** `GET /health` reports whether the database is reachable and no migrations are pending.
 - **SPA fallback:** unmatched routes fall back to `index.html` so Angular's client-side router can handle them.
 
 ### Controllers
@@ -103,4 +104,4 @@ Cross-cutting behaviour lives in `app/interceptors/` and `app/services/`:
 ## Development and production builds
 
 - **Development:** `dotnet run --project facilityhub` launches the ASP.NET Core API and uses `Microsoft.AspNetCore.SpaProxy` to start and proxy the Angular dev server (`npm start` on `https://localhost:44485`).
-- **Production / Docker:** `facilityhub.csproj` runs `npm install` and `npm run build -- --configuration production` during `dotnet publish`, copying the compiled Angular bundle into `wwwroot/` so the ASP.NET Core server serves both the API and the static client from a single container.
+- **Production / Docker:** `facilityhub.csproj` runs `npm install` and `npm run build -- --configuration production` during `dotnet publish`, copying the compiled Angular bundle into `wwwroot/` so the ASP.NET Core server serves both the API and the static client from a single container. Self-hosted installs use Docker Compose; see [SELF_HOSTING.md](SELF_HOSTING.md).

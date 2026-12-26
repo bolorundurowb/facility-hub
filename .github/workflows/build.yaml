@@ -6,7 +6,7 @@ on:
       - master
   pull_request:
     branches:
-      - "*"
+      - "**"
 
 jobs:
   build:
@@ -14,15 +14,27 @@ jobs:
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@v2
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: "npm"
+          cache-dependency-path: facilityhub/ClientApp/package-lock.json
 
       - name: Install Node.js dependencies and build frontend
         working-directory: facilityhub/ClientApp
         run: |
-          npm install
+          npm ci
           npm run build
 
-      - name: Restore and build .NET Core project
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Restore and build .NET project
         run: |
-          dotnet restore
-          dotnet build
+          dotnet restore facilityhub.slnx
+          dotnet build facilityhub.slnx --no-restore

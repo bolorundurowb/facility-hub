@@ -8,6 +8,8 @@
         <IsPackable>false</IsPackable>
         <IsTestProject>true</IsTestProject>
         <RootNamespace>FacilityHub.IntegrationTests</RootNamespace>
+        <!-- OmniAssert rewrites Ensure.Expression call sites and needs this namespace enabled. -->
+        <InterceptorsNamespaces>$(InterceptorsNamespaces);OmniAssert.Generated</InterceptorsNamespaces>
         <!-- Passing the test cancellation token to every call would add noise without any benefit here. -->
         <NoWarn>$(NoWarn);xUnit1051</NoWarn>
     </PropertyGroup>
@@ -15,6 +17,7 @@
     <ItemGroup>
         <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" Version="10.0.16" />
         <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />
+        <PackageReference Include="OmniAssert" Version="2.3.0" />
         <PackageReference Include="Testcontainers.PostgreSql" Version="4.17.0" />
         <PackageReference Include="xunit.runner.visualstudio" Version="4.0.2">
             <PrivateAssets>all</PrivateAssets>
@@ -34,6 +37,7 @@
     </ItemGroup>
 
     <ItemGroup>
+        <Using Include="OmniAssert" />
         <Using Include="Xunit" />
     </ItemGroup>
 

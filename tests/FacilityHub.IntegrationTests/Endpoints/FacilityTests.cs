@@ -6,7 +6,7 @@ namespace FacilityHub.IntegrationTests.Endpoints;
 public class FacilityTests(ApiFixture api) : IntegrationTest(api)
 {
     [Fact]
-    public async Task Created_facility_keeps_its_location_and_belongs_to_its_creator()
+    public async Task CreatedFacilityKeepsItsLocationAndBelongsToItsCreator()
     {
         var manager = await RegisterAsync();
 
@@ -18,29 +18,29 @@ public class FacilityTests(ApiFixture api) : IntegrationTest(api)
         }).JsonAsync(201);
 
         var loaded = await manager.GetAsync($"/api/facilities/{created.Id()}").JsonAsync(200);
-        Assert.Equal("Palm Court", loaded.Text("name"));
-        Assert.Equal("1 Marina Road", loaded.Text("address"));
-        Assert.Equal(3.4, loaded.GetProperty("location").GetProperty("longitude").GetDouble());
-        Assert.Equal(6.5, loaded.GetProperty("location").GetProperty("latitude").GetDouble());
-        Assert.False(loaded.GetProperty("isTenant").GetBoolean());
+        loaded.Text("name").Must().Be("Palm Court");
+        loaded.Text("address").Must().Be("1 Marina Road");
+        loaded.GetProperty("location").GetProperty("longitude").GetDouble().Must().Be(3.4);
+        loaded.GetProperty("location").GetProperty("latitude").GetDouble().Must().Be(6.5);
+        loaded.GetProperty("isTenant").GetBoolean().Must().BeFalse();
 
         var all = await manager.GetAsync("/api/facilities").JsonAsync(200);
-        Assert.Equal([created.Id()], all.Ids());
+        all.Ids().Must().BeSequenceEqual([created.Id()]);
     }
 
     [Fact]
-    public async Task Creating_a_facility_validates_the_nested_location()
+    public async Task CreatingAFacilityValidatesTheNestedLocation()
     {
         var manager = await RegisterAsync();
 
         var invalidFields = await manager.PostAsync("/api/facilities",
             new { name = "", address = "", location = new { longitude = 200, latitude = 100 } }).InvalidFieldsAsync();
 
-        Assert.Equal(["Address", "Location.Latitude", "Location.Longitude", "Name"], invalidFields);
+        invalidFields.Must().BeSequenceEqual(["Address", "Location.Latitude", "Location.Longitude", "Name"]);
     }
 
     [Fact]
-    public async Task Creating_a_facility_is_forbidden_when_the_account_no_longer_exists()
+    public async Task CreatingAFacilityIsForbiddenWhenTheAccountNoLongerExists()
     {
         var user = await RegisterDeletedUserAsync();
 
@@ -52,20 +52,20 @@ public class FacilityTests(ApiFixture api) : IntegrationTest(api)
     [InlineData("manager", false)]
     [InlineData("owner", false)]
     [InlineData("tenant", true)]
-    public async Task Everyone_connected_to_a_facility_can_see_it(string role, bool isTenant)
+    public async Task EveryoneConnectedToAFacilityCanSeeIt(string role, bool isTenant)
     {
         var scenario = await CreateScenarioAsync();
 
         var facility = await scenario[role].GetAsync($"/api/facilities/{scenario.FacilityId}").JsonAsync(200);
         var all = await scenario[role].GetAsync("/api/facilities").JsonAsync(200);
 
-        Assert.Equal(isTenant, facility.GetProperty("isTenant").GetBoolean());
-        Assert.Equal("Tara Tenant", facility.GetProperty("tenant").Text("name"));
-        Assert.Equal([scenario.FacilityId], all.Ids());
+        facility.GetProperty("isTenant").GetBoolean().Must().Be(isTenant);
+        facility.GetProperty("tenant").Text("name").Must().Be("Tara Tenant");
+        all.Ids().Must().BeSequenceEqual([scenario.FacilityId]);
     }
 
     [Fact]
-    public async Task Stranger_cannot_see_or_change_a_facility()
+    public async Task StrangerCannotSeeOrChangeAFacility()
     {
         var scenario = await CreateScenarioAsync();
         await scenario.Manager.UploadAsync($"/api/facilities/{scenario.FacilityId}/documents", "lease.pdf")
@@ -73,18 +73,18 @@ public class FacilityTests(ApiFixture api) : IntegrationTest(api)
         await ReportIssueAsync(scenario.Tenant, scenario.FacilityId);
         var path = $"/api/facilities/{scenario.FacilityId}";
 
-        Assert.Empty((await scenario.Stranger.GetAsync("/api/facilities").JsonAsync(200)).Ids());
+        (await scenario.Stranger.GetAsync("/api/facilities").JsonAsync(200)).Ids().Must().BeEmpty();
         await scenario.Stranger.GetAsync(path).MessageAsync(404, "Facility not found");
         await scenario.Stranger.UploadAsync($"{path}/documents", "lease.pdf").MessageAsync(404, "Facility not found");
         // The list endpoints return an empty list rather than an error.
-        Assert.Empty((await scenario.Stranger.GetAsync($"{path}/documents").JsonAsync(200)).Ids());
-        Assert.Empty((await scenario.Stranger.GetAsync($"{path}/issues").JsonAsync(200)).Ids());
+        (await scenario.Stranger.GetAsync($"{path}/documents").JsonAsync(200)).Ids().Must().BeEmpty();
+        (await scenario.Stranger.GetAsync($"{path}/issues").JsonAsync(200)).Ids().Must().BeEmpty();
     }
 
     [Theory]
     [InlineData("manager")]
     [InlineData("owner")]
-    public async Task Manager_and_owner_can_upload_list_and_delete_documents(string role)
+    public async Task ManagerAndOwnerCanUploadListAndDeleteDocuments(string role)
     {
         var scenario = await CreateScenarioAsync();
         var user = scenario[role];
@@ -93,33 +93,35 @@ public class FacilityTests(ApiFixture api) : IntegrationTest(api)
 
         var uploaded = await user.UploadAsync(path, "lease.pdf", "TenancyAgreement", content).JsonAsync(201);
 
-        Assert.Equal("lease.pdf", uploaded.Text("fileName"));
-        Assert.Equal("TenancyAgreement", uploaded.Text("type"));
-        Assert.Equal(content.Length, uploaded.GetProperty("fileSize").GetInt64());
+        uploaded.Text("fileName").Must().Be("lease.pdf");
+        uploaded.Text("type").Must().Be("TenancyAgreement");
+        uploaded.GetProperty("fileSize").GetInt64().Must().Be(content.Length);
         var externalId = await ExternalIdAsync(uploaded.Id());
-        Assert.Equal(content, Api.Media.Find(externalId));
-        Assert.Equal([uploaded.Id()], (await user.GetAsync(path).JsonAsync(200)).Ids());
+        var stored = Api.Media.Find(externalId);
+        stored.VerifyNullable().NotBeNull();
+        stored!.Must().BeSequenceEqual(content);
+        (await user.GetAsync(path).JsonAsync(200)).Ids().Must().BeSequenceEqual([uploaded.Id()]);
 
         await user.DeleteAsync($"{path}/{uploaded.Id()}").MessageAsync(200, "Document deleted successfully");
 
-        Assert.Null(Api.Media.Find(externalId));
-        Assert.Empty((await user.GetAsync(path).JsonAsync(200)).Ids());
+        Api.Media.Find(externalId).VerifyNullable().BeNull();
+        (await user.GetAsync(path).JsonAsync(200)).Ids().Must().BeEmpty();
         await user.DeleteAsync($"{path}/{uploaded.Id()}").MessageAsync(404, "Document not found");
     }
 
     [Fact]
-    public async Task Documents_are_listed_with_the_newest_first()
+    public async Task DocumentsAreListedWithTheNewestFirst()
     {
         var manager = await RegisterAsync();
         var path = $"/api/facilities/{await CreateFacilityAsync(manager)}/documents";
         var older = (await manager.UploadAsync(path, "older.pdf").JsonAsync(201)).Id();
         var newer = (await manager.UploadAsync(path, "newer.pdf").JsonAsync(201)).Id();
 
-        Assert.Equal([newer, older], (await manager.GetAsync(path).JsonAsync(200)).Ids());
+        (await manager.GetAsync(path).JsonAsync(200)).Ids().Must().BeSequenceEqual([newer, older]);
     }
 
     [Fact]
-    public async Task Tenant_cannot_add_facility_documents()
+    public async Task TenantCannotAddFacilityDocuments()
     {
         var scenario = await CreateScenarioAsync();
         var path = $"/api/facilities/{scenario.FacilityId}/documents";
@@ -127,12 +129,12 @@ public class FacilityTests(ApiFixture api) : IntegrationTest(api)
         await scenario.Tenant.UploadAsync(path, "lease.pdf")
             .MessageAsync(403, "You cannot upload documents to this facility");
 
-        Assert.Empty((await scenario.Tenant.GetAsync(path).JsonAsync(200)).Ids());
-        Assert.Empty((await scenario.Manager.GetAsync(path).JsonAsync(200)).Ids());
+        (await scenario.Tenant.GetAsync(path).JsonAsync(200)).Ids().Must().BeEmpty();
+        (await scenario.Manager.GetAsync(path).JsonAsync(200)).Ids().Must().BeEmpty();
     }
 
     [Fact]
-    public async Task Document_cannot_be_deleted_through_another_facility()
+    public async Task DocumentCannotBeDeletedThroughAnotherFacility()
     {
         var manager = await RegisterAsync();
         var facilityId = await CreateFacilityAsync(manager);
@@ -143,31 +145,32 @@ public class FacilityTests(ApiFixture api) : IntegrationTest(api)
     }
 
     [Fact]
-    public async Task Document_upload_rejects_unsupported_files_and_reports_storage_failures()
+    public async Task DocumentUploadRejectsUnsupportedFilesAndReportsStorageFailures()
     {
         var manager = await RegisterAsync();
         var path = $"/api/facilities/{await CreateFacilityAsync(manager)}/documents";
 
-        Assert.Equal(["File"], await manager.UploadAsync(path, "script.exe").InvalidFieldsAsync());
-        Assert.Equal(["File"], await manager.UploadAsync(path, "empty.pdf", content: []).InvalidFieldsAsync());
+        (await manager.UploadAsync(path, "script.exe").InvalidFieldsAsync()).Must().BeSequenceEqual(["File"]);
+        (await manager.UploadAsync(path, "empty.pdf", content: []).InvalidFieldsAsync()).Must()
+            .BeSequenceEqual(["File"]);
         await manager.UploadAsync(path, FakeMediaHandlerService.FileNameThatFailsToUpload)
             .MessageAsync(400, "Document upload failed.");
 
-        Assert.Empty((await manager.GetAsync(path).JsonAsync(200)).Ids());
+        (await manager.GetAsync(path).JsonAsync(200)).Ids().Must().BeEmpty();
     }
 
     [Theory]
     [InlineData("manager")]
     [InlineData("owner")]
     [InlineData("tenant")]
-    public async Task Facility_issues_are_visible_to_everyone_connected_to_it(string role)
+    public async Task FacilityIssuesAreVisibleToEveryoneConnectedToIt(string role)
     {
         var scenario = await CreateScenarioAsync();
         var issueId = await ReportIssueAsync(scenario.Tenant, scenario.FacilityId);
 
         var issues = await scenario[role].GetAsync($"/api/facilities/{scenario.FacilityId}/issues").JsonAsync(200);
 
-        Assert.Equal([issueId], issues.Ids());
+        issues.Ids().Must().BeSequenceEqual([issueId]);
     }
 
     private Task<string> ExternalIdAsync(Guid documentId) =>

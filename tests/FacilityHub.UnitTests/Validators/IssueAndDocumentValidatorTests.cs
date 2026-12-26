@@ -47,6 +47,35 @@ public class IssueAndDocumentValidatorTests
     }
 
     [Fact]
+    public void ReopenIssueRequiresAReason()
+    {
+        var result = new ReopenIssueReqValidator().TestValidate(new ReopenIssueReq());
+
+        result.ShouldHaveValidationErrorFor(x => x.Reason)
+            .WithErrorMessage("Reason is required.")
+            .Only();
+    }
+
+    [Fact]
+    public void ReopenIssueRejectsAReasonAboveTheMaximumLength()
+    {
+        var result = new ReopenIssueReqValidator()
+            .TestValidate(new ReopenIssueReq { Reason = new string('r', 1025) });
+
+        result.ShouldHaveValidationErrorFor(x => x.Reason)
+            .WithErrorMessage("Reason must not exceed 1024 characters.")
+            .Only();
+    }
+
+    [Fact]
+    public void ReopenIssueAcceptsAReasonAtTheMaximumLength()
+    {
+        new ReopenIssueReqValidator()
+            .TestValidate(new ReopenIssueReq { Reason = new string('r', 1024) })
+            .ShouldNotHaveAnyValidationErrors();
+    }
+
+    [Fact]
     public void ReportIssueRejectsATimeInTheFuture()
     {
         var request = IssueRequest();

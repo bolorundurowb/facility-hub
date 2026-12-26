@@ -72,6 +72,7 @@ export class IssueDetailsComponent implements OnInit {
   isDuplicateModalVisible = false;
   isCloseModalVisible = false;
   isReopenModalVisible = false;
+  reopenReason = '';
 
   constructor(title: Title, private route: ActivatedRoute, private location: Location, private authService: AuthService,
               private downloadService: FileDownloadService, private issueService: IssuesService,
@@ -275,6 +276,36 @@ export class IssueDetailsComponent implements OnInit {
       this.notificationService.showSuccess('Issue closed');
 
       this.issue = response;
+    } catch (e) {
+      this.errorMessage = e as string;
+      this.hasError = true;
+    } finally {
+      this.isTransitioning = false;
+    }
+  }
+
+  showReopenModal() {
+    this.isReopenModalVisible = true;
+  }
+
+  dismissReopenModal() {
+    this.isReopenModalVisible = false;
+    this.reopenReason = '';
+  }
+
+  async reopenIssue() {
+    this.isTransitioning = true;
+
+    try {
+      const response = await this.issueService.transition(this.issueId!, IssueTransitions.REOPEN, {
+        reason: this.reopenReason
+      });
+
+      this.dismissReopenModal();
+      this.notificationService.showSuccess('Issue reopened');
+
+      this.issue = response;
+      this.logs = await this.issueService.getOneLogs(this.issueId!);
     } catch (e) {
       this.errorMessage = e as string;
       this.hasError = true;

@@ -143,6 +143,12 @@ public class IssueService(FacilityHubDbContext dbContext) : IIssueService
         await dbContext.SaveChangesAsync();
     }
 
+    public async Task Reopen(Issue issue, User tenantUser, string reason)
+    {
+        issue.Reopen(tenantUser, reason);
+        await dbContext.SaveChangesAsync();
+    }
+
     public async Task<List<IssueLogEntry>> GetLogs(Guid userId, Guid issueId)
     {
         var managedFacilityIds = await GetManagedFacilityIds(userId);

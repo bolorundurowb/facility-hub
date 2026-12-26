@@ -271,4 +271,29 @@ public class IssuesController(
 
         return Ok(Mapper.Map<IssueRes>(issue));
     }
+
+    [HttpPatch("{issueId:guid}/reopen")]
+    [ProducesResponseType(typeof(IssueRes), 200)]
+    [ProducesResponseType(typeof(GenericRes), 400)]
+    [ProducesResponseType(typeof(GenericRes), 404)]
+    public async Task<IActionResult> ReopenIssue(Guid issueId, [FromBody] ReopenIssueReq req)
+    {
+        var userId = User.GetCallerId();
+        var user = await userService.FindById(userId);
+
+        if (user == null)
+            return Forbidden("User account not found");
+
+        var issue = await issueService.FindById(userId, issueId);
+
+        if (issue == null)
+            return NotFound("Issue not found");
+
+        if (!issue.CanReopen(user))
+            return BadRequest("Issue cannot be reopened");
+
+        await issueService.Reopen(issue, user, req.Reason);
+
+        return Ok(Mapper.Map<IssueRes>(issue));
+    }
 }

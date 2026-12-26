@@ -101,6 +101,11 @@ public class Issue : Entity
     public void Close(User tenantUser) =>
         TransitionToStatus(tenantUser, IssueStatus.Closed, null);
 
+    public bool CanReopen(User tenantUser) => Status is IssueStatus.Repaired && tenantUser.Id == FiledBy.User?.Id;
+
+    public void Reopen(User tenantUser, string reason) =>
+        TransitionToStatus(tenantUser, IssueStatus.Filed, reason);
+
     #region Private Helpers
 
     private void TransitionToStatus(User manager, IssueStatus transitionTo, string? notes)

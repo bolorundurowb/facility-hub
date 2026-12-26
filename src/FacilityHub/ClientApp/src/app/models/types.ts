@@ -49,6 +49,39 @@ export interface DocumentUploadPayload {
   file?: any;
 }
 
+export interface PagedRes<T> {
+  items: T[];
+  page: number;
+  pageSize: number;
+  totalCount: number;
+}
+
+export interface FacilitySummary {
+  id: string;
+  name: string;
+  address: string;
+  location?: LocationRes;
+}
+
+export type FacilityRole = 'rented' | 'owned' | 'managed';
+
+export interface FacilityListQuery {
+  page?: number;
+  pageSize?: number;
+  search?: string;
+  role?: FacilityRole;
+}
+
+export interface IssueListQuery {
+  page?: number;
+  pageSize?: number;
+  search?: string;
+  status?: IssueStatus;
+  facilityId?: string;
+  filedFrom?: string;
+  filedTo?: string;
+}
+
 export enum IssueTransitions {
   VALIDATE = "validate",
   SCHEDULE_REPAIR = "schedule-repair",

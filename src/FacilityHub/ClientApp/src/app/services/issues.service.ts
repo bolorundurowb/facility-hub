@@ -1,8 +1,8 @@
 import { Inject, Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { asPromise } from '../utils';
+import { asPromise, toHttpParams } from '../utils';
 import { Observable } from 'rxjs';
-import { IssueTransitions } from '../models';
+import { IssueListQuery, IssueRes, IssueTransitions, PagedRes } from '../models';
 
 @Injectable({
   providedIn: 'root'
@@ -14,8 +14,18 @@ export class IssuesService {
     this.apiBaseUrl = `${baseUrl}api/issues`;
   }
 
-  getAll(): Promise<any[]> {
-    return asPromise(this.http.get<any[]>(this.apiBaseUrl));
+  getAll(query: IssueListQuery = {}): Promise<PagedRes<IssueRes>> {
+    return asPromise(this.http.get<PagedRes<IssueRes>>(this.apiBaseUrl, {
+      params: toHttpParams({
+        page: query.page,
+        pageSize: query.pageSize,
+        search: query.search,
+        status: query.status,
+        facilityId: query.facilityId,
+        filedFrom: query.filedFrom,
+        filedTo: query.filedTo
+      })
+    }));
   }
 
   getOne(issueId: string): Promise<any> {

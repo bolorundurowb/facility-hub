@@ -18,13 +18,17 @@ public class IssuesController(
     : ApiController(mapper)
 {
     [HttpGet("")]
-    [ProducesResponseType(typeof(List<IssueRes>), 200)]
-    [ProducesResponseType(typeof(GenericRes), 404)]
-    public async Task<IActionResult> GetAll()
+    [ProducesResponseType(typeof(PagedRes<IssueRes>), 200)]
+    public async Task<IActionResult> GetAll([FromQuery] IssueListReq req)
     {
         var userId = User.GetCallerId();
-        var issues = await issueService.GetAll(userId);
-        return Ok(Mapper.Map<List<IssueRes>>(issues));
+        var issues = await issueService.GetAll(userId, req);
+
+        return Ok(new PagedRes<IssueRes>(
+            Mapper.Map<List<IssueRes>>(issues.Items),
+            req.Page,
+            req.PageSize,
+            issues.TotalCount));
     }
 
     [HttpGet("{issueId:guid}")]

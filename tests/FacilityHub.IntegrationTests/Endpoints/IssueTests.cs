@@ -109,7 +109,7 @@ public class IssueTests(ApiFixture api) : IntegrationTest(api)
 
         await scenario[role].GetAsync($"/api/issues/{issueId}").StatusAsync(200);
         await scenario[role].GetAsync($"/api/issues/{issueId}/logs").StatusAsync(200);
-        (await scenario[role].GetAsync("/api/issues").JsonAsync(200)).Ids().Must().BeSequenceEqual([issueId]);
+        (await scenario[role].GetAsync("/api/issues").JsonAsync(200)).ItemIds().Must().BeSequenceEqual([issueId]);
     }
 
     [Fact]
@@ -120,7 +120,7 @@ public class IssueTests(ApiFixture api) : IntegrationTest(api)
         var path = $"/api/issues/{issueId}";
         await scenario.Tenant.UploadAsync($"{path}/documents", "leak.jpg").StatusAsync(201);
 
-        (await scenario.Stranger.GetAsync("/api/issues").JsonAsync(200)).Ids().Must().BeEmpty();
+        (await scenario.Stranger.GetAsync("/api/issues").JsonAsync(200)).ItemIds().Must().BeEmpty();
         (await scenario.Stranger.GetAsync($"{path}/documents").JsonAsync(200)).Ids().Must().BeEmpty();
         await scenario.Stranger.GetAsync(path).MessageAsync(404, "Issue not found");
         await scenario.Stranger.GetAsync($"{path}/logs").StatusAsync(404);

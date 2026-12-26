@@ -35,6 +35,23 @@ public class IssueAndDocumentValidatorTests
     }
 
     [Fact]
+    public void IssueListAcceptsTheDefaultPagingValues() =>
+        new IssueListReqValidator().TestValidate(new IssueListReq()).ShouldNotHaveAnyValidationErrors();
+
+    [Fact]
+    public void IssueListRejectsAFiledToDateBeforeTheFiledFromDate()
+    {
+        new IssueListReqValidator()
+            .TestValidate(new IssueListReq
+            {
+                FiledFrom = new DateOnly(2024, 3, 12),
+                FiledTo = new DateOnly(2024, 3, 11)
+            })
+            .ShouldHaveValidationErrorFor(x => x.FiledTo)
+            .WithErrorMessage("The filed-to date cannot be before the filed-from date");
+    }
+
+    [Fact]
     public void ReportIssueRequiresEveryFieldExceptTheRemedialAction()
     {
         var result = new ReportIssueReqValidator().TestValidate(new ReportIssueReq());

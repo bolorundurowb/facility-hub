@@ -1,12 +1,18 @@
 ﻿using FacilityHub.DataContext;
 using FacilityHub.Enums;
+using FacilityHub.Extensions;
+using FacilityHub.Helpers;
 using FacilityHub.Models.Data;
+using FacilityHub.Models.Email;
 using FacilityHub.Services.Interfaces;
 using Microsoft.EntityFrameworkCore;
 
 namespace FacilityHub.Services.Implementations;
 
-public class IssueService(FacilityHubDbContext dbContext) : IIssueService
+public class IssueService(
+    FacilityHubDbContext dbContext,
+    IEmailService emailService,
+    ILogger<IssueService> logger) : IIssueService
 {
     public async Task<List<Issue>> GetAll(Guid userId)
     {
@@ -60,6 +66,7 @@ public class IssueService(FacilityHubDbContext dbContext) : IIssueService
     {
         var issue = facility.ReportIssue(occurredAt, description, location, remedialAction);
         await dbContext.SaveChangesAsync();
+        await NotifyStatusChanged(issue, facility.Tenant?.User);
 
         return issue;
     }
@@ -116,6 +123,7 @@ public class IssueService(FacilityHubDbContext dbContext) : IIssueService
     {
         issue.Validate(manager, notes);
         await dbContext.SaveChangesAsync();
+        await NotifyStatusChanged(issue, manager);
     }
 
     public async Task ScheduleRepair(Issue issue, User manager, string? notes, string? repairerName,
@@ -123,6 +131,7 @@ public class IssueService(FacilityHubDbContext dbContext) : IIssueService
     {
         issue.ScheduleRepair(manager, notes, repairerName, repairerPhoneNumber);
         await dbContext.SaveChangesAsync();
+        await NotifyStatusChanged(issue, manager);
     }
 
     public async Task MarkAsDuplicate(Issue issue, User manager, string? notes)
@@ -135,12 +144,14 @@ public class IssueService(FacilityHubDbContext dbContext) : IIssueService
     {
         issue.MarkRepaired(manager, notes);
         await dbContext.SaveChangesAsync();
+        await NotifyStatusChanged(issue, manager);
     }
 
     public async Task MarkAsResolved(Issue issue, User tenantUser)
     {
         issue.Close(tenantUser);
         await dbContext.SaveChangesAsync();
+        await NotifyStatusChanged(issue, tenantUser);
     }
 
     public async Task<List<IssueLogEntry>> GetLogs(Guid userId, Guid issueId)
@@ -171,6 +182,109 @@ public class IssueService(FacilityHubDbContext dbContext) : IIssueService
         )
         .Select(x => x.Id)
         .ToListAsync();
+
+    private async Task NotifyStatusChanged(Issue issue, User? actor)
+    {
+        try
+        {
+            var stored = await dbContext.Issues
+                .AsNoTracking()
+                .Include(x => x.FiledBy)
+                .ThenInclude(x => x.User)
+                .Include(x => x.Facility)
+                .ThenInclude(x => x.Managers)
+                .Include(x => x.Facility)
+                .ThenInclude(x => x.Owners)
+                .FirstAsync(x => x.Id == issue.Id);
+
+            foreach (var recipient in RecipientsFor(stored, actor))
+            {
+                try
+                {
+                    var emailMessage = await EmailTemplateHelpers.GetIssueStatusChangedEmailAsync(
+                        recipient.FirstName, stored.Facility.Name, stored.Code, stored.Status, stored.Id);
+                    var sent = await emailService.SendAsync(
+                        new EmailRecipient(recipient.EmailAddress, recipient.Name), emailMessage);
+
+                    if (!sent)
+                    {
+                        logger.LogWarning(
+                            "Could not send the {Status} email for issue {IssueCode} to '{Email}'",
+                            stored.Status, stored.Code, recipient.EmailAddress);
+                    }
+                }
+                catch (Exception e)
+                {
+                    logger.LogError(e,
+                        "Error sending the {Status} email for issue {IssueCode} to '{Email}'",
+                        stored.Status, stored.Code, recipient.EmailAddress);
+                }
+            }
+        }
+        catch (Exception e)
+        {
+            logger.LogError(e, "Error preparing status emails for issue {IssueId}", issue.Id);
+        }
+    }
+
+    private static List<NotificationRecipient> RecipientsFor(Issue issue, User? actor)
+    {
+        var recipients = new List<NotificationRecipient>();
+
+        switch (issue.Status)
+        {
+            case IssueStatus.Filed:
+                AddManagersAndOwners(recipients, issue, actor);
+                break;
+            case IssueStatus.Validated:
+            case IssueStatus.RepairScheduled:
+            case IssueStatus.Repaired:
+                AddFiler(recipients, issue, actor, skipActor: true);
+                break;
+            case IssueStatus.Closed:
+                // The tenant receives a close confirmation even though they closed the issue.
+                AddFiler(recipients, issue, actor, skipActor: false);
+                AddManagersAndOwners(recipients, issue, actor);
+                break;
+        }
+
+        return recipients
+            .GroupBy(x => x.EmailAddress.Trim().ToLowerInvariant())
+            .Select(x => x.First())
+            .ToList();
+    }
+
+    private static void AddManagersAndOwners(List<NotificationRecipient> recipients, Issue issue, User? actor)
+    {
+        foreach (var user in issue.Facility.Managers.Concat(issue.Facility.Owners))
+        {
+            if (IsActor(user, actor))
+                continue;
+
+            recipients.Add(new NotificationRecipient(user.EmailAddress, user.FullName(), user.FirstName));
+        }
+    }
+
+    private static void AddFiler(List<NotificationRecipient> recipients, Issue issue, User? actor, bool skipActor)
+    {
+        var filer = issue.FiledBy;
+        var emailAddress = filer.User?.EmailAddress ?? filer.EmailAddress;
+        if (string.IsNullOrWhiteSpace(emailAddress))
+            return;
+
+        if (skipActor && (IsActor(filer.User, actor) || emailAddress.EmailEquals(actor?.EmailAddress)))
+            return;
+
+        var name = filer.User?.FullName() ?? filer.Name;
+        var firstName = filer.User?.FirstName ?? filer.Name.SplitName().FirstName;
+        recipients.Add(new NotificationRecipient(emailAddress, name, firstName));
+    }
+
+    private static bool IsActor(User? user, User? actor) =>
+        actor != null && user != null &&
+        (user.Id == actor.Id || user.EmailAddress.EmailEquals(actor.EmailAddress));
+
+    private sealed record NotificationRecipient(string EmailAddress, string? Name, string? FirstName);
 
     #endregion
 }

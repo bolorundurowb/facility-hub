@@ -7,9 +7,15 @@ namespace FacilityHub.IntegrationTests.Infrastructure;
 public sealed class FakeEmailService : IEmailService
 {
     private readonly ConcurrentQueue<(string Recipient, EmailMessage Message)> _sent = new();
+    private readonly ConcurrentDictionary<string, byte> _throwOnSend = new();
+
+    public void ThrowOnSendTo(string emailAddress) => _throwOnSend[emailAddress] = 0;
 
     public Task<bool> SendAsync(EmailRecipient recipient, EmailMessage emailMessage)
     {
+        if (_throwOnSend.ContainsKey(recipient.Email))
+            throw new InvalidOperationException($"Email send failed for {recipient.Email}.");
+
         _sent.Enqueue((recipient.Email, emailMessage));
         return Task.FromResult(true);
     }

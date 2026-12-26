@@ -1,4 +1,5 @@
 using System.Net;
+using FacilityHub.Enums;
 using FacilityHub.Helpers;
 using FacilityHub.Models.Email;
 using FacilityHub.Services.Implementations;
@@ -55,6 +56,33 @@ public class EmailTests
         email.Content.Must().Contain($"/api/invitations/{invitationId}/validate");
         email.Content.Must().Contain($"/api/invitations/{invitationId}/claim");
         WebUtility.HtmlDecode(email.Content).Must().Contain(TestEnvironment.FrontendUrl);
+    }
+
+    [Fact]
+    public async Task IssueStatusEmailNamesTheFacilityCodeStatusAndLink()
+    {
+        var issueId = Guid.NewGuid();
+
+        var email = await EmailTemplateHelpers.GetIssueStatusChangedEmailAsync("Tara", "Palm Court", "AB12CD34",
+            IssueStatus.RepairScheduled, issueId);
+
+        email.Subject.Must().Be("Issue AB12CD34 is now Repair scheduled");
+        email.Content.Must().Contain("<html");
+        email.Content.Must().Contain("<h2>Hey Tara,</h2>");
+        email.Content.Must().Contain("Issue AB12CD34 at Palm Court is now Repair scheduled.");
+        WebUtility.HtmlDecode(email.Content).Must().Contain(
+            $"{TestEnvironment.FrontendUrl}/dashboard/issues/{issueId:D}");
+    }
+
+    [Fact]
+    public async Task IssueStatusEmailGreetsAnUnnamedUserGenericallyAndEncodesValues()
+    {
+        var email = await EmailTemplateHelpers.GetIssueStatusChangedEmailAsync(null, "<script>alert(1)</script>",
+            "ZZ99YY88", IssueStatus.Filed, Guid.NewGuid());
+
+        email.Content.Must().Contain("<h2>Hey There,</h2>");
+        email.Content.Must().Contain("is now Filed.");
+        email.Content.Must().NotContain("<script>alert(1)</script>");
     }
 
     [Fact]

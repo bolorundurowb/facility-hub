@@ -1,0 +1,74 @@
+# Contributing to Facility Hub
+
+Thank you for your interest in contributing. This guide explains how to report problems and submit changes. Everyone taking part must follow the [code of conduct](CODE_OF_CONDUCT.md).
+
+## Report a problem or suggest an idea
+
+1. Search the [existing issues](https://github.com/bolorundurowb/facility-hub/issues) first.
+2. Open a new issue with the bug report or feature request template.
+3. Remove passwords, tokens and personal details from logs and screenshots.
+
+Do not open a public issue for a security problem. Follow the [security policy](SECURITY.md) instead.
+
+## Set up the project
+
+Follow [Getting started](README.md#getting-started) in the README.
+
+## Make a change
+
+1. For a large change, open an issue first so that the approach can be agreed.
+2. Fork the repository and create a branch from `dev`.
+3. Keep the change focused on one purpose and match the style of the nearby code.
+4. Add or update tests when you change behaviour.
+5. Run the checks below.
+6. Open a pull request into `dev` and complete the template.
+
+### Branches, commits and pull request titles
+
+Use the GitHub issue number when there is one. Otherwise, use one of these prefixes:
+
+| Prefix | Use it for |
+| --- | --- |
+| `ft` | Features |
+| `ch` | Other changes |
+| `bg` | Bug fixes |
+| `doc` | Documentation |
+| `tst` | Tests |
+
+| Item | With an issue | Without an issue |
+| --- | --- | --- |
+| Branch | `123/fix-invitation-expiry` | `bg/fix-invitation-expiry` |
+| Commit or pull request title | `#123: fix invitation expiry` | `bg: fix invitation expiry` |
+
+### Checks
+
+Build the API from the repository root:
+
+```sh
+dotnet build
+```
+
+Build the web client:
+
+```sh
+cd facilityhub/ClientApp
+npm ci
+npm run build
+```
+
+Run every test project affected by your change with `dotnet test <path-to-project>`. Tests that use a database may need Docker to be running.
+
+### Database changes
+
+Generate migrations with the Entity Framework Core tools rather than writing them by hand:
+
+```sh
+dotnet tool install --global dotnet-ef
+dotnet ef migrations add <MigrationName> --project facilityhub
+```
+
+Read the generated migration before you commit it, and check that it contains only the change you intended. Do not edit a migration that has already been merged.
+
+## Licence
+
+By contributing, you agree that your contributions are licensed under the project's [AGPL-3.0 licence](LICENSE).

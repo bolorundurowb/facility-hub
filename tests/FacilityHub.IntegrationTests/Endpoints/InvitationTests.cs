@@ -10,7 +10,7 @@ public class InvitationTests(ApiFixture api) : IntegrationTest(api)
     [Theory]
     [InlineData("manager", "Facility Manager", FacilityInvitationType.FacilityManager)]
     [InlineData("owner", "Facility Owner", FacilityInvitationType.FacilityOwner)]
-    public async Task Invited_contributor_can_validate_and_claim_the_invitation(string type, string emailedRole,
+    public async Task InvitedContributorCanValidateAndClaimTheInvitation(string type, string emailedRole,
         FacilityInvitationType storedType)
     {
         var manager = await RegisterAsync("Mary", "Manager");
@@ -19,10 +19,12 @@ public class InvitationTests(ApiFixture api) : IntegrationTest(api)
 
         await InviteAsync(manager, type, facilityId, invitee.EmailAddress).StatusAsync(204);
 
-        var email = Assert.Single(Api.Emails.SentTo(invitee.EmailAddress));
-        Assert.Contains($"a {emailedRole} by Mary Manager.", email.Content);
+        var emails = Api.Emails.SentTo(invitee.EmailAddress);
+        emails.Must().HaveCount(1);
+        var email = emails.Single();
+        email.Content.Must().Contain($"a {emailedRole} by Mary Manager.");
         var invitation = await FindInvitationAsync(facilityId, invitee.EmailAddress);
-        Assert.Equal(storedType, invitation.Type);
+        invitation.Type.Must().Be(storedType);
         await ValidateAsync(invitation).MessageAsync(200, "Invitation valid");
         await invitee.GetAsync($"/api/facilities/{facilityId}").StatusAsync(404);
 
@@ -34,7 +36,7 @@ public class InvitationTests(ApiFixture api) : IntegrationTest(api)
     }
 
     [Fact]
-    public async Task Known_defect_invitation_email_does_not_contain_what_is_needed_to_claim_it()
+    public async Task KnownDefectInvitationEmailDoesNotContainWhatIsNeededToClaimIt()
     {
         var manager = await RegisterAsync();
         var emailAddress = NewEmailAddress();
@@ -42,14 +44,16 @@ public class InvitationTests(ApiFixture api) : IntegrationTest(api)
 
         await InviteAsync(manager, "manager", facilityId, emailAddress).StatusAsync(204);
 
-        var email = Assert.Single(Api.Emails.SentTo(emailAddress));
+        var emails = Api.Emails.SentTo(emailAddress);
+        emails.Must().HaveCount(1);
+        var email = emails.Single();
         var invitation = await FindInvitationAsync(facilityId, emailAddress);
-        Assert.DoesNotContain(invitation.Id.ToString(), email.Content);
-        Assert.DoesNotContain(invitation.ClaimToken.ToString(), email.Content);
+        email.Content.Must().NotContain(invitation.Id.ToString());
+        email.Content.Must().NotContain(invitation.ClaimToken.ToString());
     }
 
     [Fact]
-    public async Task Inviting_again_replaces_the_token_of_an_unclaimed_invitation()
+    public async Task InvitingAgainReplacesTheTokenOfAnUnclaimedInvitation()
     {
         var manager = await RegisterAsync();
         var invitee = await RegisterAsync();
@@ -60,13 +64,13 @@ public class InvitationTests(ApiFixture api) : IntegrationTest(api)
         await InviteAsync(manager, "manager", facilityId, invitee.EmailAddress.ToUpperInvariant()).StatusAsync(204);
 
         var second = await FindInvitationAsync(facilityId, invitee.EmailAddress);
-        Assert.Equal(first.Id, second.Id);
+        second.Id.Must().Be(first.Id);
         await ClaimAsync(invitee, first).StatusAsync(400);
         await ClaimAsync(invitee, second).StatusAsync(204);
     }
 
     [Fact]
-    public async Task Known_defect_inviting_someone_who_already_claimed_is_a_server_error()
+    public async Task KnownDefectInvitingSomeoneWhoAlreadyClaimedIsAServerError()
     {
         var scenario = await CreateScenarioAsync();
 
@@ -75,7 +79,7 @@ public class InvitationTests(ApiFixture api) : IntegrationTest(api)
     }
 
     [Fact]
-    public async Task Expired_invitation_cannot_be_validated_or_claimed()
+    public async Task ExpiredInvitationCannotBeValidatedOrClaimed()
     {
         var manager = await RegisterAsync();
         var invitee = await RegisterAsync();
@@ -91,7 +95,7 @@ public class InvitationTests(ApiFixture api) : IntegrationTest(api)
     }
 
     [Fact]
-    public async Task Invitation_needs_the_right_id_and_token()
+    public async Task InvitationNeedsTheRightIdAndToken()
     {
         var manager = await RegisterAsync();
         var invitee = await RegisterAsync();
@@ -104,13 +108,12 @@ public class InvitationTests(ApiFixture api) : IntegrationTest(api)
         await invitee.PostAsync($"/api/invitations/{invitation.Id}/validate", wrongToken).StatusAsync(400);
         await invitee.PostAsync($"/api/invitations/{Guid.NewGuid()}/claim",
             new { claimToken = invitation.ClaimToken }).StatusAsync(400);
-        Assert.Equal(["ClaimToken"],
-            await invitee.PostAsync($"/api/invitations/{invitation.Id}/claim", new { claimToken = Guid.Empty })
-                .InvalidFieldsAsync());
+        (await invitee.PostAsync($"/api/invitations/{invitation.Id}/claim", new { claimToken = Guid.Empty })
+            .InvalidFieldsAsync()).Must().BeSequenceEqual(["ClaimToken"]);
     }
 
     [Fact]
-    public async Task Invitation_cannot_be_claimed_by_an_account_with_another_email_address()
+    public async Task InvitationCannotBeClaimedByAnAccountWithAnotherEmailAddress()
     {
         var manager = await RegisterAsync();
         var someoneElse = await RegisterAsync();
@@ -122,11 +125,11 @@ public class InvitationTests(ApiFixture api) : IntegrationTest(api)
             .MessageAsync(400, "Invalid invitation");
 
         await someoneElse.GetAsync($"/api/facilities/{facilityId}").StatusAsync(404);
-        Assert.False((await FindInvitationAsync(facilityId, invitedAddress)).IsClaimed);
+        (await FindInvitationAsync(facilityId, invitedAddress)).IsClaimed.Must().BeFalse();
     }
 
     [Fact]
-    public async Task Tenant_with_an_account_is_linked_immediately_without_an_invitation()
+    public async Task TenantWithAnAccountIsLinkedImmediatelyWithoutAnInvitation()
     {
         var manager = await RegisterAsync();
         var tenant = await RegisterAsync("Tara", "Tenant");
@@ -135,15 +138,15 @@ public class InvitationTests(ApiFixture api) : IntegrationTest(api)
         var created = await manager.PostAsync("/api/invitations/tenant", TenantRequest(facilityId, tenant.EmailAddress))
             .JsonAsync(201);
 
-        Assert.Equal("Tara Tenant", created.Text("name"));
-        Assert.Equal("2024-01-01", created.Text("startsAt"));
-        Assert.Equal("2024-12-31", created.Text("endsAt"));
+        created.Text("name").Must().Be("Tara Tenant");
+        created.Text("startsAt").Must().Be("2024-01-01");
+        created.Text("endsAt").Must().Be("2024-12-31");
         await tenant.GetAsync($"/api/facilities/{facilityId}").StatusAsync(200);
-        Assert.False(await WithDatabase(db => db.FacilityInvitations.AnyAsync(x => x.Facility.Id == facilityId)));
+        (await WithDatabase(db => db.FacilityInvitations.AnyAsync(x => x.Facility.Id == facilityId))).Must().BeFalse();
     }
 
     [Fact]
-    public async Task Tenant_without_an_account_claims_the_tenancy_after_registering()
+    public async Task TenantWithoutAnAccountClaimsTheTenancyAfterRegistering()
     {
         var manager = await RegisterAsync();
         var facilityId = await CreateFacilityAsync(manager);
@@ -154,16 +157,16 @@ public class InvitationTests(ApiFixture api) : IntegrationTest(api)
         await ClaimAsync(tenant, await FindInvitationAsync(facilityId, emailAddress)).StatusAsync(204);
 
         var facility = await tenant.GetAsync($"/api/facilities/{facilityId}").JsonAsync(200);
-        Assert.True(facility.GetProperty("isTenant").GetBoolean());
+        facility.GetProperty("isTenant").GetBoolean().Must().BeTrue();
         // Missing profile details are filled in from what the manager entered.
         var profile = await tenant.GetAsync("/api/users/current").JsonAsync(200);
-        Assert.Equal("Grace", profile.Text("firstName"));
-        Assert.Equal("Hopper", profile.Text("lastName"));
-        Assert.Equal("0800", profile.Text("phoneNumber"));
+        profile.Text("firstName").Must().Be("Grace");
+        profile.Text("lastName").Must().Be("Hopper");
+        profile.Text("phoneNumber").Must().Be("0800");
     }
 
     [Fact]
-    public async Task Claiming_a_tenancy_keeps_profile_details_that_are_already_set()
+    public async Task ClaimingATenancyKeepsProfileDetailsThatAreAlreadySet()
     {
         var manager = await RegisterAsync();
         var facilityId = await CreateFacilityAsync(manager);
@@ -174,12 +177,12 @@ public class InvitationTests(ApiFixture api) : IntegrationTest(api)
         await ClaimAsync(tenant, await FindInvitationAsync(facilityId, emailAddress)).StatusAsync(204);
 
         var profile = await tenant.GetAsync("/api/users/current").JsonAsync(200);
-        Assert.Equal("Tara", profile.Text("firstName"));
-        Assert.Equal("Hopper", profile.Text("lastName"));
+        profile.Text("firstName").Must().Be("Tara");
+        profile.Text("lastName").Must().Be("Hopper");
     }
 
     [Fact]
-    public async Task Known_defect_a_new_tenant_without_an_account_is_not_emailed()
+    public async Task KnownDefectANewTenantWithoutAnAccountIsNotEmailed()
     {
         var manager = await RegisterAsync();
         var facilityId = await CreateFacilityAsync(manager);
@@ -187,12 +190,12 @@ public class InvitationTests(ApiFixture api) : IntegrationTest(api)
 
         await SetTenantAsync(manager, facilityId, emailAddress);
 
-        Assert.False((await FindInvitationAsync(facilityId, emailAddress)).IsClaimed);
-        Assert.Empty(Api.Emails.SentTo(emailAddress));
+        (await FindInvitationAsync(facilityId, emailAddress)).IsClaimed.Must().BeFalse();
+        Api.Emails.SentTo(emailAddress).Must().BeEmpty();
     }
 
     [Fact]
-    public async Task Replaced_tenant_cannot_claim_a_stale_invitation()
+    public async Task ReplacedTenantCannotClaimAStaleInvitation()
     {
         var manager = await RegisterAsync();
         var facilityId = await CreateFacilityAsync(manager);
@@ -207,11 +210,11 @@ public class InvitationTests(ApiFixture api) : IntegrationTest(api)
 
         await user.GetAsync($"/api/facilities/{facilityId}").StatusAsync(404);
         var facility = await currentTenant.GetAsync($"/api/facilities/{facilityId}").JsonAsync(200);
-        Assert.True(facility.GetProperty("isTenant").GetBoolean());
+        facility.GetProperty("isTenant").GetBoolean().Must().BeTrue();
     }
 
     [Fact]
-    public async Task Replaced_tenant_loses_access_to_the_facility()
+    public async Task ReplacedTenantLosesAccessToTheFacility()
     {
         var scenario = await CreateScenarioAsync();
         var newTenant = await RegisterAsync();
@@ -225,21 +228,22 @@ public class InvitationTests(ApiFixture api) : IntegrationTest(api)
     [Theory]
     [InlineData("manager")]
     [InlineData("owner")]
-    public async Task Tenant_cannot_invite_managers_and_owners(string type)
+    public async Task TenantCannotInviteManagersAndOwners(string type)
     {
         var scenario = await CreateScenarioAsync();
 
         await InviteAsync(scenario.Tenant, type, scenario.FacilityId, scenario.Stranger.EmailAddress)
             .MessageAsync(403, "You cannot invite people to this facility");
 
-        Assert.Empty(Api.Emails.SentTo(scenario.Stranger.EmailAddress));
+        Api.Emails.SentTo(scenario.Stranger.EmailAddress).Must().BeEmpty();
         await scenario.Stranger.GetAsync($"/api/facilities/{scenario.FacilityId}").StatusAsync(404);
-        Assert.False(await WithDatabase(db => db.FacilityInvitations.AnyAsync(x =>
-            x.Facility.Id == scenario.FacilityId && x.EmailAddress == scenario.Stranger.EmailAddress)));
+        (await WithDatabase(db => db.FacilityInvitations.AnyAsync(x =>
+            x.Facility.Id == scenario.FacilityId && x.EmailAddress == scenario.Stranger.EmailAddress))).Must()
+            .BeFalse();
     }
 
     [Fact]
-    public async Task Tenant_cannot_replace_the_tenant()
+    public async Task TenantCannotReplaceTheTenant()
     {
         var scenario = await CreateScenarioAsync();
 
@@ -252,7 +256,7 @@ public class InvitationTests(ApiFixture api) : IntegrationTest(api)
     }
 
     [Fact]
-    public async Task Stranger_cannot_invite_anyone()
+    public async Task StrangerCannotInviteAnyone()
     {
         var scenario = await CreateScenarioAsync();
         var emailAddress = NewEmailAddress();
@@ -261,11 +265,11 @@ public class InvitationTests(ApiFixture api) : IntegrationTest(api)
         await InviteAsync(scenario.Stranger, "owner", scenario.FacilityId, emailAddress).StatusAsync(404);
         await scenario.Stranger.PostAsync("/api/invitations/tenant", TenantRequest(scenario.FacilityId, emailAddress))
             .StatusAsync(404);
-        Assert.Empty(Api.Emails.SentTo(emailAddress));
+        Api.Emails.SentTo(emailAddress).Must().BeEmpty();
     }
 
     [Fact]
-    public async Task Invitations_are_forbidden_when_the_account_no_longer_exists()
+    public async Task InvitationsAreForbiddenWhenTheAccountNoLongerExists()
     {
         var user = await RegisterDeletedUserAsync();
 
@@ -277,15 +281,15 @@ public class InvitationTests(ApiFixture api) : IntegrationTest(api)
     }
 
     [Fact]
-    public async Task Invitation_requests_are_validated()
+    public async Task InvitationRequestsAreValidated()
     {
         var manager = await RegisterAsync();
 
-        Assert.Equal(["EmailAddress", "FacilityId"],
-            await InviteAsync(manager, "manager", Guid.Empty, "nope").InvalidFieldsAsync());
-        Assert.Equal(["EmailAddress", "EndsAt", "FacilityId", "Name", "PaidAt", "StartsAt"],
-            await manager.PostAsync("/api/invitations/tenant", new { name = "", emailAddress = "" })
-                .InvalidFieldsAsync());
+        (await InviteAsync(manager, "manager", Guid.Empty, "nope").InvalidFieldsAsync()).Must()
+            .BeSequenceEqual(["EmailAddress", "FacilityId"]);
+        (await manager.PostAsync("/api/invitations/tenant", new { name = "", emailAddress = "" })
+            .InvalidFieldsAsync()).Must()
+            .BeSequenceEqual(["EmailAddress", "EndsAt", "FacilityId", "Name", "PaidAt", "StartsAt"]);
     }
 
     private static Task<HttpResponseMessage> InviteAsync(ApiUser inviter, string type, Guid facilityId,

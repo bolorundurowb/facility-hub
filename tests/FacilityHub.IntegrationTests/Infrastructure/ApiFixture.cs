@@ -21,9 +21,9 @@ namespace FacilityHub.IntegrationTests.Infrastructure;
 /// </summary>
 /// <remarks>
 /// The app runs twice against the same database. <see cref="CreateClientForUnmodifiedDatabaseSetup"/> uses the
-/// database setup exactly as it is in Startup. With that setup Npgsql 8 refuses to read or write the jsonb columns
-/// (tenancy history, issue log and repairer), so nothing involving tenants or issues works. All other tests use an
-/// app with dynamic JSON switched on, because the logic behind that defect could not be tested otherwise.
+/// database setup exactly as it is in Startup. Other tests use a second app whose Npgsql data source is built in
+/// this fixture. Both setups enable dynamic JSON, which Npgsql needs to read and write the jsonb columns
+/// (tenancy history, issue log and repairer).
 /// </remarks>
 public sealed class ApiFixture : IAsyncLifetime
 {

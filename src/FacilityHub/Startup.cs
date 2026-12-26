@@ -11,6 +11,7 @@ using Mapster;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
+using Npgsql;
 using UriCredentialParser;
 
 namespace FacilityHub;
@@ -63,7 +64,11 @@ public class Startup(IWebHostEnvironment environment)
             dbContextOptions => dbContextOptions
                 .UseNpgsql(
                     CredentialsParser.Parse(Config.DbUrl).ToNpgsqlConnectionString(),
-                    opts => opts.UseNetTopologySuite()
+                    opts => opts
+                        .UseNetTopologySuite()
+                        // Issue.Log, Issue.Repairer and Tenant.History are jsonb POCOs, which Npgsql maps only
+                        // when dynamic JSON is enabled on the data source.
+                        .ConfigureDataSource(dataSource => dataSource.EnableDynamicJson())
                 )
 #if DEBUG
                 .LogTo(Console.WriteLine, LogLevel.Information)

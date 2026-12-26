@@ -4,8 +4,7 @@ using Microsoft.EntityFrameworkCore;
 namespace FacilityHub.IntegrationTests;
 
 /// <summary>
-/// Uses the app with its database setup left exactly as it is in Startup. See <see cref="ApiFixture"/> for why the
-/// other tests do not.
+/// Uses the app with its database setup left exactly as it is in Startup. See <see cref="ApiFixture"/>.
 /// </summary>
 public class DatabaseSetupTests(ApiFixture api) : IntegrationTest(api)
 {
@@ -24,30 +23,40 @@ public class DatabaseSetupTests(ApiFixture api) : IntegrationTest(api)
     }
 
     [Fact]
-    public async Task Known_defect_setting_a_tenant_is_a_server_error()
+    public async Task Setting_a_tenant_succeeds()
     {
         var manager = WithUnmodifiedDatabaseSetup(await RegisterAsync());
-        var tenant = await RegisterAsync();
+        var tenant = await RegisterAsync("Tara", "Tenant");
         var facilityId = await CreateFacilityAsync(manager);
 
-        var body = await ServerErrorAsync(
-            manager.PostAsync("/api/invitations/tenant", TenantRequest(facilityId, tenant.EmailAddress)));
+        var created = await manager.PostAsync("/api/invitations/tenant", TenantRequest(facilityId, tenant.EmailAddress))
+            .JsonAsync(201);
 
-        Assert.Contains("EnableDynamicJson", body);
-        Assert.False(await WithDatabase(db =>
+        Assert.Equal("Tara Tenant", created.Text("name"));
+        var facility = await manager.GetAsync($"/api/facilities/{facilityId}").JsonAsync(200);
+        Assert.Equal("Tara Tenant", facility.GetProperty("tenant").Text("name"));
+        Assert.True(await WithDatabase(db =>
             db.Facilities.AnyAsync(x => x.Id == facilityId && x.Tenant != null)));
     }
 
     [Fact]
-    public async Task Known_defect_existing_tenants_and_issues_cannot_be_read()
+    public async Task Facilities_with_tenants_and_issues_with_logs_can_be_read()
     {
         var scenario = await CreateScenarioAsync();
-        var issueId = await ReportIssueAsync(scenario.Tenant, scenario.FacilityId);
+        var tenant = WithUnmodifiedDatabaseSetup(scenario.Tenant);
         var manager = WithUnmodifiedDatabaseSetup(scenario.Manager);
+        var issueId = await ReportIssueAsync(tenant, scenario.FacilityId);
 
-        Assert.Contains("EnableDynamicJson",
-            await ServerErrorAsync(manager.GetAsync($"/api/facilities/{scenario.FacilityId}")));
-        Assert.Contains("EnableDynamicJson", await ServerErrorAsync(manager.GetAsync($"/api/issues/{issueId}")));
+        var facility = await manager.GetAsync($"/api/facilities/{scenario.FacilityId}").JsonAsync(200);
+        Assert.Equal("Tara Tenant", facility.GetProperty("tenant").Text("name"));
+
+        var issue = await manager.GetAsync($"/api/issues/{issueId}").JsonAsync(200);
+        Assert.Equal(issueId, issue.Id());
+        Assert.Equal("Filed", issue.Text("status"));
+
+        var log = await manager.GetAsync($"/api/issues/{issueId}/logs").JsonAsync(200);
+        var entry = Assert.Single(log.EnumerateArray());
+        Assert.Equal("Filed", entry.Text("transitionedTo"));
     }
 
     private ApiUser WithUnmodifiedDatabaseSetup(ApiUser user)
@@ -55,12 +64,5 @@ public class DatabaseSetupTests(ApiFixture api) : IntegrationTest(api)
         var client = Api.CreateClientForUnmodifiedDatabaseSetup();
         client.DefaultRequestHeaders.Authorization = user.Client.DefaultRequestHeaders.Authorization;
         return user with { Client = client };
-    }
-
-    private static async Task<string> ServerErrorAsync(Task<HttpResponseMessage> pending)
-    {
-        using var response = await pending;
-        Assert.Equal(500, (int)response.StatusCode);
-        return await response.Content.ReadAsStringAsync();
     }
 }

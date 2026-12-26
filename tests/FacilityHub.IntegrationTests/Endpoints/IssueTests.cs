@@ -40,19 +40,33 @@ public class IssueTests(ApiFixture api) : IntegrationTest(api)
     }
 
     [Fact]
-    public async Task Known_defect_only_the_first_log_entry_is_saved()
+    public async Task Every_log_entry_is_saved_with_the_actor_name_and_notes()
     {
-        // Entity Framework does not notice entries added to the log of an issue that was loaded from the database.
         var scenario = await CreateScenarioAsync();
         var path = $"/api/issues/{await ReportIssueAsync(scenario.Tenant, scenario.FacilityId)}";
         await scenario.Manager.PatchAsync($"{path}/validate", new { notes = "Seen" }).StatusAsync(200);
-        await scenario.Manager.PatchAsync($"{path}/schedule-repair", new { }).StatusAsync(200);
+        await scenario.Owner.PatchAsync($"{path}/schedule-repair",
+            new { notes = "Booked", repairerName = "Bob", repairerPhoneNumber = "0900" }).StatusAsync(200);
+        await scenario.Manager.PatchAsync($"{path}/mark-as-repaired", new { notes = "Done" }).StatusAsync(200);
+        await scenario.Tenant.PatchAsync($"{path}/close").StatusAsync(200);
 
         var log = await scenario.Tenant.GetAsync($"{path}/logs").JsonAsync(200);
+        var entries = log.EnumerateArray().ToArray();
 
-        var entry = Assert.Single(log.EnumerateArray());
-        Assert.Equal("Filed", entry.Text("transitionedTo"));
-        Assert.Equal(DateTimeOffset.UtcNow, entry.GetProperty("loggedAt").GetDateTimeOffset(),
+        Assert.Equal(
+            [
+                ("Repaired", "Closed", "Transitioned By: Tara Tenant\n"),
+                ("RepairScheduled", "Repaired", "Transitioned By: Mary Manager\nDone"),
+                ("Validated", "RepairScheduled", "Transitioned By: Olu Owner\nBooked"),
+                ("Filed", "Validated", "Transitioned By: Mary Manager\nSeen")
+            ],
+            entries.SkipLast(1).Select(x => (x.Text("transitionedFrom"), x.Text("transitionedTo"), x.Text("notes"))));
+
+        var filed = entries[^1];
+        Assert.Null(filed.Text("transitionedFrom"));
+        Assert.Equal("Filed", filed.Text("transitionedTo"));
+        Assert.Null(filed.Text("notes"));
+        Assert.Equal(DateTimeOffset.UtcNow, filed.GetProperty("loggedAt").GetDateTimeOffset(),
             TimeSpan.FromMinutes(1));
     }
 

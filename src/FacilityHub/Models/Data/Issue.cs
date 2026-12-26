@@ -103,8 +103,10 @@ public class Issue : Entity
         var previousStatus = Status;
         Status = transitionTo;
 
-        Log ??= [];
-        Log.Add(new IssueLogEntry(previousStatus, Status, $"Transitioned By: {manager.FullName}\n{notes}"));
+        var entry = new IssueLogEntry(previousStatus, Status,
+            $"Transitioned By: {manager.FullName()}\n{notes}");
+        // Assign a new list so that Entity Framework saves later entries after the issue is loaded.
+        Log = [.. Log ?? [], entry];
     }
 
     #endregion

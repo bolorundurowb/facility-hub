@@ -11,7 +11,6 @@ public class Program
             .ConfigureWebHostDefaults(webBuilder =>
             {
                 DotEnv.Fluent()
-                    .WithDefaultEncoding()
                     .WithProbeForEnv()
                     .WithoutExceptions()
                     .Load();

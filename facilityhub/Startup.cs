@@ -1,7 +1,6 @@
 ﻿using System.Reflection;
 using System.Text;
 using System.Text.Json.Serialization;
-using CredentialsInUrlParser;
 using FacilityHub.DataContext;
 using FacilityHub.Extensions;
 using FacilityHub.Services.Implementations;
@@ -12,6 +11,7 @@ using Mapster;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
+using UriCredentialParser;
 
 namespace FacilityHub;
 
@@ -62,7 +62,7 @@ public class Startup(IWebHostEnvironment environment)
         services.AddDbContext<FacilityHubDbContext>(
             dbContextOptions => dbContextOptions
                 .UseNpgsql(
-                    CIU.Parse(Config.DbUrl).ToNpgsqlConnectionString(),
+                    CredentialsParser.Parse(Config.DbUrl).ToNpgsqlConnectionString(),
                     opts => opts.UseNetTopologySuite()
                 )
 #if DEBUG

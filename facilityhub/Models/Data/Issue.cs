@@ -1,13 +1,12 @@
 ﻿using System.ComponentModel.DataAnnotations;
 using FacilityHub.Enums;
 using shortid;
-using shortid.Configuration;
 
 namespace FacilityHub.Models.Data;
 
 public class Issue : Entity
 {
-    private static readonly GenerationOptions
+    private static readonly ShortIdOptions
         GenOptions = new(useNumbers: true, useSpecialCharacters: false, length: 8);
 
     public Facility Facility { get; private set; }

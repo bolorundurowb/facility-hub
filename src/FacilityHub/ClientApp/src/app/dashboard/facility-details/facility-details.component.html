@@ -35,6 +35,78 @@
           }
           <div class="facility-name">{{ facility.name }}</div>
           <div class="facility-address">{{ facility.address }}</div>
+          @if (facility.isArchived) {
+            <c-callout color="warning">
+              This facility is archived. Its issues and documents are kept for history, but it no longer appears in the default lists.
+            </c-callout>
+          }
+          @if (canAdminister) {
+            <div class="action-row">
+              <button cButton (click)="showEditModal()">
+                <svg [cIcon]="icons.cilPencil"></svg>
+                Edit Facility
+              </button>
+              @if (facility.isOwner) {
+                <button cButton
+                  color="danger"
+                  variant="outline"
+                  cPopoverPlacement="bottom"
+                  [cPopover]="archivePopover"
+                  [cPopoverTrigger]="'click'">
+                  <svg [cIcon]="icons.cilBan"></svg>
+                  Archive Facility
+                </button>
+                <ng-template #archivePopover>
+                  <h3 class="popover-header">
+                    Confirm Archive
+                  </h3>
+                  <div class="popover-body">
+                    <p>Archive this facility? Its issues and documents will be kept, but it will disappear from the default lists.</p>
+                    <div style="text-align: end">
+                      <c-button-group size="sm" style="text-align: end">
+                        <button cButton color="secondary">Cancel</button>
+                        <button cButton color="danger" [disabled]="isArchiving" (click)="archiveFacility()">Proceed</button>
+                      </c-button-group>
+                    </div>
+                  </div>
+                </ng-template>
+              }
+            </div>
+          }
+          @if ((facility.isOwner || facility.isManager) && !facility.owners.length) {
+            <c-callout color="warning">
+              This facility has no owner. Invite an owner before it can be archived or its owners can be changed.
+            </c-callout>
+          }
+          @if (facility.isOwner || facility.isManager) {
+            <div class="people">
+              <header>Owners</header>
+              @if (!facility.owners.length) {
+                <div>No owners have been added yet.</div>
+              }
+              @for (owner of facility.owners; track owner.id) {
+                <div class="person-row">
+                  <span>{{ personName(owner) }} ({{ owner.emailAddress }})</span>
+                  @if (canChangeOwners && facility.owners.length > 1) {
+                    <button cButton color="dark" variant="ghost" (click)="demoteOwner(owner)">Demote to manager</button>
+                    <button cButton color="danger" variant="ghost" (click)="removeOwner(owner)">Remove</button>
+                  }
+                </div>
+              }
+              <header>Managers</header>
+              @if (!facility.managers.length) {
+                <div>No managers have been added yet.</div>
+              }
+              @for (manager of facility.managers; track manager.id) {
+                <div class="person-row">
+                  <span>{{ personName(manager) }} ({{ manager.emailAddress }})</span>
+                  @if (canAdminister) {
+                    <button cButton color="danger" variant="ghost" (click)="removeManager(manager)">Remove</button>
+                  }
+                </div>
+              }
+            </div>
+          }
           <div class="tenant">
             <header>Tenant Details</header>
             @if (!facility.tenant) {
@@ -184,6 +256,56 @@
       }
     }
   </div>
+
+  <c-modal backdrop="static" [(visible)]="isEditModalVisible">
+    <c-modal-header>
+      <h5 cModalTitle>Edit Facility</h5>
+    </c-modal-header>
+
+    <c-modal-body>
+      <form cForm>
+        <c-alert
+          fade
+          dismissible
+          color="danger"
+          [(visible)]="hasError">
+          {{ errorMessage }}
+        </c-alert>
+
+        <div class="mb-3">
+          <label cLabel>Facility Name</label>
+          <input cFormControl name="edit-name" [(ngModel)]="editPayload.name">
+        </div>
+        <div class="mb-3">
+          <label cLabel>Facility Address</label>
+          <input cFormControl name="edit-address" [(ngModel)]="editPayload.address">
+        </div>
+        <div class="mb-3">
+          <label cLabel>Facility Location</label>
+          <div class="map"
+            leaflet
+            [leafletLayers]="editMapLayers"
+            [leafletOptions]="getEditMapOptions()"
+            (leafletClick)="editMapClicked($event)">
+          </div>
+        </div>
+      </form>
+    </c-modal-body>
+
+    <c-modal-footer>
+      <button cButton
+        color="secondary"
+        [disabled]="isSavingFacility"
+        (click)="dismissEditModal()">
+        Close
+      </button>
+      <button cButton color="success"
+        [disabled]="isSavingFacility"
+        (click)="saveFacility()">
+        Save Changes
+      </button>
+    </c-modal-footer>
+  </c-modal>
 
   <c-modal backdrop="static" [(visible)]="isNewDocModalVisible">
     <c-modal-header>

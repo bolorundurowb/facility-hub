@@ -45,7 +45,7 @@ All API controllers inherit from `ApiController` and map cleanly to the main dom
 | --- | --- |
 | `AuthController` | Registration, sign-in, forgot-password and password reset |
 | `UsersController` | Current user profile and password updates |
-| `FacilitiesController` | Creating and viewing facilities, managing tenants, documents and facility-scoped issues |
+| `FacilitiesController` | Creating, viewing, editing and archiving facilities, managing owners and managers, tenants, documents and facility-scoped issues |
 | `InvitationsController` | Sending and responding to owner, manager and tenant invitations |
 | `IssuesController` | Viewing issues and transitioning issue status |
 | `StatisticsController` | Dashboard summary counts for the signed-in user |
@@ -80,7 +80,9 @@ Validated ──► RepairScheduled ──► Repaired ──► Closed (tenant 
 
 - Managers and owners validate a freshly filed issue (or mark it as a duplicate), schedule a repair with repairer contact details, and mark it as repaired.
 - Only the tenant who filed the issue can close it once it is marked repaired.
-- Managers and owners invite contributors, set or replace the tenant, and manage facility documents. A tenant cannot do those things.
+- Managers and owners invite contributors, set or replace the tenant, manage facility documents, edit facility details and remove managers. A tenant cannot do those things.
+- Only an owner can archive a facility, remove an owner or demote an owner to manager. Those actions fail if the facility has no owner, and they cannot leave a facility without an owner.
+- Archived facilities keep their issues and documents, but they are omitted from the default facility lists and dashboard counts.
 - An invitation can be claimed only by an account whose email address matches the invited address. Replacing a tenant expires any unclaimed tenant invitation for the previous address.
 - Invitation emails include the invitation ID, claim token, expiry time and instructions for claiming. A tenant without an account is sent that email when they are set on a facility. Re-inviting an address that has already claimed the invitation is rejected.
 

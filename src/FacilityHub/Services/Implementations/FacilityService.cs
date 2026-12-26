@@ -14,6 +14,7 @@ public class FacilityService(FacilityHubDbContext dbContext) : IFacilityService
     {
         return dbContext.Facilities
             .AsNoTracking()
+            .Where(x => !x.IsArchived)
             .Where(x =>
                 x.Tenant!.User!.Id == userId
                 || x.Owners.Any(y => y.Id == userId)
@@ -27,6 +28,8 @@ public class FacilityService(FacilityHubDbContext dbContext) : IFacilityService
         return dbContext.Facilities
             .Include(x => x.Tenant)
             .Include(x => x.Tenant!.User)
+            .Include(x => x.Managers)
+            .Include(x => x.Owners)
             .Where(x =>
                 x.Tenant!.User!.Id == userId
                 || x.Owners.Any(y => y.Id == userId)
@@ -44,6 +47,12 @@ public class FacilityService(FacilityHubDbContext dbContext) : IFacilityService
             );
     }
 
+    public Task<bool> IsOwner(Guid userId, Guid facilityId)
+    {
+        return dbContext.Facilities
+            .AnyAsync(x => x.Id == facilityId && x.Owners.Any(y => y.Id == userId));
+    }
+
     public async Task<Facility> Create(User manager, string name, string address, LocationDto? location)
     {
         var facility = new Facility(name, manager, address, location);
@@ -51,6 +60,53 @@ public class FacilityService(FacilityHubDbContext dbContext) : IFacilityService
         await dbContext.SaveChangesAsync();
 
         return facility;
+    }
+
+    public async Task<Facility> Update(Facility facility, string name, string address, LocationDto? location)
+    {
+        facility.UpdateDetails(name, address, location);
+        await dbContext.SaveChangesAsync();
+
+        return facility;
+    }
+
+    public async Task Archive(Facility facility)
+    {
+        facility.Archive();
+        await dbContext.SaveChangesAsync();
+    }
+
+    public async Task<bool> RemoveManager(Facility facility, Guid managerId)
+    {
+        await LoadPeople(facility);
+
+        if (!facility.RemoveManager(managerId))
+            return false;
+
+        await dbContext.SaveChangesAsync();
+        return true;
+    }
+
+    public async Task<bool> RemoveOwner(Facility facility, Guid ownerId)
+    {
+        await LoadPeople(facility);
+
+        if (!facility.RemoveOwner(ownerId))
+            return false;
+
+        await dbContext.SaveChangesAsync();
+        return true;
+    }
+
+    public async Task<bool> DemoteOwner(Facility facility, Guid ownerId)
+    {
+        await LoadPeople(facility);
+
+        if (!facility.DemoteOwner(ownerId))
+            return false;
+
+        await dbContext.SaveChangesAsync();
+        return true;
     }
 
     public Task<List<Document>> GetAllDocuments(Guid userId, Guid facilityId)
@@ -195,6 +251,12 @@ public class FacilityService(FacilityHubDbContext dbContext) : IFacilityService
         }
 
         await dbContext.SaveChangesAsync();
+    }
+
+    private async Task LoadPeople(Facility facility)
+    {
+        await dbContext.Entry(facility).Collection(x => x.Managers).LoadAsync();
+        await dbContext.Entry(facility).Collection(x => x.Owners).LoadAsync();
     }
 
     private async Task ExpireOutstandingTenantInvitations(Guid facilityId)

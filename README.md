@@ -15,8 +15,8 @@ Facility Hub is a free and open-source web application for managing facilities. 
 
 ## Features
 
-- **Facilities:** record the name, address and map location of each facility.
-- **People:** invite owners, managers and tenants by email address.
+- **Facilities:** record the name, address and map location of each facility, correct those details later, and archive a facility that is no longer in use. Archived facilities keep their issues and documents, but they no longer appear in the default lists.
+- **People:** invite owners, managers and tenants by email address. Owners can remove an owner or demote an owner to manager, and owners and managers can remove managers. A facility cannot be left without an owner.
 - **Tenancies:** keep tenant contact details, tenancy periods and payment dates.
 - **Issues:** let tenants report problems, then follow each one through validation, repair and closure, with a log of every change.
 - **Documents:** attach files such as tenancy agreements and evidence of an issue.

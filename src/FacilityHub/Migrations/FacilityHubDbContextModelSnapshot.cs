@@ -20,7 +20,7 @@ namespace FacilityHub.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "7.0.15")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.HasPostgresExtension(modelBuilder, "postgis");
@@ -103,6 +103,9 @@ namespace FacilityHub.Migrations
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<bool>("IsArchived")
+                        .HasColumnType("boolean");
+
                     b.Property<Point>("Location")
                         .HasColumnType("geometry");
 
@@ -118,7 +121,7 @@ namespace FacilityHub.Migrations
 
                     b.HasIndex("TenantId");
 
-                    b.ToTable("Facilities", (string)null);
+                    b.ToTable("Facilities");
                 });
 
             modelBuilder.Entity("FacilityHub.Models.Data.FacilityInvitation", b =>
@@ -160,7 +163,7 @@ namespace FacilityHub.Migrations
 
                     b.HasIndex("InvitedById");
 
-                    b.ToTable("FacilityInvitations", (string)null);
+                    b.ToTable("FacilityInvitations");
                 });
 
             modelBuilder.Entity("FacilityHub.Models.Data.Issue", b =>
@@ -217,7 +220,7 @@ namespace FacilityHub.Migrations
 
                     b.HasIndex("FiledById");
 
-                    b.ToTable("Issues", (string)null);
+                    b.ToTable("Issues");
                 });
 
             modelBuilder.Entity("FacilityHub.Models.Data.Tenant", b =>
@@ -300,7 +303,7 @@ namespace FacilityHub.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("Users", (string)null);
+                    b.ToTable("Users");
                 });
 
             modelBuilder.Entity("FacilityManagers", b =>
@@ -315,7 +318,7 @@ namespace FacilityHub.Migrations
 
                     b.HasIndex("ManagersId");
 
-                    b.ToTable("FacilityManagers", (string)null);
+                    b.ToTable("FacilityManagers");
                 });
 
             modelBuilder.Entity("FacilityOwners", b =>
@@ -330,7 +333,7 @@ namespace FacilityHub.Migrations
 
                     b.HasIndex("OwnersId");
 
-                    b.ToTable("FacilityOwners", (string)null);
+                    b.ToTable("FacilityOwners");
                 });
 
             modelBuilder.Entity("FacilityHub.Models.Data.Document", b =>

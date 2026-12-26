@@ -18,11 +18,13 @@
     </PropertyGroup>
 
     <ItemGroup>
+        <PackageReference Include="AWSSDK.S3" Version="4.1.100.2" />
         <PackageReference Include="BCrypt.Net-Next" Version="4.2.0" />
         <PackageReference Include="CloudinaryDotNet" Version="1.29.3" />
         <PackageReference Include="ciu-parser" Version="3.2.0" />
         <PackageReference Include="dotenv.net" Version="4.2.0" />
         <PackageReference Include="FluentEmail.Mailgun" Version="3.0.2" />
+        <PackageReference Include="FluentEmail.Smtp" Version="3.0.2" />
         <PackageReference Include="FluentValidation.AspNetCore" Version="11.3.1" />
         <PackageReference Include="Handlebars.Net" Version="2.5.0" />
         <PackageReference Include="Mapster" Version="10.0.16" />

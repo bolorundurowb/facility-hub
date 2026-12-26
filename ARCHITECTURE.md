@@ -17,8 +17,8 @@ ASP.NET Core API (src/FacilityHub/)
   └── Templates          Embedded Handlebars email templates
         │
         ├──► PostgreSQL + PostGIS   (facilities, users, tenancies, issues, documents)
-        ├──► Cloudinary             (document and image uploads)
-        ├──► Mailgun                (invitations and password-reset emails)
+        ├──► File storage           (Cloudinary, local disk or S3-compatible storage)
+        ├──► Email                  (Mailgun, SMTP or log-only)
         └──► Sentry                 (optional error monitoring)
 ```
 
@@ -55,8 +55,8 @@ All API controllers inherit from `ApiController` and map cleanly to the main dom
 Business logic lives behind interfaces in `Services/Interfaces/` with implementations in `Services/Implementations/`:
 
 - `UserService`, `FacilityService`, `IssueService`, `DocumentService`, `StatisticService` handle domain operations against `FacilityHubDbContext`.
-- `CloudinaryService` (`IMediaHandlerService`) uploads and deletes files in Cloudinary, storing the returned external ID on `Document`.
-- `MailgunEmailService` (`IEmailService`) renders embedded Handlebars templates (`Templates/*.hbs`) and sends mail through Mailgun.
+- `IMediaHandlerService` uploads, reads and deletes files. `STORAGE_PROVIDER` selects Cloudinary (default), local disk or S3-compatible storage. Local and S3 files are downloaded through authenticated document endpoints.
+- `IEmailService` sends invitations and password-reset emails. `EMAIL_PROVIDER` selects Mailgun (default), SMTP or log-only. Templates live in `Templates/*.hbs`.
 
 ### Data model
 
@@ -64,7 +64,7 @@ Business logic lives behind interfaces in `Services/Interfaces/` with implementa
 
 - **User and Facility:** a user can own many facilities (`Owned`) and manage many facilities (`Managed`) through many-to-many relationships. Facilities store geographic coordinates using PostGIS / NetTopologySuite.
 - **Tenant and TenancyHistory:** a facility can have an active `Tenant` (linked to a `User` once an invitation is accepted) along with tenancy start/end dates and historical records.
-- **Document:** metadata and Cloudinary references attached to facilities or issues.
+- **Document:** metadata and storage references attached to facilities or issues.
 - **Issue:** each issue has a short 8-character `Code`, description, location, optional remedial action, attached `Documents`, optional `Repairer` contact details, and an append-only `Log` (`IssueLogEntry`) recording every status change.
 
 ### Issue lifecycle

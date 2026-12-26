@@ -24,6 +24,8 @@ public sealed class FakeMediaHandlerService : IMediaHandlerService
 
     private readonly ConcurrentDictionary<string, byte[]> _files = new();
 
+    public bool ServesThroughApplication => true;
+
     public async Task<IUploadResult?> UploadAsync(string fileName, Stream stream)
     {
         if (fileName == FileNameThatFailsToUpload)
@@ -41,6 +43,14 @@ public sealed class FakeMediaHandlerService : IMediaHandlerService
     {
         _files.TryRemove(id, out _);
         return Task.CompletedTask;
+    }
+
+    public Task<Stream?> OpenReadAsync(string id)
+    {
+        if (!_files.TryGetValue(id, out var content))
+            return Task.FromResult<Stream?>(null);
+
+        return Task.FromResult<Stream?>(new MemoryStream(content));
     }
 
     public byte[]? Find(string id) => _files.GetValueOrDefault(id);

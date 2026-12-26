@@ -96,6 +96,24 @@ public class IssuesController(
         return Created(Mapper.Map<DocumentRes>(document));
     }
 
+    [HttpGet("{issueId:guid}/documents/{documentId:guid}/content")]
+    [ProducesResponseType(200)]
+    [ProducesResponseType(typeof(GenericRes), 404)]
+    public async Task<IActionResult> GetDocumentContent(Guid issueId, Guid documentId)
+    {
+        var userId = User.GetCallerId();
+        var document = await issueService.FindDocument(userId, issueId, documentId);
+
+        if (document == null)
+            return NotFound("Document not found");
+
+        var stream = await mediaService.OpenReadAsync(document.ExternalId);
+        if (stream == null)
+            return NotFound("Document not found");
+
+        return File(stream, document.MimeType, document.FileName);
+    }
+
     [HttpDelete("{issueId:guid}/documents/{documentId:guid}")]
     [ProducesResponseType(200)]
     [ProducesResponseType(typeof(GenericRes), 404)]

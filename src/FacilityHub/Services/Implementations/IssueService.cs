@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace FacilityHub.Services.Implementations;
 
-public class IssueService(FacilityHubDbContext dbContext) : IIssueService
+public class IssueService(FacilityHubDbContext dbContext, IMediaHandlerService mediaHandlerService) : IIssueService
 {
     public async Task<List<Issue>> GetAll(Guid userId)
     {
@@ -108,6 +108,12 @@ public class IssueService(FacilityHubDbContext dbContext) : IIssueService
         );
         issue.AddDocument(document);
         await dbContext.SaveChangesAsync();
+
+        if (mediaHandlerService.ServesThroughApplication)
+        {
+            document.SetUrl($"/api/issues/{issue.Id}/documents/{document.Id}/content");
+            await dbContext.SaveChangesAsync();
+        }
 
         return document;
     }

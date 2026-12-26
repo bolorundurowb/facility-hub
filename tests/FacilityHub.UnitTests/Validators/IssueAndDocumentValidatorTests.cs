@@ -9,7 +9,7 @@ namespace FacilityHub.UnitTests.Validators;
 public class IssueAndDocumentValidatorTests
 {
     [Fact]
-    public void Report_issue_accepts_text_at_the_maximum_lengths()
+    public void ReportIssueAcceptsTextAtTheMaximumLengths()
     {
         var request = IssueRequest();
         request.Description = new string('d', 4096);
@@ -20,7 +20,7 @@ public class IssueAndDocumentValidatorTests
     }
 
     [Fact]
-    public void Report_issue_rejects_text_above_the_maximum_lengths()
+    public void ReportIssueRejectsTextAboveTheMaximumLengths()
     {
         var request = IssueRequest();
         request.Description = new string('d', 4097);
@@ -35,7 +35,7 @@ public class IssueAndDocumentValidatorTests
     }
 
     [Fact]
-    public void Report_issue_requires_every_field_except_the_remedial_action()
+    public void ReportIssueRequiresEveryFieldExceptTheRemedialAction()
     {
         var result = new ReportIssueReqValidator().TestValidate(new ReportIssueReq());
 
@@ -47,7 +47,7 @@ public class IssueAndDocumentValidatorTests
     }
 
     [Fact]
-    public void Report_issue_rejects_a_time_in_the_future()
+    public void ReportIssueRejectsATimeInTheFuture()
     {
         var request = IssueRequest();
         request.OccurredAt = DateTimeOffset.UtcNow.AddHours(1);
@@ -67,13 +67,13 @@ public class IssueAndDocumentValidatorTests
     [InlineData("photo.webp", false, true)]
     [InlineData("script.exe", false, false)]
     [InlineData("no-extension", false, false)]
-    public void Accepted_file_types_differ_between_facilities_and_issues(string fileName, bool validForFacility,
+    public void AcceptedFileTypesDifferBetweenFacilitiesAndIssues(string fileName, bool validForFacility,
         bool validForIssue)
     {
         var file = File(fileName);
 
-        Assert.Equal(validForFacility, ValidateForFacility(file).IsValid);
-        Assert.Equal(validForIssue, ValidateForIssue(file).IsValid);
+        ValidateForFacility(file).IsValid.Must().Be(validForFacility);
+        ValidateForIssue(file).IsValid.Must().Be(validForIssue);
     }
 
     [Theory]
@@ -82,19 +82,19 @@ public class IssueAndDocumentValidatorTests
     [InlineData("LEASE.DOCX", true, false)]
     [InlineData("CLIP.MP4", false, true)]
     [InlineData("SCRIPT.EXE", false, false)]
-    public void File_extensions_are_compared_without_regard_to_case(string fileName, bool validForFacility,
+    public void FileExtensionsAreComparedWithoutRegardToCase(string fileName, bool validForFacility,
         bool validForIssue)
     {
         var file = File(fileName);
 
-        Assert.Equal(validForFacility, ValidateForFacility(file).IsValid);
-        Assert.Equal(validForIssue, ValidateForIssue(file).IsValid);
+        ValidateForFacility(file).IsValid.Must().Be(validForFacility);
+        ValidateForIssue(file).IsValid.Must().Be(validForIssue);
     }
 
     [Theory]
     [InlineData(0, "Selected file must not be empty.")]
     [InlineData(Config.MaxDocumentSize + 1, "Selected file is too large.")]
-    public void Files_outside_the_size_limits_are_rejected(long size, string message)
+    public void FilesOutsideTheSizeLimitsAreRejected(long size, string message)
     {
         var file = File("lease.pdf", size);
 
@@ -103,7 +103,7 @@ public class IssueAndDocumentValidatorTests
     }
 
     [Fact]
-    public void A_file_of_exactly_the_maximum_size_is_accepted()
+    public void AFileOfExactlyTheMaximumSizeIsAccepted()
     {
         var file = File("lease.pdf", Config.MaxDocumentSize);
 
@@ -112,14 +112,14 @@ public class IssueAndDocumentValidatorTests
     }
 
     [Fact]
-    public void A_missing_file_is_reported_without_throwing()
+    public void AMissingFileIsReportedWithoutThrowing()
     {
         ValidateForFacility(null).ShouldHaveValidationErrorFor(x => x.File).WithErrorMessage("A file is required.");
         ValidateForIssue(null).ShouldHaveValidationErrorFor(x => x.File).WithErrorMessage("A file is required.");
     }
 
     [Fact]
-    public void Unknown_document_types_are_rejected()
+    public void UnknownDocumentTypesAreRejected()
     {
         var file = File("lease.pdf");
 

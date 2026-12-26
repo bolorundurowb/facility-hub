@@ -12,39 +12,41 @@ public class StartupTests(ApiFixture api) : IntegrationTest(api)
 {
     // DatabaseMigrationService logs migration failures without stopping the app, so this needs its own check.
     [Fact]
-    public async Task Startup_applies_every_migration()
+    public async Task StartupAppliesEveryMigration()
     {
         var pending = await WithDatabase(async db => (await db.Database.GetPendingMigrationsAsync()).ToList());
         var applied = await WithDatabase(async db => (await db.Database.GetAppliedMigrationsAsync()).ToList());
 
-        Assert.Empty(pending);
-        Assert.NotEmpty(applied);
+        pending.Must().BeEmpty();
+        applied.Must().NotBeEmpty();
     }
 
     [Fact]
-    public void Only_the_test_configuration_is_loaded()
+    public void OnlyTheTestConfigurationIsLoaded()
     {
-        Assert.Equal(Api.DatabaseUrl, Config.DbUrl);
-        Assert.Equal("integration-tests-secret-of-at-least-32-characters", Config.Secret);
-        Assert.True(string.IsNullOrEmpty(Environment.GetEnvironmentVariable("SENTRY_DSN")));
+        Config.DbUrl.Must().Be(Api.DatabaseUrl);
+        Config.Secret.Must().Be("integration-tests-secret-of-at-least-32-characters");
+        Environment.GetEnvironmentVariable("SENTRY_DSN").Must().BeNullOrEmpty();
     }
 
     [Fact]
-    public async Task Swagger_document_describes_the_api()
+    public async Task SwaggerDocumentDescribesTheApi()
     {
         var document = await Api.CreateClient().GetAsync("/swagger/v1/swagger.json").JsonAsync(200);
 
-        Assert.True(document.GetProperty("paths").TryGetProperty("/api/issues/report", out _));
+        document.GetProperty("paths").TryGetProperty("/api/issues/report", out _).Must().BeTrue();
     }
 
     [Fact]
-    public async Task Cors_allows_the_configured_frontend_origin()
+    public async Task CorsAllowsTheConfiguredFrontendOrigin()
     {
         var allowed = await PreflightAsync("https://app.facilityhub.test");
         var rejected = await PreflightAsync("https://evil.example");
 
-        Assert.Equal("https://app.facilityhub.test", allowed.Headers.GetValues("Access-Control-Allow-Origin").Single());
-        Assert.False(rejected.Headers.Contains("Access-Control-Allow-Origin"));
+        var allowedOrigins = allowed.Headers.GetValues("Access-Control-Allow-Origin").ToList();
+        allowedOrigins.Must().HaveCount(1);
+        allowedOrigins.Single().Must().Be("https://app.facilityhub.test");
+        rejected.Headers.Contains("Access-Control-Allow-Origin").Must().BeFalse();
     }
 
     [Theory]
@@ -75,7 +77,7 @@ public class StartupTests(ApiFixture api) : IntegrationTest(api)
     [InlineData("GET", "/api/users/current")]
     [InlineData("PUT", "/api/users/current")]
     [InlineData("PUT", "/api/users/current/password")]
-    public async Task Endpoint_requires_a_token(string method, string path) =>
+    public async Task EndpointRequiresAToken(string method, string path) =>
         await Api.CreateClient()
             .SendJsonAsync(new HttpMethod(method), path.Replace("{id}", Guid.NewGuid().ToString()))
             .StatusAsync(401);
@@ -86,7 +88,7 @@ public class StartupTests(ApiFixture api) : IntegrationTest(api)
     [InlineData("wrong issuer", 401)]
     [InlineData("wrong audience", 401)]
     [InlineData("expired", 401)]
-    public async Task Token_must_be_genuine_and_current(string variation, int expectedStatus)
+    public async Task TokenMustBeGenuineAndCurrent(string variation, int expectedStatus)
     {
         var user = await RegisterAsync();
         var secret = variation == "wrong secret" ? "another-secret-of-at-least-32-characters" : Config.Secret;

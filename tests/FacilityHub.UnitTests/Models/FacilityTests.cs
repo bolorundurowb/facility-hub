@@ -5,43 +5,44 @@ namespace FacilityHub.UnitTests.Models;
 public class FacilityTests
 {
     [Fact]
-    public void Creator_becomes_the_only_manager_and_not_an_owner()
+    public void CreatorBecomesTheOnlyManagerAndNotAnOwner()
     {
         var creator = TestData.User();
 
         var facility = TestData.Facility(creator);
 
-        Assert.Same(creator, Assert.Single(facility.Managers));
-        Assert.Empty(facility.Owners);
-        Assert.Null(facility.Tenant);
+        facility.Managers.Must().HaveCount(1);
+        facility.Managers.Single().Must().Be(creator);
+        facility.Owners.Must().BeEmpty();
+        facility.Tenant.Must().BeNull();
     }
 
     [Fact]
-    public void Location_is_stored_with_longitude_as_x_and_latitude_as_y()
+    public void LocationIsStoredWithLongitudeAsXAndLatitudeAsY()
     {
         var facility = TestData.Facility(location: new LocationDto { Longitude = 3.4, Latitude = 6.5 });
 
-        Assert.NotNull(facility.Location);
-        Assert.Equal(3.4, facility.Location.X);
-        Assert.Equal(6.5, facility.Location.Y);
+        facility.Location.VerifyNullable().NotBeNull();
+        facility.Location!.X.Must().Be(3.4);
+        facility.Location.Y.Must().Be(6.5);
     }
 
     [Fact]
-    public void Location_is_optional() => Assert.Null(TestData.Facility(location: null).Location);
+    public void LocationIsOptional() => TestData.Facility(location: null).Location.VerifyNullable().BeNull();
 
     [Fact]
-    public void AddManager_ignores_a_user_who_is_already_a_manager()
+    public void AddManagerIgnoresAUserWhoIsAlreadyAManager()
     {
         var creator = TestData.User();
         var facility = TestData.Facility(creator);
 
         facility.AddManager(creator);
 
-        Assert.Single(facility.Managers);
+        facility.Managers.Must().HaveCount(1);
     }
 
     [Fact]
-    public void AddManager_ignores_an_owner()
+    public void AddManagerIgnoresAnOwner()
     {
         var owner = TestData.User();
         var facility = TestData.Facility();
@@ -49,24 +50,25 @@ public class FacilityTests
 
         facility.AddManager(owner);
 
-        Assert.DoesNotContain(owner, facility.Managers);
-        Assert.Contains(owner, facility.Owners);
+        facility.Managers.Must().NotContain(owner);
+        facility.Owners.Must().Contain(owner);
     }
 
     [Fact]
-    public void AddOwner_promotes_a_manager()
+    public void AddOwnerPromotesAManager()
     {
         var creator = TestData.User();
         var facility = TestData.Facility(creator);
 
         facility.AddOwner(creator);
 
-        Assert.Empty(facility.Managers);
-        Assert.Same(creator, Assert.Single(facility.Owners));
+        facility.Managers.Must().BeEmpty();
+        facility.Owners.Must().HaveCount(1);
+        facility.Owners.Single().Must().Be(creator);
     }
 
     [Fact]
-    public void AddOwner_does_not_add_the_same_owner_twice()
+    public void AddOwnerDoesNotAddTheSameOwnerTwice()
     {
         var owner = TestData.User();
         var facility = TestData.Facility();
@@ -74,23 +76,23 @@ public class FacilityTests
         facility.AddOwner(owner);
         facility.AddOwner(owner);
 
-        Assert.Single(facility.Owners);
+        facility.Owners.Must().HaveCount(1);
     }
 
     [Fact]
-    public void SetTenant_replaces_the_current_tenant()
+    public void SetTenantReplacesTheCurrentTenant()
     {
         var facility = TestData.Facility();
         var first = facility.SetTenant(null, "First Tenant");
 
         var second = facility.SetTenant(null, "Second Tenant");
 
-        Assert.NotSame(first, second);
-        Assert.Same(second, facility.Tenant);
+        ReferenceEquals(first, second).Must().BeFalse();
+        facility.Tenant.Must().Be(second);
     }
 
     [Fact]
-    public void SetTenant_starts_a_history_with_the_agreed_period()
+    public void SetTenantStartsAHistoryWithTheAgreedPeriod()
     {
         var inviter = TestData.User();
         var facility = TestData.Facility();
@@ -98,35 +100,37 @@ public class FacilityTests
         var tenant = facility.SetTenant(inviter, null, "Grace Hopper", "grace@example.com", null,
             TestData.TenancyStart, TestData.TenancyEnd, TestData.TenancyPaidAt);
 
-        var period = Assert.Single(tenant.History);
-        Assert.Equal(TestData.TenancyStart, period.PeriodStart);
-        Assert.Equal(TestData.TenancyEnd, period.PeriodEnd);
-        Assert.Equal(TestData.TenancyPaidAt, period.PaidAt);
-        Assert.Same(inviter, tenant.CreatedBy);
-        Assert.Null(tenant.User);
+        tenant.History.Must().HaveCount(1);
+        var period = tenant.History.Single();
+        period.PeriodStart.Must().Be(TestData.TenancyStart);
+        period.PeriodEnd.Must().Be(TestData.TenancyEnd);
+        period.PaidAt.Must().Be(TestData.TenancyPaidAt);
+        tenant.CreatedBy.Must().Be(inviter);
+        tenant.User.Must().BeNull();
     }
 
     [Fact]
-    public void Tenant_can_be_linked_to_a_user_account_later()
+    public void TenantCanBeLinkedToAUserAccountLater()
     {
         var user = TestData.User();
         var tenant = TestData.Facility().SetTenant(null);
 
         tenant.SetUser(user);
 
-        Assert.Same(user, tenant.User);
+        tenant.User.Must().Be(user);
     }
 
     [Fact]
-    public void ReportIssue_files_the_issue_against_the_current_tenant()
+    public void ReportIssueFilesTheIssueAgainstTheCurrentTenant()
     {
         var facility = TestData.Facility();
         var tenant = facility.SetTenant(TestData.User());
 
         var issue = facility.ReportIssue(DateTimeOffset.UtcNow, "Broken window", "Bedroom", null);
 
-        Assert.Same(issue, Assert.Single(facility.Issues));
-        Assert.Same(facility, issue.Facility);
-        Assert.Same(tenant, issue.FiledBy);
+        facility.Issues.Must().HaveCount(1);
+        facility.Issues.Single().Must().Be(issue);
+        issue.Facility.Must().Be(facility);
+        issue.FiledBy.Must().Be(tenant);
     }
 }

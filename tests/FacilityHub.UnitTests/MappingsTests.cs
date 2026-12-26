@@ -19,64 +19,66 @@ public class MappingsTests
     }
 
     [Fact]
-    public void Facility_maps_its_location_and_tenant()
+    public void FacilityMapsItsLocationAndTenant()
     {
         var facility = TestData.Facility(location: new LocationDto { Longitude = 3.4, Latitude = 6.5 });
         facility.SetTenant(null);
 
         var response = _mapper.Map<FacilityRes>(facility);
 
-        Assert.Equal(facility.Id, response.Id);
-        Assert.Equal("Palm Court", response.Name);
-        Assert.Equal("1 Marina Road", response.Address);
-        Assert.Equal(3.4, response.Location?.Longitude);
-        Assert.Equal(6.5, response.Location?.Latitude);
-        Assert.Equal("Grace Hopper", response.Tenant?.Name);
-        Assert.False(response.IsTenant);
+        response.Id.Must().Be(facility.Id);
+        response.Name.Must().Be("Palm Court");
+        response.Address.Must().Be("1 Marina Road");
+        response.Location.VerifyNullable().NotBeNull();
+        response.Location!.Longitude.Must().Be(3.4);
+        response.Location.Latitude.Must().Be(6.5);
+        response.Tenant.VerifyNullable().NotBeNull();
+        response.Tenant!.Name.Must().Be("Grace Hopper");
+        response.IsTenant.Must().BeFalse();
     }
 
     [Fact]
-    public void Facility_without_a_location_or_tenant_maps_to_nulls()
+    public void FacilityWithoutALocationOrTenantMapsToNulls()
     {
         var facility = TestData.Facility();
 
         var response = _mapper.Map<FacilityRes>(facility);
         var summary = _mapper.Map<FacilitySummaryDto>(facility);
 
-        Assert.Null(response.Location);
-        Assert.Null(response.Tenant);
-        Assert.Equal(new FacilitySummaryDto(facility.Id, "Palm Court", "1 Marina Road", null), summary);
+        response.Location.VerifyNullable().BeNull();
+        response.Tenant.VerifyNullable().BeNull();
+        summary.Must().Be(new FacilitySummaryDto(facility.Id, "Palm Court", "1 Marina Road", null));
     }
 
     [Fact]
-    public void Tenant_without_an_account_uses_the_details_entered_by_the_manager()
+    public void TenantWithoutAnAccountUsesTheDetailsEnteredByTheManager()
     {
         var tenant = TestData.Facility().SetTenant(null);
 
         var response = _mapper.Map<TenantRes>(tenant);
 
-        Assert.Equal("Grace Hopper", response.Name);
-        Assert.Equal("grace@example.com", response.EmailAddress);
-        Assert.Equal("0800", response.PhoneNumber);
-        Assert.Equal(TestData.TenancyStart, response.StartsAt);
-        Assert.Equal(TestData.TenancyEnd, response.EndsAt);
+        response.Name.Must().Be("Grace Hopper");
+        response.EmailAddress.Must().Be("grace@example.com");
+        response.PhoneNumber.Must().Be("0800");
+        response.StartsAt.Must().Be(TestData.TenancyStart);
+        response.EndsAt.Must().Be(TestData.TenancyEnd);
     }
 
     [Fact]
-    public void Tenant_with_an_account_uses_the_account_details_but_keeps_the_phone_number_as_a_fallback()
+    public void TenantWithAnAccountUsesTheAccountDetailsButKeepsThePhoneNumberAsAFallback()
     {
         var user = TestData.User("Rear Admiral", "Hopper", "admiral@example.com");
         var tenant = TestData.Facility().SetTenant(user);
 
         var response = _mapper.Map<TenantRes>(tenant);
 
-        Assert.Equal("Rear Admiral Hopper", response.Name);
-        Assert.Equal("admiral@example.com", response.EmailAddress);
-        Assert.Equal("0800", response.PhoneNumber);
+        response.Name.Must().Be("Rear Admiral Hopper");
+        response.EmailAddress.Must().Be("admiral@example.com");
+        response.PhoneNumber.Must().Be("0800");
     }
 
     [Fact]
-    public void Tenant_uses_the_most_recently_created_tenancy()
+    public void TenantUsesTheMostRecentlyCreatedTenancy()
     {
         var tenant = TestData.Facility().SetTenant(null);
         var renewal = new TenancyHistory(new DateOnly(2025, 1, 1), new DateOnly(2025, 12, 31),
@@ -86,12 +88,12 @@ public class MappingsTests
 
         var response = _mapper.Map<TenantRes>(tenant);
 
-        Assert.Equal(new DateOnly(2025, 1, 1), response.StartsAt);
-        Assert.Equal(new DateOnly(2025, 12, 31), response.EndsAt);
+        response.StartsAt.Must().Be(new DateOnly(2025, 1, 1));
+        response.EndsAt.Must().Be(new DateOnly(2025, 12, 31));
     }
 
     [Fact]
-    public void Issue_maps_its_facility_filer_and_repairer()
+    public void IssueMapsItsFacilityFilerAndRepairer()
     {
         var tenantUser = TestData.User("Grace", "Hopper");
         var issue = TestData.Issue(tenantUser);
@@ -99,28 +101,31 @@ public class MappingsTests
 
         var response = _mapper.Map<IssueRes>(issue);
 
-        Assert.Equal(issue.Facility.Id, response.FacilityId);
-        Assert.Equal("Palm Court", response.FacilityName);
-        Assert.Equal(tenantUser.Id, response.FilerUserId);
-        Assert.Equal("Grace Hopper", response.FilerName);
-        Assert.Equal(IssueStatus.RepairScheduled, response.Status);
-        Assert.Equal(issue.Code, response.Code);
-        Assert.Equal("Kitchen", response.Location);
-        Assert.Equal("Bob", response.Repairer?.Name);
-        Assert.Equal("0900", response.Repairer?.PhoneNumber);
+        response.FacilityId.VerifyNullable().NotBeNull();
+        response.FacilityId!.Value.Must().Be(issue.Facility.Id);
+        response.FacilityName.Must().Be("Palm Court");
+        response.FilerUserId.VerifyNullable().NotBeNull();
+        response.FilerUserId!.Value.Must().Be(tenantUser.Id);
+        response.FilerName.Must().Be("Grace Hopper");
+        response.Status.Must().Be(IssueStatus.RepairScheduled);
+        response.Code.Must().Be(issue.Code);
+        response.Location.Must().Be("Kitchen");
+        response.Repairer.VerifyNullable().NotBeNull();
+        response.Repairer!.Name.Must().Be("Bob");
+        response.Repairer.PhoneNumber.Must().Be("0900");
     }
 
     [Fact]
-    public void Issue_filer_name_falls_back_to_the_tenant_name()
+    public void IssueFilerNameFallsBackToTheTenantName()
     {
         var response = _mapper.Map<IssueRes>(TestData.Issue(tenantUser: null));
 
-        Assert.Null(response.FilerUserId);
-        Assert.Equal("Grace Hopper", response.FilerName);
+        response.FilerUserId.VerifyNullable().BeNull();
+        response.FilerName.Must().Be("Grace Hopper");
     }
 
     [Fact]
-    public void Document_maps_the_creators_full_name_when_known()
+    public void DocumentMapsTheCreatorsFullNameWhenKnown()
     {
         var withCreator = new Document("lease.pdf", DocumentType.TenancyAgreement, 42, "external-1",
             "https://files.test/1", "application/pdf", TestData.User());
@@ -129,11 +134,11 @@ public class MappingsTests
 
         var response = _mapper.Map<DocumentRes>(withCreator);
 
-        Assert.Equal("Ada Lovelace", response.CreatedBy);
-        Assert.Equal("lease.pdf", response.FileName);
-        Assert.Equal(42, response.FileSize);
-        Assert.Equal(DocumentType.TenancyAgreement, response.Type);
-        Assert.Null(_mapper.Map<DocumentRes>(withoutCreator).CreatedBy);
+        response.CreatedBy.Must().Be("Ada Lovelace");
+        response.FileName.Must().Be("lease.pdf");
+        response.FileSize.Must().Be(42);
+        response.Type.Must().Be(DocumentType.TenancyAgreement);
+        _mapper.Map<DocumentRes>(withoutCreator).CreatedBy.Must().BeNull();
     }
 
     private static void SetCreatedAt(TenancyHistory history, DateTimeOffset createdAt) =>

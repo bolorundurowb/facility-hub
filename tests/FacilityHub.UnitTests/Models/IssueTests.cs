@@ -9,15 +9,16 @@ public class IssueTests
     private readonly User _tenantUser = TestData.User("Grace", "Hopper", "grace@example.com");
 
     [Fact]
-    public void New_issue_is_filed_with_a_short_alphanumeric_code_and_one_log_entry()
+    public void NewIssueIsFiledWithAShortAlphanumericCodeAndOneLogEntry()
     {
         var issue = TestData.Issue();
 
-        Assert.Equal(IssueStatus.Filed, issue.Status);
-        Assert.Matches("^[a-zA-Z0-9]{8}$", issue.Code);
-        var entry = Assert.Single(issue.Log);
-        Assert.Null(entry.TransitionedFrom);
-        Assert.Equal(IssueStatus.Filed, entry.TransitionedTo);
+        issue.Status.Must().Be(IssueStatus.Filed);
+        issue.Code.Must().Match("^[a-zA-Z0-9]{8}$");
+        issue.Log.Must().HaveCount(1);
+        var entry = issue.Log.Single();
+        entry.TransitionedFrom.VerifyNullable().BeNull();
+        entry.TransitionedTo.Must().Be(IssueStatus.Filed);
     }
 
     [Theory]
@@ -27,61 +28,62 @@ public class IssueTests
     [InlineData(IssueStatus.Repaired, false, false, false, true)]
     [InlineData(IssueStatus.Closed, false, false, false, false)]
     [InlineData(IssueStatus.Duplicate, false, false, false, false)]
-    public void Allowed_transitions_depend_on_the_status(IssueStatus status, bool canValidate, bool canMarkAsDuplicate,
+    public void AllowedTransitionsDependOnTheStatus(IssueStatus status, bool canValidate, bool canMarkAsDuplicate,
         bool canMarkAsRepaired, bool canClose)
     {
         var issue = IssueInStatus(status);
 
-        Assert.Equal(canValidate, issue.CanValidate());
-        Assert.Equal(canMarkAsDuplicate, issue.CanMarkAsDuplicate());
-        Assert.Equal(canMarkAsRepaired, issue.CanMarkAsRepaired());
-        Assert.Equal(canClose, issue.CanClose(_tenantUser));
+        issue.CanValidate().Must().Be(canValidate);
+        issue.CanMarkAsDuplicate().Must().Be(canMarkAsDuplicate);
+        issue.CanMarkAsRepaired().Must().Be(canMarkAsRepaired);
+        issue.CanClose(_tenantUser).Must().Be(canClose);
     }
 
     [Fact]
-    public void Validate_throws_unless_the_issue_is_freshly_filed()
+    public void ValidateThrowsUnlessTheIssueIsFreshlyFiled()
     {
         var issue = IssueInStatus(IssueStatus.Validated);
 
-        Assert.Throws<InvalidOperationException>(() => issue.Validate(_manager, null));
+        Ensure.Throws<InvalidOperationException>(() => issue.Validate(_manager, null));
     }
 
     [Fact]
-    public void MarkAsDuplicate_throws_unless_the_issue_is_freshly_filed()
+    public void MarkAsDuplicateThrowsUnlessTheIssueIsFreshlyFiled()
     {
         var issue = IssueInStatus(IssueStatus.Validated);
 
-        Assert.Throws<InvalidOperationException>(() => issue.MarkAsDuplicate(_manager, null));
+        Ensure.Throws<InvalidOperationException>(() => issue.MarkAsDuplicate(_manager, null));
     }
 
     [Fact]
-    public void Only_the_tenant_who_filed_the_issue_can_close_it()
+    public void OnlyTheTenantWhoFiledTheIssueCanCloseIt()
     {
         var issue = IssueInStatus(IssueStatus.Repaired);
 
-        Assert.True(issue.CanClose(_tenantUser));
-        Assert.False(issue.CanClose(_manager));
+        issue.CanClose(_tenantUser).Must().BeTrue();
+        issue.CanClose(_manager).Must().BeFalse();
     }
 
     [Fact]
-    public void Nobody_can_close_an_issue_filed_by_a_tenant_without_an_account()
+    public void NobodyCanCloseAnIssueFiledByATenantWithoutAnAccount()
     {
         var issue = TestData.Issue(tenantUser: null);
         issue.ScheduleRepair(_manager, null, null, null!);
         issue.MarkRepaired(_manager, null);
 
-        Assert.False(issue.CanClose(_tenantUser));
+        issue.CanClose(_tenantUser).Must().BeFalse();
     }
 
     [Fact]
-    public void ScheduleRepair_records_the_repairer()
+    public void ScheduleRepairRecordsTheRepairer()
     {
         var issue = TestData.Issue();
 
         issue.ScheduleRepair(_manager, null, "Bob", "0900");
 
-        Assert.Equal("Bob", issue.Repairer?.Name);
-        Assert.Equal("0900", issue.Repairer?.PhoneNumber);
+        issue.Repairer.VerifyNullable().NotBeNull();
+        issue.Repairer!.Name.Must().Be("Bob");
+        issue.Repairer.PhoneNumber.Must().Be("0900");
     }
 
     [Theory]
@@ -89,17 +91,17 @@ public class IssueTests
     [InlineData(IssueStatus.Repaired)]
     [InlineData(IssueStatus.Closed)]
     [InlineData(IssueStatus.Duplicate)]
-    public void Known_defect_repair_can_be_scheduled_from_any_status(IssueStatus status)
+    public void KnownDefectRepairCanBeScheduledFromAnyStatus(IssueStatus status)
     {
         var issue = IssueInStatus(status);
 
         issue.ScheduleRepair(_manager, null, "Bob", "0900");
 
-        Assert.Equal(IssueStatus.RepairScheduled, issue.Status);
+        issue.Status.Must().Be(IssueStatus.RepairScheduled);
     }
 
     [Fact]
-    public void Every_transition_is_logged_in_order_with_its_notes()
+    public void EveryTransitionIsLoggedInOrderWithItsNotes()
     {
         var issue = TestData.Issue(_tenantUser);
 
@@ -108,28 +110,26 @@ public class IssueTests
         issue.MarkRepaired(_manager, "New washer fitted");
         issue.Close(_tenantUser);
 
-        Assert.Equal(
-            new (IssueStatus?, IssueStatus)[]
-            {
-                (null, IssueStatus.Filed),
-                (IssueStatus.Filed, IssueStatus.Validated),
-                (IssueStatus.Validated, IssueStatus.RepairScheduled),
-                (IssueStatus.RepairScheduled, IssueStatus.Repaired),
-                (IssueStatus.Repaired, IssueStatus.Closed)
-            },
-            issue.Log.Select(x => (x.TransitionedFrom, x.TransitionedTo)));
-        Assert.EndsWith("\nConfirmed on site", issue.Log[1].Notes);
+        issue.Log.Select(x => (x.TransitionedFrom, x.TransitionedTo)).Must().BeSequenceEqual(
+        [
+            (null, IssueStatus.Filed),
+            (IssueStatus.Filed, IssueStatus.Validated),
+            (IssueStatus.Validated, IssueStatus.RepairScheduled),
+            (IssueStatus.RepairScheduled, IssueStatus.Repaired),
+            (IssueStatus.Repaired, IssueStatus.Closed)
+        ]);
+        issue.Log[1].Notes.Must().EndWith("\nConfirmed on site");
     }
 
     [Fact]
-    public void Known_defect_log_notes_contain_a_type_name_instead_of_the_managers_name()
+    public void KnownDefectLogNotesContainATypeNameInsteadOfTheManagersName()
     {
         var issue = TestData.Issue();
 
         issue.Validate(_manager, "Confirmed");
 
         // Issue formats the FullName method itself instead of calling it.
-        Assert.Equal("Transitioned By: System.Func`1[System.String]\nConfirmed", issue.Log[^1].Notes);
+        issue.Log[^1].Notes.Must().Be("Transitioned By: System.Func`1[System.String]\nConfirmed");
     }
 
     private Issue IssueInStatus(IssueStatus status)
@@ -162,7 +162,7 @@ public class IssueTests
                 throw new ArgumentOutOfRangeException(nameof(status));
         }
 
-        Assert.Equal(status, issue.Status);
+        issue.Status.Must().Be(status);
         return issue;
     }
 }

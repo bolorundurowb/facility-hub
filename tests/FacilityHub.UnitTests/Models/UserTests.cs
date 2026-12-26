@@ -5,41 +5,41 @@ namespace FacilityHub.UnitTests.Models;
 public class UserTests
 {
     [Fact]
-    public void Email_address_is_trimmed_and_lower_cased()
+    public void EmailAddressIsTrimmedAndLowerCased()
     {
         var user = new User("  Ada@Example.COM ", "password");
 
-        Assert.Equal("ada@example.com", user.EmailAddress);
+        user.EmailAddress.Must().Be("ada@example.com");
     }
 
     [Fact]
-    public void Password_is_hashed_and_only_the_exact_password_verifies()
+    public void PasswordIsHashedAndOnlyTheExactPasswordVerifies()
     {
         var user = new User("ada@example.com", "correct-password");
 
-        Assert.DoesNotContain("correct-password", user.PasswordHash);
-        Assert.True(user.VerifyPassword("correct-password"));
-        Assert.False(user.VerifyPassword("Correct-Password"));
+        user.PasswordHash.Must().NotContain("correct-password");
+        user.VerifyPassword("correct-password").Must().BeTrue();
+        user.VerifyPassword("Correct-Password").Must().BeFalse();
     }
 
     [Theory]
     [InlineData(null)]
     [InlineData("")]
     [InlineData("   ")]
-    public void Blank_passwords_never_verify(string? password)
+    public void BlankPasswordsNeverVerify(string? password)
     {
         var user = new User("ada@example.com", "   ");
 
-        Assert.False(user.VerifyPassword(password!));
+        user.VerifyPassword(password!).Must().BeFalse();
     }
 
     [Fact]
-    public void Password_hashes_are_salted()
+    public void PasswordHashesAreSalted()
     {
         var first = new User("ada@example.com", "same-password");
         var second = new User("grace@example.com", "same-password");
 
-        Assert.NotEqual(first.PasswordHash, second.PasswordHash);
+        first.PasswordHash.Must().NotBe(second.PasswordHash);
     }
 
     [Theory]
@@ -47,22 +47,22 @@ public class UserTests
     [InlineData("Ada", null, "Ada")]
     [InlineData(null, "Lovelace", "Lovelace")]
     [InlineData(null, null, "")]
-    public void FullName_omits_missing_parts(string? firstName, string? lastName, string expected) =>
-        Assert.Equal(expected, TestData.User(firstName, lastName).FullName());
+    public void FullNameOmitsMissingParts(string? firstName, string? lastName, string expected) =>
+        TestData.User(firstName, lastName).FullName().Must().Be(expected);
 
     [Fact]
-    public void Reset_code_must_match_exactly()
+    public void ResetCodeMustMatchExactly()
     {
         var user = TestData.User();
         user.SetResetCode();
 
-        Assert.Equal(8, user.ResetCode!.Length);
-        Assert.True(user.ValidateResetCode(user.ResetCode));
-        Assert.False(user.ValidateResetCode(user.ResetCode + "X"));
+        user.ResetCode!.Must().HaveLength(8);
+        user.ValidateResetCode(user.ResetCode!).Must().BeTrue();
+        user.ValidateResetCode(user.ResetCode + "X").Must().BeFalse();
     }
 
     [Fact]
-    public void Resetting_the_password_replaces_it_and_consumes_the_code()
+    public void ResettingThePasswordReplacesItAndConsumesTheCode()
     {
         var user = TestData.User();
         user.SetResetCode();
@@ -70,32 +70,32 @@ public class UserTests
 
         user.ResetPassword("new-password");
 
-        Assert.True(user.VerifyPassword("new-password"));
-        Assert.False(user.VerifyPassword("correct-password"));
-        Assert.Null(user.ResetCode);
-        Assert.False(user.ValidateResetCode(code));
+        user.VerifyPassword("new-password").Must().BeTrue();
+        user.VerifyPassword("correct-password").Must().BeFalse();
+        user.ResetCode.Must().BeNull();
+        user.ValidateResetCode(code).Must().BeFalse();
     }
 
     [Fact]
-    public void Updating_the_password_keeps_a_pending_reset_code()
+    public void UpdatingThePasswordKeepsAPendingResetCode()
     {
         var user = TestData.User();
         user.SetResetCode();
 
         user.UpdatePassword("new-password");
 
-        Assert.True(user.VerifyPassword("new-password"));
-        Assert.NotNull(user.ResetCode);
+        user.VerifyPassword("new-password").Must().BeTrue();
+        user.ResetCode.Must().NotBeNull();
     }
 
     [Fact]
-    public void ResetResetCode_clears_the_code()
+    public void ResetResetCodeClearsTheCode()
     {
         var user = TestData.User();
         user.SetResetCode();
 
         user.ResetResetCode();
 
-        Assert.Null(user.ResetCode);
+        user.ResetCode.Must().BeNull();
     }
 }

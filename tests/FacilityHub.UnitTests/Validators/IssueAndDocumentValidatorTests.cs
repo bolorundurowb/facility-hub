@@ -76,13 +76,19 @@ public class IssueAndDocumentValidatorTests
         Assert.Equal(validForIssue, ValidateForIssue(file).IsValid);
     }
 
-    [Fact]
-    public void Known_defect_upper_case_file_extensions_are_rejected()
+    [Theory]
+    [InlineData("LEASE.PDF", true, true)]
+    [InlineData("photo.Jpg", true, true)]
+    [InlineData("LEASE.DOCX", true, false)]
+    [InlineData("CLIP.MP4", false, true)]
+    [InlineData("SCRIPT.EXE", false, false)]
+    public void File_extensions_are_compared_without_regard_to_case(string fileName, bool validForFacility,
+        bool validForIssue)
     {
-        var file = File("LEASE.PDF");
+        var file = File(fileName);
 
-        Assert.False(ValidateForFacility(file).IsValid);
-        Assert.False(ValidateForIssue(file).IsValid);
+        Assert.Equal(validForFacility, ValidateForFacility(file).IsValid);
+        Assert.Equal(validForIssue, ValidateForIssue(file).IsValid);
     }
 
     [Theory]

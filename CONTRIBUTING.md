@@ -19,9 +19,10 @@ Follow [Getting started](README.md#getting-started) in the README.
 1. For a large change, open an issue first so that the approach can be agreed.
 2. Fork the repository and create a branch from `dev`.
 3. Keep the change focused on one purpose and match the style of the nearby code.
-4. Add or update tests when you change behaviour.
-5. Run the checks below.
-6. Open a pull request into `dev` and complete the template.
+4. Follow the [design guideline](docs/design-guideline.md) when you change the web client.
+5. Add or update tests when you change behaviour.
+6. Run the checks below.
+7. Open a pull request into `dev` and complete the template.
 
 ### Branches, commits and pull request titles
 

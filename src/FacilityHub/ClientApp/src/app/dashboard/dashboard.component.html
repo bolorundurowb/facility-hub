@@ -1,0 +1,57 @@
+<c-navbar colorScheme="dark" expand="lg" class="bg-dark text-light mobile-nav">
+  <c-container fluid>
+    <c-navbar-brand routerLink="/">
+      <img class="brand-logo" src="/assets/logo/white-transparent.svg" alt="Facility Hub"/>
+      <span class="align-middle ms-2">Facility Hub</span>
+    </c-navbar-brand>
+    <button [cNavbarToggler]="collapseRef" aria-label="Open navigation"></button>
+    <div #collapseRef="cCollapse" navbar cCollapse>
+      <c-navbar-nav class="me-auto mb-2 mb-lg-0">
+        @for (r of sidebarLinks; track r) {
+          <c-nav-item class="nav-item">
+            <a cNavLink [routerLink]="r.url" routerLinkActive="active">
+              <svg cIcon [name]="r.iconComponent.name" size="lg" aria-hidden="true"></svg>
+              <span class="mx-2">{{ r.name }}</span>
+            </a>
+          </c-nav-item>
+        }
+        <c-nav-item class="nav-item">
+          <button type="button" class="nav-sign-out" (click)="signOut()">Sign out</button>
+        </c-nav-item>
+      </c-navbar-nav>
+    </div>
+  </c-container>
+</c-navbar>
+
+<c-sidebar #sidebar visible id="sidebar">
+  <c-sidebar-brand routerLink="/">
+    <img class="brand-logo sidebar-logo" src="/assets/logo/white-transparent.svg" alt="Facility Hub"/>
+    <span class="align-middle ms-2">Facility Hub</span>
+  </c-sidebar-brand>
+  <c-sidebar-nav [navItems]="sidebarLinks" dropdownMode="close"></c-sidebar-nav>
+</c-sidebar>
+
+<div class="sidebar-content">
+  <div class="desktop-account-bar">
+    <c-dropdown alignment="end" [popper]="false">
+      <button cButton color="secondary" variant="ghost" cDropdownToggle>
+        {{ displayName }}
+      </button>
+      <ul cDropdownMenu>
+        <li>
+          <button cDropdownItem type="button" (click)="goToProfile()">
+            <svg [cIcon]="icons.cilUser" size="sm" aria-hidden="true"></svg>
+            Profile
+          </button>
+        </li>
+        <li>
+          <button cDropdownItem type="button" (click)="signOut()">
+            <svg [cIcon]="icons.cilExitToApp" size="sm" aria-hidden="true"></svg>
+            Sign out
+          </button>
+        </li>
+      </ul>
+    </c-dropdown>
+  </div>
+  <router-outlet></router-outlet>
+</div>

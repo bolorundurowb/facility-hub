@@ -8,10 +8,13 @@
         <IsPackable>false</IsPackable>
         <IsTestProject>true</IsTestProject>
         <RootNamespace>FacilityHub.UnitTests</RootNamespace>
+        <!-- OmniAssert rewrites Ensure.Expression call sites and needs this namespace enabled. -->
+        <InterceptorsNamespaces>$(InterceptorsNamespaces);OmniAssert.Generated</InterceptorsNamespaces>
     </PropertyGroup>
 
     <ItemGroup>
         <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />
+        <PackageReference Include="OmniAssert" Version="2.3.0" />
         <PackageReference Include="xunit.runner.visualstudio" Version="4.0.2">
             <PrivateAssets>all</PrivateAssets>
             <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
@@ -24,6 +27,7 @@
     </ItemGroup>
 
     <ItemGroup>
+        <Using Include="OmniAssert" />
         <Using Include="Xunit" />
     </ItemGroup>
 

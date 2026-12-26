@@ -10,55 +10,52 @@ namespace FacilityHub.IntegrationTests.Services;
 public class ServiceTests(ApiFixture api) : IntegrationTest(api)
 {
     [Fact]
-    public async Task Statistics_are_all_zero_for_a_new_user()
+    public async Task StatisticsAreAllZeroForANewUser()
     {
         var user = await RegisterAsync();
 
-        Assert.Equal(new StatisticsDto(0, 0, 0, 0, 0, 0), await StatisticsAsync(user));
+        (await StatisticsAsync(user)).Must().Be(new StatisticsDto(0, 0, 0, 0, 0, 0));
     }
 
     [Fact]
-    public async Task Statistics_count_each_role_separately()
+    public async Task StatisticsCountEachRoleSeparately()
     {
         var scenario = await CreateScenarioAsync();
         await ReportIssueAsync(scenario.Tenant, scenario.FacilityId);
         var duplicateId = await ReportIssueAsync(scenario.Tenant, scenario.FacilityId);
         await scenario.Manager.PatchAsync($"/api/issues/{duplicateId}/mark-as-duplicate", new { }).StatusAsync(200);
 
-        Assert.Equal(
+        (await StatisticsAsync(scenario.Manager)).Must().Be(
             new StatisticsDto(FacilitiesRented: 0, FacilitiesOwned: 0, FacilitiesManaged: 1, IssuesFiled: 0,
-                IssuesManaged: 2, IssuesResolved: 1),
-            await StatisticsAsync(scenario.Manager));
-        Assert.Equal(
+                IssuesManaged: 2, IssuesResolved: 1));
+        (await StatisticsAsync(scenario.Tenant)).Must().Be(
             new StatisticsDto(FacilitiesRented: 1, FacilitiesOwned: 0, FacilitiesManaged: 0, IssuesFiled: 2,
-                IssuesManaged: 0, IssuesResolved: 0),
-            await StatisticsAsync(scenario.Tenant));
-        Assert.Equal(new StatisticsDto(0, 0, 0, 0, 0, 0), await StatisticsAsync(scenario.Stranger));
+                IssuesManaged: 0, IssuesResolved: 0));
+        (await StatisticsAsync(scenario.Stranger)).Must().Be(new StatisticsDto(0, 0, 0, 0, 0, 0));
     }
 
     [Fact]
-    public async Task Known_defect_owners_see_every_issue_counted_as_resolved()
+    public async Task KnownDefectOwnersSeeEveryIssueCountedAsResolved()
     {
         var scenario = await CreateScenarioAsync();
         await ReportIssueAsync(scenario.Tenant, scenario.FacilityId);
 
         // The filter has no brackets around the manager and owner checks, so the status is ignored for owners.
-        Assert.Equal(
+        (await StatisticsAsync(scenario.Owner)).Must().Be(
             new StatisticsDto(FacilitiesRented: 0, FacilitiesOwned: 1, FacilitiesManaged: 0, IssuesFiled: 0,
-                IssuesManaged: 1, IssuesResolved: 1),
-            await StatisticsAsync(scenario.Owner));
+                IssuesManaged: 1, IssuesResolved: 1));
     }
 
     [Fact]
-    public async Task Statistics_endpoint_returns_the_callers_numbers()
+    public async Task StatisticsEndpointReturnsTheCallersNumbers()
     {
         var manager = await RegisterAsync();
         await CreateFacilityAsync(manager);
 
         var statistics = await manager.GetAsync("/api/statistics").JsonAsync(200);
 
-        Assert.Equal(1, statistics.GetProperty("facilitiesManaged").GetInt32());
-        Assert.Equal(0, statistics.GetProperty("facilitiesOwned").GetInt32());
+        statistics.GetProperty("facilitiesManaged").GetInt32().Must().Be(1);
+        statistics.GetProperty("facilitiesOwned").GetInt32().Must().Be(0);
     }
 
     [Theory]
@@ -66,7 +63,7 @@ public class ServiceTests(ApiFixture api) : IntegrationTest(api)
     [InlineData("owner", true, true)]
     [InlineData("tenant", true, false)]
     [InlineData("stranger", false, false)]
-    public async Task Facility_service_limits_access_by_role(string role, bool canFind, bool canReadDocuments)
+    public async Task FacilityServiceLimitsAccessByRole(string role, bool canFind, bool canReadDocuments)
     {
         var scenario = await CreateScenarioAsync();
         var userId = scenario[role].Id;
@@ -79,10 +76,10 @@ public class ServiceTests(ApiFixture api) : IntegrationTest(api)
         var found = await WithService((IFacilityService x) =>
             x.FindDocument(userId, scenario.FacilityId, document.Id()));
 
-        Assert.Equal(canFind, facility is not null);
-        Assert.Equal(canFind, facilities.Any(x => x.Id == scenario.FacilityId));
-        Assert.Equal(canReadDocuments, documents.Count == 1);
-        Assert.Equal(canReadDocuments, found is not null);
+        (facility is not null).Must().Be(canFind);
+        facilities.Any(x => x.Id == scenario.FacilityId).Must().Be(canFind);
+        (documents.Count == 1).Must().Be(canReadDocuments);
+        (found is not null).Must().Be(canReadDocuments);
     }
 
     [Theory]
@@ -90,7 +87,7 @@ public class ServiceTests(ApiFixture api) : IntegrationTest(api)
     [InlineData("owner", true)]
     [InlineData("tenant", true)]
     [InlineData("stranger", false)]
-    public async Task Issue_service_limits_access_by_role(string role, bool hasAccess)
+    public async Task IssueServiceLimitsAccessByRole(string role, bool hasAccess)
     {
         var scenario = await CreateScenarioAsync();
         var userId = scenario[role].Id;
@@ -98,19 +95,19 @@ public class ServiceTests(ApiFixture api) : IntegrationTest(api)
         var document = await scenario.Tenant.UploadAsync($"/api/issues/{issueId}/documents", "leak.jpg")
             .JsonAsync(201);
 
-        Assert.Equal(hasAccess, await WithService((IIssueService x) => x.FindById(userId, issueId)) is not null);
-        Assert.Equal(hasAccess, (await WithService((IIssueService x) => x.GetAll(userId))).Count == 1);
-        Assert.Equal(hasAccess,
-            (await WithService((IIssueService x) => x.GetAllForFacility(userId, scenario.FacilityId))).Count == 1);
-        Assert.Equal(hasAccess, (await WithService((IIssueService x) => x.GetLogs(userId, issueId))).Count == 1);
-        Assert.Equal(hasAccess,
-            (await WithService((IIssueService x) => x.GetAllDocuments(userId, issueId))).Count == 1);
-        Assert.Equal(hasAccess,
-            await WithService((IIssueService x) => x.FindDocument(userId, issueId, document.Id())) is not null);
+        (await WithService((IIssueService x) => x.FindById(userId, issueId)) is not null).Must().Be(hasAccess);
+        ((await WithService((IIssueService x) => x.GetAll(userId))).Count == 1).Must().Be(hasAccess);
+        ((await WithService((IIssueService x) => x.GetAllForFacility(userId, scenario.FacilityId))).Count == 1)
+            .Must().Be(hasAccess);
+        ((await WithService((IIssueService x) => x.GetLogs(userId, issueId))).Count == 1).Must().Be(hasAccess);
+        ((await WithService((IIssueService x) => x.GetAllDocuments(userId, issueId))).Count == 1).Must()
+            .Be(hasAccess);
+        (await WithService((IIssueService x) => x.FindDocument(userId, issueId, document.Id())) is not null).Must()
+            .Be(hasAccess);
     }
 
     [Fact]
-    public async Task Previous_tenant_keeps_access_to_issues_they_filed_but_the_new_tenant_does_not_see_them()
+    public async Task PreviousTenantKeepsAccessToIssuesTheyFiledButTheNewTenantDoesNotSeeThem()
     {
         var scenario = await CreateScenarioAsync();
         var issueId = await ReportIssueAsync(scenario.Tenant, scenario.FacilityId);
@@ -118,12 +115,13 @@ public class ServiceTests(ApiFixture api) : IntegrationTest(api)
 
         await SetTenantAsync(scenario.Manager, scenario.FacilityId, newTenant.EmailAddress);
 
-        Assert.NotNull(await WithService((IIssueService x) => x.FindById(scenario.Tenant.Id, issueId)));
-        Assert.Null(await WithService((IIssueService x) => x.FindById(newTenant.Id, issueId)));
+        (await WithService((IIssueService x) => x.FindById(scenario.Tenant.Id, issueId))).VerifyNullable()
+            .NotBeNull();
+        (await WithService((IIssueService x) => x.FindById(newTenant.Id, issueId))).VerifyNullable().BeNull();
     }
 
     [Fact]
-    public async Task Manager_who_claims_an_owner_invitation_is_promoted()
+    public async Task ManagerWhoClaimsAnOwnerInvitationIsPromoted()
     {
         var manager = await RegisterAsync();
         var facilityId = await CreateFacilityAsync(manager);
@@ -132,12 +130,13 @@ public class ServiceTests(ApiFixture api) : IntegrationTest(api)
 
         var facility = await WithDatabase(db => db.Facilities.AsNoTracking()
             .Include(x => x.Managers).Include(x => x.Owners).SingleAsync(x => x.Id == facilityId));
-        Assert.Empty(facility.Managers);
-        Assert.Equal(manager.Id, Assert.Single(facility.Owners).Id);
+        facility.Managers.Must().BeEmpty();
+        facility.Owners.Must().HaveCount(1);
+        facility.Owners.Single().Id.Must().Be(manager.Id);
     }
 
     [Fact]
-    public async Task Claiming_a_tenancy_fails_and_saves_nothing_when_the_facility_has_no_tenant()
+    public async Task ClaimingATenancyFailsAndSavesNothingWhenTheFacilityHasNoTenant()
     {
         var manager = await RegisterAsync();
         var facilityId = await CreateFacilityAsync(manager);
@@ -155,22 +154,25 @@ public class ServiceTests(ApiFixture api) : IntegrationTest(api)
 
         await ClaimAsync(claimant, invitation).MessageAsync(400, "Invalid invitation");
 
-        Assert.False((await FindInvitationAsync(facilityId, emailAddress)).IsClaimed);
+        (await FindInvitationAsync(facilityId, emailAddress)).IsClaimed.Must().BeFalse();
         await claimant.GetAsync($"/api/facilities/{facilityId}").StatusAsync(404);
     }
 
     [Fact]
-    public async Task Tenancy_period_is_stored_with_the_tenant()
+    public async Task TenancyPeriodIsStoredWithTheTenant()
     {
         var scenario = await CreateScenarioAsync();
 
         var facility = await WithService((IFacilityService x) =>
             x.FindById(scenario.Manager.Id, scenario.FacilityId));
 
-        var period = Assert.Single(facility!.Tenant!.History);
-        Assert.Equal(new DateOnly(2024, 1, 1), period.PeriodStart);
-        Assert.Equal(new DateOnly(2024, 12, 31), period.PeriodEnd);
-        Assert.Equal(new DateOnly(2023, 12, 20), period.PaidAt);
+        facility.VerifyNullable().NotBeNull();
+        facility!.Tenant.VerifyNullable().NotBeNull();
+        facility.Tenant!.History.Must().HaveCount(1);
+        var period = facility.Tenant.History.Single();
+        period.PeriodStart.Must().Be(new DateOnly(2024, 1, 1));
+        period.PeriodEnd.Must().Be(new DateOnly(2024, 12, 31));
+        period.PaidAt.Must().Be(new DateOnly(2023, 12, 20));
     }
 
     private Task<StatisticsDto> StatisticsAsync(ApiUser user) =>

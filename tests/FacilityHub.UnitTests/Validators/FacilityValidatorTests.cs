@@ -10,13 +10,13 @@ public class FacilityValidatorTests
     private static readonly DateOnly Today = DateOnly.FromDateTime(DateTime.UtcNow);
 
     [Fact]
-    public void Create_facility_accepts_a_request_without_a_location() =>
+    public void CreateFacilityAcceptsARequestWithoutALocation() =>
         new CreateFacilityReqValidator()
             .TestValidate(new CreateFacilityReq { Name = "Palm Court", Address = "1 Marina Road" })
             .ShouldNotHaveAnyValidationErrors();
 
     [Fact]
-    public void Create_facility_requires_a_name_and_an_address()
+    public void CreateFacilityRequiresANameAndAnAddress()
     {
         var result = new CreateFacilityReqValidator().TestValidate(new CreateFacilityReq { Name = " ", Address = "" });
 
@@ -25,7 +25,7 @@ public class FacilityValidatorTests
     }
 
     [Fact]
-    public void Create_facility_validates_the_location_when_there_is_one() =>
+    public void CreateFacilityValidatesTheLocationWhenThereIsOne() =>
         new CreateFacilityReqValidator()
             .TestValidate(new CreateFacilityReq
             {
@@ -43,18 +43,18 @@ public class FacilityValidatorTests
     [InlineData(180.1, 0, false, true)]
     [InlineData(0, -90.1, true, false)]
     [InlineData(0, 90.1, true, false)]
-    public void Location_must_be_within_the_coordinate_range(double longitude, double latitude, bool longitudeValid,
+    public void LocationMustBeWithinTheCoordinateRange(double longitude, double latitude, bool longitudeValid,
         bool latitudeValid)
     {
         var result = new LocationDtoValidator()
             .TestValidate(new LocationDto { Longitude = longitude, Latitude = latitude });
 
-        Assert.Equal(longitudeValid, result.Errors.All(x => x.PropertyName != nameof(LocationDto.Longitude)));
-        Assert.Equal(latitudeValid, result.Errors.All(x => x.PropertyName != nameof(LocationDto.Latitude)));
+        result.Errors.All(x => x.PropertyName != nameof(LocationDto.Longitude)).Must().Be(longitudeValid);
+        result.Errors.All(x => x.PropertyName != nameof(LocationDto.Latitude)).Must().Be(latitudeValid);
     }
 
     [Fact]
-    public void Invitation_requires_a_facility_and_an_email_address()
+    public void InvitationRequiresAFacilityAndAnEmailAddress()
     {
         var validator = new FacilityInvitationReqValidator();
 
@@ -68,7 +68,7 @@ public class FacilityValidatorTests
     }
 
     [Fact]
-    public void Handling_an_invitation_requires_a_claim_token()
+    public void HandlingAnInvitationRequiresAClaimToken()
     {
         var validator = new InvitationHandlingReqValidator();
 
@@ -80,11 +80,11 @@ public class FacilityValidatorTests
     }
 
     [Fact]
-    public void Set_tenant_accepts_a_complete_request_without_a_phone_number() =>
+    public void SetTenantAcceptsACompleteRequestWithoutAPhoneNumber() =>
         new SetFacilityTenantReqValidator().TestValidate(TenantRequest()).ShouldNotHaveAnyValidationErrors();
 
     [Fact]
-    public void Set_tenant_requires_every_mandatory_field()
+    public void SetTenantRequiresEveryMandatoryField()
     {
         var result = new SetFacilityTenantReqValidator().TestValidate(new SetFacilityTenantReq());
 
@@ -99,7 +99,7 @@ public class FacilityValidatorTests
     [Theory]
     [InlineData(0)]
     [InlineData(-1)]
-    public void Set_tenant_requires_the_end_date_to_be_after_the_start_date(int lengthInDays)
+    public void SetTenantRequiresTheEndDateToBeAfterTheStartDate(int lengthInDays)
     {
         var request = TenantRequest();
         request.EndsAt = request.StartsAt.AddDays(lengthInDays);
@@ -111,7 +111,7 @@ public class FacilityValidatorTests
     }
 
     [Fact]
-    public void Set_tenant_rejects_a_payment_date_in_the_future()
+    public void SetTenantRejectsAPaymentDateInTheFuture()
     {
         var request = TenantRequest();
         request.PaidAt = Today.AddDays(2);

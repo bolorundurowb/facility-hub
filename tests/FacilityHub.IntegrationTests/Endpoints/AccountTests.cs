@@ -10,27 +10,27 @@ namespace FacilityHub.IntegrationTests.Endpoints;
 public class AccountTests(ApiFixture api) : IntegrationTest(api)
 {
     [Fact]
-    public async Task Registered_user_can_log_in_and_use_the_token()
+    public async Task RegisteredUserCanLogInAndUseTheToken()
     {
         var emailAddress = NewEmailAddress();
         var user = await RegisterAsync("Ada", "Lovelace", emailAddress);
 
         var login = await LoginAsync($"  {emailAddress.ToUpperInvariant()} ", Password).JsonAsync(200);
 
-        Assert.Equal(user.Id, login.GetProperty("user").Id());
-        Assert.Equal(DateTimeOffset.UtcNow.AddDays(7), login.GetProperty("expiresAt").GetDateTimeOffset(),
-            TimeSpan.FromMinutes(1));
+        login.GetProperty("user").Id().Must().Be(user.Id);
+        login.GetProperty("expiresAt").GetDateTimeOffset()
+            .Must().BeWithin(TimeSpan.FromMinutes(1), DateTimeOffset.UtcNow.AddDays(7));
 
         user.Client.DefaultRequestHeaders.Authorization = new("Bearer", login.Text("token"));
         var profile = await user.GetAsync("/api/users/current").JsonAsync(200);
-        Assert.Equal(emailAddress, profile.Text("emailAddress"));
-        Assert.Equal("Ada", profile.Text("firstName"));
-        Assert.Equal("Lovelace", profile.Text("lastName"));
-        Assert.False(profile.TryGetProperty("passwordHash", out _));
+        profile.Text("emailAddress").Must().Be(emailAddress);
+        profile.Text("firstName").Must().Be("Ada");
+        profile.Text("lastName").Must().Be("Lovelace");
+        profile.TryGetProperty("passwordHash", out _).Must().BeFalse();
     }
 
     [Fact]
-    public async Task Registering_the_same_email_address_twice_is_a_conflict()
+    public async Task RegisteringTheSameEmailAddressTwiceIsAConflict()
     {
         var user = await RegisterAsync();
 
@@ -40,7 +40,7 @@ public class AccountTests(ApiFixture api) : IntegrationTest(api)
     }
 
     [Fact]
-    public async Task Login_does_not_reveal_whether_an_account_exists()
+    public async Task LoginDoesNotRevealWhetherAnAccountExists()
     {
         var user = await RegisterAsync();
 
@@ -53,15 +53,16 @@ public class AccountTests(ApiFixture api) : IntegrationTest(api)
     [InlineData("register", new[] { "EmailAddress", "Password" })]
     [InlineData("request-password-reset", new[] { "EmailAddress" })]
     [InlineData("reset-password", new[] { "Password", "ResetCode", "UserId" })]
-    public async Task Empty_requests_fail_validation_with_412(string endpoint, string[] invalidFields)
+    public async Task EmptyRequestsFailValidationWith412(string endpoint, string[] invalidFields)
     {
         var body = new { userId = Guid.Empty, emailAddress = "", password = "", resetCode = "" };
 
-        Assert.Equal(invalidFields, await PostAnonymouslyAsync($"/api/auth/{endpoint}", body).InvalidFieldsAsync());
+        (await PostAnonymouslyAsync($"/api/auth/{endpoint}", body).InvalidFieldsAsync()).Must()
+            .BeSequenceEqual(invalidFields);
     }
 
     [Fact]
-    public async Task Malformed_json_is_also_reported_as_412()
+    public async Task MalformedJsonIsAlsoReportedAs412()
     {
         using var content = new StringContent("{ not json", Encoding.UTF8, "application/json");
 
@@ -69,25 +70,28 @@ public class AccountTests(ApiFixture api) : IntegrationTest(api)
     }
 
     [Fact]
-    public async Task Password_can_be_reset_once_with_the_emailed_link()
+    public async Task PasswordCanBeResetOnceWithTheEmailedLink()
     {
         var user = await RegisterAsync();
 
         await RequestResetAsync(user.EmailAddress).StatusAsync(204);
 
-        var (userId, resetCode) = ReadResetLink(Assert.Single(Api.Emails.SentTo(user.EmailAddress)));
-        Assert.Equal(user.Id, userId);
+        var emails = Api.Emails.SentTo(user.EmailAddress);
+        emails.Must().HaveCount(1);
+        var (userId, resetCode) = ReadResetLink(emails.Single());
+        userId.Must().Be(user.Id);
         var reset = new { userId, resetCode, password = "new-password" };
         await PostAnonymouslyAsync("/api/auth/reset-password", reset).StatusAsync(204);
 
         await LoginAsync(user.EmailAddress, "new-password").StatusAsync(200);
         await LoginAsync(user.EmailAddress, Password).StatusAsync(400);
-        Assert.Contains(Api.Emails.SentTo(user.EmailAddress), x => x.Subject == "Your password has been changed");
+        Api.Emails.SentTo(user.EmailAddress).Must()
+            .Contain(x => x.Subject == "Your password has been changed");
         await PostAnonymouslyAsync("/api/auth/reset-password", reset).MessageAsync(400, "Invalid request");
     }
 
     [Fact]
-    public async Task A_second_reset_request_replaces_the_first_code()
+    public async Task ASecondResetRequestReplacesTheFirstCode()
     {
         var user = await RegisterAsync();
         await RequestResetAsync(user.EmailAddress).StatusAsync(204);
@@ -95,13 +99,13 @@ public class AccountTests(ApiFixture api) : IntegrationTest(api)
 
         var codes = Api.Emails.SentTo(user.EmailAddress).Select(x => ReadResetLink(x).ResetCode).ToList();
 
-        Assert.Equal(2, codes.Count);
+        codes.Must().HaveCount(2);
         await ResetPasswordAsync(user.Id, codes[0]).StatusAsync(400);
         await ResetPasswordAsync(user.Id, codes[1]).StatusAsync(204);
     }
 
     [Fact]
-    public async Task Password_reset_rejects_a_wrong_code_and_an_unknown_user_in_the_same_way()
+    public async Task PasswordResetRejectsAWrongCodeAndAnUnknownUserInTheSameWay()
     {
         var user = await RegisterAsync();
         await RequestResetAsync(user.EmailAddress).StatusAsync(204);
@@ -111,43 +115,43 @@ public class AccountTests(ApiFixture api) : IntegrationTest(api)
     }
 
     [Fact]
-    public async Task Requesting_a_reset_for_an_unknown_email_address_does_not_reveal_that()
+    public async Task RequestingAResetForAnUnknownEmailAddressDoesNotRevealThat()
     {
         var emailAddress = NewEmailAddress();
 
         await RequestResetAsync(emailAddress).StatusAsync(204);
 
-        Assert.Empty(Api.Emails.SentTo(emailAddress));
+        Api.Emails.SentTo(emailAddress).Must().BeEmpty();
     }
 
     [Fact]
-    public async Task Known_defect_reset_request_ignores_an_email_address_with_surrounding_spaces()
+    public async Task KnownDefectResetRequestIgnoresAnEmailAddressWithSurroundingSpaces()
     {
         var user = await RegisterAsync();
 
         // Login trims the address, but the reset request only changes it to lower case.
         await RequestResetAsync($" {user.EmailAddress} ").StatusAsync(204);
-        Assert.Empty(Api.Emails.SentTo(user.EmailAddress));
+        Api.Emails.SentTo(user.EmailAddress).Must().BeEmpty();
 
         await RequestResetAsync(user.EmailAddress.ToUpperInvariant()).StatusAsync(204);
-        Assert.Single(Api.Emails.SentTo(user.EmailAddress));
+        Api.Emails.SentTo(user.EmailAddress).Must().HaveCount(1);
     }
 
     [Fact]
-    public async Task Profile_update_replaces_every_field_including_with_null()
+    public async Task ProfileUpdateReplacesEveryFieldIncludingWithNull()
     {
         var user = await RegisterAsync("Ada", "Lovelace");
 
         await user.PutAsync("/api/users/current", new { firstName = "Augusta", phoneNumber = "0700" }).StatusAsync(200);
 
         var profile = await user.GetAsync("/api/users/current").JsonAsync(200);
-        Assert.Equal("Augusta", profile.Text("firstName"));
-        Assert.Null(profile.Text("lastName"));
-        Assert.Equal("0700", profile.Text("phoneNumber"));
+        profile.Text("firstName").Must().Be("Augusta");
+        profile.Text("lastName").Must().BeNull();
+        profile.Text("phoneNumber").Must().Be("0700");
     }
 
     [Fact]
-    public async Task Password_change_requires_the_current_password()
+    public async Task PasswordChangeRequiresTheCurrentPassword()
     {
         var user = await RegisterAsync();
 
@@ -162,7 +166,7 @@ public class AccountTests(ApiFixture api) : IntegrationTest(api)
     }
 
     [Fact]
-    public async Task Password_change_validates_both_fields()
+    public async Task PasswordChangeValidatesBothFields()
     {
         var user = await RegisterAsync();
 
@@ -170,11 +174,11 @@ public class AccountTests(ApiFixture api) : IntegrationTest(api)
             .PutAsync("/api/users/current/password", new { currentPassword = "", password = "" })
             .InvalidFieldsAsync();
 
-        Assert.Equal(["CurrentPassword", "Password"], invalidFields);
+        invalidFields.Must().BeSequenceEqual(["CurrentPassword", "Password"]);
     }
 
     [Fact]
-    public async Task User_endpoints_return_401_when_the_account_no_longer_exists()
+    public async Task UserEndpointsReturn401WhenTheAccountNoLongerExists()
     {
         var user = await RegisterDeletedUserAsync();
 
@@ -200,7 +204,8 @@ public class AccountTests(ApiFixture api) : IntegrationTest(api)
     {
         var link = Regex.Match(WebUtility.HtmlDecode(email.Content),
             @"https://app\.facilityhub\.test/auth/reset-password\?user-ref=([0-9a-f-]+)&reset-code=(\w+)");
-        Assert.True(link.Success, "The email does not contain a reset link.");
+        if (!link.Success)
+            Ensure.Fail("The email does not contain a reset link.");
         return (Guid.Parse(link.Groups[1].Value), link.Groups[2].Value);
     }
 }

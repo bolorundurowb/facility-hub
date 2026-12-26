@@ -3,19 +3,21 @@
     <h3>Profile</h3>
   </c-header>
 
-  <div class="loading" *ngIf="isLoading">
-    <c-spinner color="primary" variant="grow"></c-spinner>
-  </div>
+  @if (isLoading) {
+    <div class="loading">
+      <c-spinner color="primary" variant="grow"></c-spinner>
+    </div>
+  }
 
-  <ng-container *ngIf="!isLoading">
+  @if (!isLoading) {
     <div class="user-action-row">
       <c-button-group>
         <button cButton color="success" variant="outline"
-                (click)="showUpdateProfileModal()">
+          (click)="showUpdateProfileModal()">
           Update Profile
         </button>
         <button cButton color="warning" variant="outline"
-                (click)="showUpdatePasswordModal()">
+          (click)="showUpdatePasswordModal()">
           Change Password
         </button>
         <button cButton color="danger" variant="outline">
@@ -23,7 +25,6 @@
         </button>
       </c-button-group>
     </div>
-
     <div class="profile-details">
       <div class="id">
         Id:
@@ -62,7 +63,7 @@
         </span>
       </div>
     </div>
-  </ng-container>
+  }
 </div>
 
 <c-modal [(visible)]="isUpdateProfileModalVisible">

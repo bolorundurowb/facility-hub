@@ -36,7 +36,7 @@ import {
   SidebarBrandComponent,
   SidebarComponent,
   SidebarNavComponent,
-  SidebarTogglerComponent,
+  SidebarTogglerDirective,
   SpinnerComponent,
   TableDirective,
   NavbarComponent,
@@ -48,7 +48,7 @@ import {
 import { CommonModule } from '@angular/common';
 import { IconComponent, IconDirective } from '@coreui/icons-angular';
 import { HomeComponent } from './home/home.component';
-import { LeafletModule } from '@asymmetrik/ngx-leaflet';
+import { LeafletModule } from '@bluehalo/ngx-leaflet';
 import { FormsModule } from '@angular/forms';
 import { FacilityDetailsComponent } from './facility-details/facility-details.component';
 import { NgxFilesizeModule } from 'ngx-filesize';
@@ -76,7 +76,7 @@ import { IssueDetailsComponent } from './issue-details/issue-details.component';
     SidebarComponent,
     SidebarBrandComponent,
     SidebarNavComponent,
-    SidebarTogglerComponent,
+    SidebarTogglerDirective,
     NavItemComponent,
     IconComponent,
     IconDirective,

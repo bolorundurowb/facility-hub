@@ -1,42 +1,44 @@
-import {AfterViewInit, Component, HostListener, ViewChild} from '@angular/core';
+import {AfterViewInit, Component, HostListener, ViewChild, ChangeDetectionStrategy} from '@angular/core';
 import {INavData, SidebarComponent} from '@coreui/angular';
 
 @Component({
-  selector: 'fh-dashboard',
-  template: `
+    selector: 'fh-dashboard',
+    template: `
     <c-navbar colorScheme="dark" expand="lg" class="bg-dark text-light mobile-nav">
       <c-container fluid>
         <c-navbar-brand routerLink="/">
           <img class="brand-logo
           " src="/assets/logo/white-transparent.svg"/>
+            <span class="align-middle ms-2">Facility Hub</span>
+          </c-navbar-brand>
+          <button [cNavbarToggler]="collapseRef"></button>
+          <div #collapseRef="cCollapse" navbar cCollapse>
+            <c-navbar-nav class="me-auto mb-2 mb-lg-0">
+              @for (r of sidebarLinks; track r) {
+                <c-nav-item class="nav-item">
+                  <a cNavLink active [routerLink]="r.url" routerLinkActive="active">
+                    <svg cIcon [name]="r.iconComponent.name" size="lg" [title]="r.name"></svg>
+                    <span class="mx-2">{{r.name}}</span>
+                  </a>
+                </c-nav-item>
+              }
+            </c-navbar-nav>
+          </div>
+        </c-container>
+      </c-navbar>
+      <c-sidebar #sidebar visible id="sidebar">
+        <c-sidebar-brand routerLink="/">
+          <img class="brand-logo" src="/assets/logo/white-transparent.svg" style="margin-left: -3rem;"/>
           <span class="align-middle ms-2">Facility Hub</span>
-        </c-navbar-brand>
-        <button [cNavbarToggler]="collapseRef"></button>
-        <div #collapseRef="cCollapse" navbar cCollapse>
-          <c-navbar-nav class="me-auto mb-2 mb-lg-0">
-            <c-nav-item *ngFor="let r of sidebarLinks" class="nav-item">
-              <a cNavLink active [routerLink]="r.url" routerLinkActive="active">
-                <svg cIcon [name]="r.iconComponent.name" size="lg" [title]="r.name"></svg>
-                <span class="mx-2">{{r.name}}</span>
-              </a>
-            </c-nav-item>
-          </c-navbar-nav>
-        </div>
-      </c-container>
-    </c-navbar>
-    <c-sidebar #sidebar visible id="sidebar">
-      <c-sidebar-brand routerLink="/">
-        <img class="brand-logo" src="/assets/logo/white-transparent.svg" style="margin-left: -3rem;"/>
-        <span class="align-middle ms-2">Facility Hub</span>
-      </c-sidebar-brand>
-      <c-sidebar-nav [navItems]="sidebarLinks" dropdownMode="close"></c-sidebar-nav>
-    </c-sidebar>
-
-    <div class="sidebar-content">
-      <router-outlet></router-outlet>
-    </div>
-  `,
-  styles: `
+        </c-sidebar-brand>
+        <c-sidebar-nav [navItems]="sidebarLinks" dropdownMode="close"></c-sidebar-nav>
+      </c-sidebar>
+    
+      <div class="sidebar-content">
+        <router-outlet></router-outlet>
+      </div>
+    `,
+    styles: `
     .sidebar-content {
       margin-left: 16rem;
       padding: 2rem;
@@ -70,7 +72,9 @@ import {INavData, SidebarComponent} from '@coreui/angular';
         display: none;
       }
     }
-  `
+  `,
+    changeDetection: ChangeDetectionStrategy.Eager,
+    standalone: false
 })
 export class DashboardComponent implements AfterViewInit {
   sidebarLinks: INavData[] = [

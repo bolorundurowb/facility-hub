@@ -1,4 +1,4 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { DocumentRes, DocumentUploadPayload, IssueRes, IssueStatus, IssueTransitions } from '../../components';
 import { Title } from '@angular/platform-browser';
 import { ActivatedRoute } from '@angular/router';
@@ -31,9 +31,11 @@ interface IssueEntryRes {
 }
 
 @Component({
-  selector: 'fh-dashboard-issue-details',
-  templateUrl: './issue-details.component.html',
-  styleUrl: './issue-details.component.scss'
+    selector: 'fh-dashboard-issue-details',
+    templateUrl: './issue-details.component.html',
+    styleUrl: './issue-details.component.scss',
+    changeDetection: ChangeDetectionStrategy.Eager,
+    standalone: false
 })
 export class IssueDetailsComponent implements OnInit {
   isLoading = true;

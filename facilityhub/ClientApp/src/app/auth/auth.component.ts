@@ -1,8 +1,8 @@
-import { Component } from '@angular/core';
+import { Component, ChangeDetectionStrategy } from '@angular/core';
 
 @Component({
-  selector: 'fh-auth',
-  template: `
+    selector: 'fh-auth',
+    template: `
     <div class="container">
       <div class="box">
         <div class="logo">
@@ -12,7 +12,9 @@ import { Component } from '@angular/core';
       </div>
     </div>
   `,
-  styleUrl: './auth.component.scss'
+    styleUrl: './auth.component.scss',
+    changeDetection: ChangeDetectionStrategy.Eager,
+    standalone: false
 })
 export class AuthComponent {
 }

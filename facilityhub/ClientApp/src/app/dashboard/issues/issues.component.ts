@@ -1,4 +1,4 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { Title } from '@angular/platform-browser';
 import { IssuesService } from '../../services';
 import { cilLightbulb } from '@coreui/icons';
@@ -7,9 +7,11 @@ import { Router } from '@angular/router';
 import { mapIssueStatusToColour, mapIssueStatusToText } from '../../utils';
 
 @Component({
-  selector: 'fh-dashboard-issues',
-  templateUrl: './issues.component.html',
-  styleUrl: './issues.component.scss'
+    selector: 'fh-dashboard-issues',
+    templateUrl: './issues.component.html',
+    styleUrl: './issues.component.scss',
+    changeDetection: ChangeDetectionStrategy.Eager,
+    standalone: false
 })
 export class IssuesComponent implements OnInit {
   isLoading = true;

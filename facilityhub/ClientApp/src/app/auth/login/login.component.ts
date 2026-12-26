@@ -1,4 +1,4 @@
-import { Component } from '@angular/core';
+import { Component, ChangeDetectionStrategy } from '@angular/core';
 import { Title } from '@angular/platform-browser';
 import { AuthService } from '../../services';
 import { Router } from '@angular/router';
@@ -9,9 +9,11 @@ interface LoginPayload {
 }
 
 @Component({
-  selector: 'fh-auth-login',
-  templateUrl: './login.component.html',
-  styleUrl: './login.component.scss'
+    selector: 'fh-auth-login',
+    templateUrl: './login.component.html',
+    styleUrl: './login.component.scss',
+    changeDetection: ChangeDetectionStrategy.Eager,
+    standalone: false
 })
 export class LoginComponent {
   emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;

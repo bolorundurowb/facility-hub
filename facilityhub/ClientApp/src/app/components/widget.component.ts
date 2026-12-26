@@ -1,8 +1,8 @@
-import { Component, Input } from '@angular/core';
+import { Component, Input, ChangeDetectionStrategy } from '@angular/core';
 
 @Component({
-  selector: 'fh-widget',
-  template: `
+    selector: 'fh-widget',
+    template: `
     <div class="widget" [ngStyle]="{ 'background-color': colour}">
       <div class="title">
         {{ title }}
@@ -12,7 +12,7 @@ import { Component, Input } from '@angular/core';
       </div>
     </div>
   `,
-  styles: `
+    styles: `
     .widget {
       height: 8.75rem;
       width: 100%;
@@ -31,7 +31,9 @@ import { Component, Input } from '@angular/core';
       margin-top: 0.25rem;
       font-size: 4rem;
     }
-  `
+  `,
+    changeDetection: ChangeDetectionStrategy.Eager,
+    standalone: false
 })
 export class WidgetComponent {
   @Input() colour?: string;

@@ -1,4 +1,4 @@
-import { Component } from '@angular/core';
+import { Component, ChangeDetectionStrategy } from '@angular/core';
 import { Title } from '@angular/platform-browser';
 import { AuthService, NotificationService } from '../../services';
 import { Router } from '@angular/router';
@@ -8,9 +8,11 @@ interface ForgotPasswordPayload {
 }
 
 @Component({
-  selector: 'fh-auth-forgot-password',
-  templateUrl: './forgot-password.component.html',
-  styleUrl: './forgot-password.component.scss'
+    selector: 'fh-auth-forgot-password',
+    templateUrl: './forgot-password.component.html',
+    styleUrl: './forgot-password.component.scss',
+    changeDetection: ChangeDetectionStrategy.Eager,
+    standalone: false
 })
 export class ForgotPasswordComponent {
   emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;

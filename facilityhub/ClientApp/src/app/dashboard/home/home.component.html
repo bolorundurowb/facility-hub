@@ -8,11 +8,13 @@
   </div>
 
   <c-container>
-    <div class="loading" *ngIf="isLoading">
-      <c-spinner color="primary" variant="grow"></c-spinner>
-    </div>
+    @if (isLoading) {
+      <div class="loading">
+        <c-spinner color="primary" variant="grow"></c-spinner>
+      </div>
+    }
 
-    <ng-container *ngIf="!isLoading">
+    @if (!isLoading) {
       <c-row style="margin-top: 1.5rem;">
         <c-col [xs]="12" [sm]="12" [md]="6" [lg]="4" [xl]="4">
           <fh-widget
@@ -57,6 +59,6 @@
           ></fh-widget>
         </c-col>
       </c-row>
-    </ng-container>
+    }
   </c-container>
 </div>

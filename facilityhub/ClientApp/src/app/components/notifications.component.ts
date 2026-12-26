@@ -1,4 +1,4 @@
-import { Component, OnDestroy, OnInit } from '@angular/core';
+import { Component, OnDestroy, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { cilBell } from '@coreui/icons';
 import { Colors } from '@coreui/angular';
 import { NotificationService } from '../services';
@@ -15,10 +15,10 @@ export interface NotificationData {
 }
 
 @Component({
-  selector: 'fh-notifications',
-  template: `
+    selector: 'fh-notifications',
+    template: `
     <c-toaster placement="top-end" position="absolute" style="margin-right: 0.5rem; margin-top: 0.5rem;">
-      <ng-container *ngFor="let toast of toasts">
+      @for (toast of toasts; track toast) {
         <c-toast [autohide]="true" [fade]="true" [visible]="true" [color]="getColorForType(toast.type)">
           <c-toast-header>
             <svg [cIcon]="icons.cilBell"></svg>
@@ -26,9 +26,11 @@ export interface NotificationData {
           </c-toast-header>
           <c-toast-body>{{ toast.message }}</c-toast-body>
         </c-toast>
-      </ng-container>
+      }
     </c-toaster>
-  `
+    `,
+    changeDetection: ChangeDetectionStrategy.Eager,
+    standalone: false
 })
 export class NotificationsComponent implements OnInit, OnDestroy {
   icons = { cilBell };
@@ -43,7 +45,7 @@ export class NotificationsComponent implements OnInit, OnDestroy {
     });
   }
 
-  getColorForType(type?: ToastType): Colors | undefined {
+  getColorForType(type?: ToastType): Colors {
     if (type === ToastType.SUCCESS) {
       return 'success';
     }
@@ -52,7 +54,7 @@ export class NotificationsComponent implements OnInit, OnDestroy {
       return 'danger';
     }
 
-    return undefined;
+    return '';
   }
 
   ngOnDestroy() {

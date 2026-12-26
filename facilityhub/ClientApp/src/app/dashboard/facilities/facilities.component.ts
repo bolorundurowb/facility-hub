@@ -1,4 +1,4 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { FacilitiesService, NotificationService } from '../../services';
 import { Router } from '@angular/router';
 import { Title } from '@angular/platform-browser';
@@ -16,9 +16,11 @@ interface NewFacilityPayload {
 }
 
 @Component({
-  selector: 'fh-dashboard-facilities',
-  templateUrl: './facilities.component.html',
-  styleUrl: './facilities.component.scss'
+    selector: 'fh-dashboard-facilities',
+    templateUrl: './facilities.component.html',
+    styleUrl: './facilities.component.scss',
+    changeDetection: ChangeDetectionStrategy.Eager,
+    standalone: false
 })
 export class FacilitiesComponent implements OnInit {
   isLoading = true;

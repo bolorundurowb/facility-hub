@@ -1,4 +1,4 @@
-import { Component } from '@angular/core';
+import { Component, ChangeDetectionStrategy } from '@angular/core';
 import { Title } from '@angular/platform-browser';
 import { AuthService } from '../../services';
 import { Router } from '@angular/router';
@@ -12,9 +12,11 @@ interface RegisterPayload {
 }
 
 @Component({
-  selector: 'fh-auth-register',
-  templateUrl: './register.component.html',
-  styleUrl: './register.component.scss'
+    selector: 'fh-auth-register',
+    templateUrl: './register.component.html',
+    styleUrl: './register.component.scss',
+    changeDetection: ChangeDetectionStrategy.Eager,
+    standalone: false
 })
 export class RegisterComponent {
   emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;

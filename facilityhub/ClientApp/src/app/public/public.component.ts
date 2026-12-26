@@ -1,4 +1,4 @@
-import { Component } from '@angular/core';
+import { Component, ChangeDetectionStrategy } from '@angular/core';
 import { Title } from '@angular/platform-browser';
 import { Router } from '@angular/router';
 import { AuthService } from '../services';
@@ -9,8 +9,8 @@ import {
 } from '@coreui/icons';
 
 @Component({
-  selector: 'fh-public',
-  template: `
+    selector: 'fh-public',
+    template: `
     <c-navbar colorScheme="light" expand="lg" class="bg-dark">
       <c-container fluid>
         <a cNavbarBrand routerLink="/">
@@ -18,7 +18,7 @@ import {
           <span class="align-middle ms-2 text-light">Facility Hub</span>
         </a>
         <c-navbar-nav class="d-flex">
-          <ng-container *ngIf="!isLoggedIn">
+          @if (!isLoggedIn) {
             <c-nav-item>
               <div class="d-grid gap-2 d-md-flex justify-content-md-end">
                 <button
@@ -35,8 +35,8 @@ import {
                 </button>
               </div>
             </c-nav-item>
-          </ng-container>
-          <ng-container *ngIf="isLoggedIn">
+          }
+          @if (isLoggedIn) {
             <c-dropdown variant="nav-item" [popper]="false">
               <a cDropdownToggle cNavLink class="text-light">
                 {{ user.firstName }} {{ user.lastName }}
@@ -68,13 +68,15 @@ import {
                 </li>
               </ul>
             </c-dropdown>
-          </ng-container>
+          }
         </c-navbar-nav>
       </c-container>
     </c-navbar>
-
+    
     <router-outlet></router-outlet>
-  `,
+    `,
+    changeDetection: ChangeDetectionStrategy.Eager,
+    standalone: false
 })
 export class PublicComponent {
   isLoggedIn = false;

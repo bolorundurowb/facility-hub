@@ -66,6 +66,41 @@ public class IssueTests
     }
 
     [Fact]
+    public void TheTenantCanCloseAnIssueAManagerFiledOnTheirBehalf()
+    {
+        var facility = TestData.Facility(_manager);
+        facility.SetTenant(_tenantUser);
+        var issue = facility.ReportIssue(_manager, DateTimeOffset.UtcNow.AddHours(-1), "The tap leaks", "Kitchen",
+            null);
+        issue.Validate(_manager, null);
+        issue.ScheduleRepair(_manager, null, null, null!);
+        issue.MarkRepaired(_manager, null);
+
+        issue.Filer.Must().Be(_manager);
+        issue.FiledBy.VerifyNullable().NotBeNull();
+        issue.CanClose(_tenantUser).Must().BeTrue();
+        issue.CanClose(_manager).Must().BeFalse();
+    }
+
+    [Fact]
+    public void AnOwnerOrManagerCanCloseARepairedIssueOnAVacantFacility()
+    {
+        var owner = TestData.User("Olu", "Owner", "olu@example.com");
+        var facility = TestData.Facility(_manager);
+        facility.AddOwner(owner);
+        var issue = facility.ReportIssue(_manager, DateTimeOffset.UtcNow.AddHours(-1), "The tap leaks", "Kitchen",
+            null);
+        issue.Validate(_manager, null);
+        issue.ScheduleRepair(_manager, null, null, null!);
+        issue.MarkRepaired(_manager, null);
+
+        issue.FiledBy.VerifyNullable().BeNull();
+        issue.CanClose(_manager).Must().BeTrue();
+        issue.CanClose(owner).Must().BeTrue();
+        issue.CanClose(_tenantUser).Must().BeFalse();
+    }
+
+    [Fact]
     public void NobodyCanCloseAnIssueFiledByATenantWithoutAnAccount()
     {
         var issue = TestData.Issue(tenantUser: null);
@@ -74,6 +109,7 @@ public class IssueTests
         issue.MarkRepaired(_manager, null);
 
         issue.CanClose(_tenantUser).Must().BeFalse();
+        issue.CanClose(_manager).Must().BeFalse();
     }
 
     [Fact]

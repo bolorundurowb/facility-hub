@@ -109,6 +109,7 @@ public class MappingsTests
         response.FilerUserId.VerifyNullable().NotBeNull();
         response.FilerUserId!.Value.Must().Be(tenantUser.Id);
         response.FilerName.Must().Be("Grace Hopper");
+        response.FilerTenantId.VerifyNullable().NotBeNull();
         response.Status.Must().Be(IssueStatus.RepairScheduled);
         response.Code.Must().Be(issue.Code);
         response.Location.Must().Be("Kitchen");
@@ -118,12 +119,32 @@ public class MappingsTests
     }
 
     [Fact]
-    public void IssueFilerNameFallsBackToTheTenantName()
+    public void IssueMapsTheManagerWhoFiledIt()
     {
-        var response = _mapper.Map<IssueRes>(TestData.Issue(tenantUser: null));
+        var manager = TestData.User();
+        var issue = TestData.Issue(TestData.User("Grace", "Hopper"), manager);
 
-        response.FilerUserId.VerifyNullable().BeNull();
-        response.FilerName.Must().Be("Grace Hopper");
+        var response = _mapper.Map<IssueRes>(issue);
+
+        response.FilerUserId.VerifyNullable().NotBeNull();
+        response.FilerUserId!.Value.Must().Be(manager.Id);
+        response.FilerName.Must().Be("Ada Lovelace");
+        response.FilerTenantId.VerifyNullable().NotBeNull();
+    }
+
+    [Fact]
+    public void IssueFiledOnAVacantFacilityHasNoTenantFiler()
+    {
+        var manager = TestData.User();
+        var facility = TestData.Facility(manager);
+        var issue = facility.ReportIssue(manager, DateTimeOffset.UtcNow, "Broken window", "Hall", null);
+
+        var response = _mapper.Map<IssueRes>(issue);
+
+        response.FilerUserId.VerifyNullable().NotBeNull();
+        response.FilerUserId!.Value.Must().Be(manager.Id);
+        response.FilerName.Must().Be("Ada Lovelace");
+        response.FilerTenantId.VerifyNullable().BeNull();
     }
 
     [Fact]

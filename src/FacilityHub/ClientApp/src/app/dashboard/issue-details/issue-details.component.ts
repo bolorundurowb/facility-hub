@@ -3,7 +3,7 @@ import { DocumentRes, DocumentUploadPayload, IssueRes, IssueStatus, IssueTransit
 import { Title } from '@angular/platform-browser';
 import { ActivatedRoute } from '@angular/router';
 import { Location } from '@angular/common';
-import { AuthService, FileDownloadService, IssuesService, NotificationService } from '../../services';
+import { FileDownloadService, IssuesService, NotificationService } from '../../services';
 import {
   cilArrowLeft, cilCheck, cilChevronDoubleLeft,
   cilChevronDoubleRight,
@@ -55,6 +55,7 @@ export class IssueDetailsComponent implements OnInit {
   issueId?: string;
   issue?: IssueRes;
   isTenant = true;
+  canClose = false;
   documents: Array<DocumentRes> = [];
   logs: Array<IssueEntryRes> = [];
 
@@ -73,7 +74,7 @@ export class IssueDetailsComponent implements OnInit {
   isCloseModalVisible = false;
   isReopenModalVisible = false;
 
-  constructor(title: Title, private route: ActivatedRoute, private location: Location, private authService: AuthService,
+  constructor(title: Title, private route: ActivatedRoute, private location: Location,
               private downloadService: FileDownloadService, private issueService: IssuesService,
               private notificationService: NotificationService) {
     title.setTitle('Issue Details | Facility Hub');
@@ -96,7 +97,7 @@ export class IssueDetailsComponent implements OnInit {
       this.logs = await this.issueService.getOneLogs(issueId);
 
       this.issueId = issueId;
-      this.isTenant = this.issue?.filerUserId === this.authService.getUser().id;
+      this.applyIssuePermissions();
     } finally {
       this.isLoading = false;
     }
@@ -173,10 +174,6 @@ export class IssueDetailsComponent implements OnInit {
     return !([ IssueStatus.DUPLICATE, IssueStatus.REPAIRED, IssueStatus.CLOSED ].includes(this.issue?.status!));
   }
 
-  canTenantTransition(): boolean {
-    return this.issue?.status === IssueStatus.REPAIRED;
-  }
-
   showTransitionModal() {
     this.isTransitionModalVisible = true;
   }
@@ -196,6 +193,7 @@ export class IssueDetailsComponent implements OnInit {
       this.notificationService.showSuccess('Issue status successfully updated');
 
       this.issue = response;
+      this.applyIssuePermissions();
     } catch (e) {
       this.errorMessage = e as string;
       this.hasError = true;
@@ -249,6 +247,7 @@ export class IssueDetailsComponent implements OnInit {
       this.notificationService.showSuccess('Issue marked as duplicate');
 
       this.issue = response;
+      this.applyIssuePermissions();
     } catch (e) {
       this.errorMessage = e as string;
       this.hasError = true;
@@ -275,12 +274,18 @@ export class IssueDetailsComponent implements OnInit {
       this.notificationService.showSuccess('Issue closed');
 
       this.issue = response;
+      this.applyIssuePermissions();
     } catch (e) {
       this.errorMessage = e as string;
       this.hasError = true;
     } finally {
       this.isTransitioning = false;
     }
+  }
+
+  private applyIssuePermissions() {
+    this.canClose = this.issue?.canClose === true;
+    this.isTenant = this.issue?.canManage !== true;
   }
 
   private getTransitionStatus(): IssueTransitions | null {

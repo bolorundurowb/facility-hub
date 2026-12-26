@@ -126,11 +126,26 @@ public class FacilityTests
         var facility = TestData.Facility();
         var tenant = facility.SetTenant(TestData.User());
 
-        var issue = facility.ReportIssue(DateTimeOffset.UtcNow, "Broken window", "Bedroom", null);
+        var filer = TestData.User();
+        var issue = facility.ReportIssue(filer, DateTimeOffset.UtcNow, "Broken window", "Bedroom", null);
 
         facility.Issues.Must().HaveCount(1);
         facility.Issues.Single().Must().Be(issue);
         issue.Facility.Must().Be(facility);
         issue.FiledBy.Must().Be(tenant);
+        issue.Filer.Must().Be(filer);
+    }
+
+    [Fact]
+    public void ReportIssueWorksWhenTheFacilityHasNoTenant()
+    {
+        var manager = TestData.User();
+        var facility = TestData.Facility(manager);
+
+        var issue = facility.ReportIssue(manager, DateTimeOffset.UtcNow, "Broken window", "Hall", null);
+
+        facility.Issues.Must().HaveCount(1);
+        issue.FiledBy.Must().BeNull();
+        issue.Filer.Must().Be(manager);
     }
 }

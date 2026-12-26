@@ -73,13 +73,63 @@ public class IssueTests(ApiFixture api) : IntegrationTest(api)
     [Theory]
     [InlineData("manager")]
     [InlineData("owner")]
-    [InlineData("stranger")]
-    public async Task OnlyTheTenantCanReportAnIssue(string role)
+    [InlineData("tenant")]
+    public async Task OwnersManagersAndTenantsCanReportAnIssue(string role)
     {
         var scenario = await CreateScenarioAsync();
 
-        await scenario[role].PostAsync("/api/issues/report", IssueRequest(scenario.FacilityId))
+        var reported = await scenario[role].PostAsync("/api/issues/report", IssueRequest(scenario.FacilityId))
+            .JsonAsync(201);
+
+        reported.Text("status").Must().Be("Filed");
+        reported.GetProperty("facilityId").GetGuid().Must().Be(scenario.FacilityId);
+        reported.GetProperty("filerUserId").GetGuid().Must().Be(scenario[role].Id);
+        reported.Text("filerName").Must().Be(role switch
+        {
+            "manager" => "Mary Manager",
+            "owner" => "Olu Owner",
+            _ => "Tara Tenant"
+        });
+        reported.GetProperty("canManage").GetBoolean().Must().Be(role is "manager" or "owner");
+    }
+
+    [Fact]
+    public async Task StrangerCannotReportAnIssue()
+    {
+        var scenario = await CreateScenarioAsync();
+
+        await scenario.Stranger.PostAsync("/api/issues/report", IssueRequest(scenario.FacilityId))
             .MessageAsync(403, "You cannot report issues on this facility");
+    }
+
+    [Fact]
+    public async Task TenantCannotReportAnIssueOnAnotherFacility()
+    {
+        var scenario = await CreateScenarioAsync();
+        var otherFacilityId = await CreateFacilityAsync(scenario.Manager, "Other Court");
+
+        await scenario.Tenant.PostAsync("/api/issues/report", IssueRequest(otherFacilityId))
+            .MessageAsync(403, "You cannot report issues on this facility");
+    }
+
+    [Theory]
+    [InlineData("manager")]
+    [InlineData("owner")]
+    public async Task OwnersAndManagersCanReportAnIssueOnAVacantFacility(string role)
+    {
+        var manager = await RegisterAsync("Mary", "Manager");
+        var owner = await RegisterAsync("Olu", "Owner");
+        var facilityId = await CreateFacilityAsync(manager);
+        await AddOwnerAsync(manager, facilityId, owner);
+        var filer = role == "owner" ? owner : manager;
+
+        var reported = await filer.PostAsync("/api/issues/report", IssueRequest(facilityId)).JsonAsync(201);
+        var issueId = reported.Id();
+
+        reported.GetProperty("filerUserId").GetGuid().Must().Be(filer.Id);
+        reported.GetProperty("filerTenantId").ValueKind.Must().Be(System.Text.Json.JsonValueKind.Null);
+        await filer.GetAsync($"/api/issues/{issueId}").StatusAsync(200);
+        (await filer.GetAsync("/api/issues").JsonAsync(200)).Ids().Must().Contain(issueId);
     }
 
     [Fact]
@@ -167,6 +217,52 @@ public class IssueTests(ApiFixture api) : IntegrationTest(api)
 
         await scenario.Manager.PatchAsync($"{path}/close").StatusAsync(400);
         await scenario.Tenant.PatchAsync($"{path}/close").StatusAsync(200);
+    }
+
+    [Fact]
+    public async Task TenantCanCloseAnIssueAManagerFiledOnTheirBehalf()
+    {
+        var scenario = await CreateScenarioAsync();
+        var reported = await scenario.Manager.PostAsync("/api/issues/report", IssueRequest(scenario.FacilityId))
+            .JsonAsync(201);
+        var issueId = reported.Id();
+        var path = $"/api/issues/{issueId}";
+
+        reported.Text("filerName").Must().Be("Mary Manager");
+        await scenario.Tenant.GetAsync(path).StatusAsync(200);
+        (await scenario.Tenant.GetAsync("/api/issues").JsonAsync(200)).Ids().Must().Contain(issueId);
+
+        await scenario.Manager.PatchAsync($"{path}/validate", new { }).StatusAsync(200);
+        await scenario.Manager.PatchAsync($"{path}/schedule-repair", new { }).StatusAsync(200);
+        var repaired = await scenario.Manager.PatchAsync($"{path}/mark-as-repaired", new { }).JsonAsync(200);
+        repaired.GetProperty("canClose").GetBoolean().Must().BeFalse();
+
+        var tenantView = await scenario.Tenant.GetAsync(path).JsonAsync(200);
+        tenantView.GetProperty("canClose").GetBoolean().Must().BeTrue();
+        tenantView.GetProperty("canManage").GetBoolean().Must().BeFalse();
+
+        await scenario.Manager.PatchAsync($"{path}/close").StatusAsync(400);
+        await scenario.Tenant.PatchAsync($"{path}/close").StatusAsync(200);
+        (await IssueStatusAsync(issueId)).Must().Be(IssueStatus.Closed);
+    }
+
+    [Fact]
+    public async Task OwnerOrManagerCanCloseARepairedIssueOnAVacantFacility()
+    {
+        var manager = await RegisterAsync("Mary", "Manager");
+        var owner = await RegisterAsync("Olu", "Owner");
+        var facilityId = await CreateFacilityAsync(manager);
+        await AddOwnerAsync(manager, facilityId, owner);
+        var issueId = await ReportIssueAsync(manager, facilityId);
+        var path = $"/api/issues/{issueId}";
+
+        await manager.PatchAsync($"{path}/validate", new { }).StatusAsync(200);
+        await manager.PatchAsync($"{path}/schedule-repair", new { }).StatusAsync(200);
+        var repaired = await manager.PatchAsync($"{path}/mark-as-repaired", new { }).JsonAsync(200);
+        repaired.GetProperty("canClose").GetBoolean().Must().BeTrue();
+
+        await owner.PatchAsync($"{path}/close").StatusAsync(200);
+        (await IssueStatusAsync(issueId)).Must().Be(IssueStatus.Closed);
     }
 
     [Fact]

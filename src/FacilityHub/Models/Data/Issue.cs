@@ -31,7 +31,9 @@ public class Issue : Entity
 
     public List<IssueLogEntry> Log { get; private set; } = [];
 
-    public Tenant FiledBy { get; private set; }
+    public Tenant? FiledBy { get; private set; }
+
+    public User? Filer { get; private set; }
 
     public DateTimeOffset FiledAt { get; private set; }
 
@@ -41,7 +43,7 @@ public class Issue : Entity
     private Issue() { }
 #pragma warning restore CS8618
 
-    public Issue(Facility facility, DateTimeOffset occurredAt, string description, string location,
+    public Issue(Facility facility, User filer, DateTimeOffset occurredAt, string description, string location,
         string? remedialAction)
     {
         Facility = facility;
@@ -49,7 +51,8 @@ public class Issue : Entity
         Description = description;
         Location = location;
         RemedialAction = remedialAction;
-        FiledBy = facility.Tenant!;
+        FiledBy = facility.Tenant;
+        Filer = filer;
 
         Status = IssueStatus.Filed;
         FiledAt = DateTimeOffset.Now;
@@ -96,12 +99,20 @@ public class Issue : Entity
     public void MarkRepaired(User manager, string? notes) =>
         TransitionToStatus(manager, IssueStatus.Repaired, notes);
 
-    public bool CanClose(User tenantUser) => Status is IssueStatus.Repaired && tenantUser.Id == FiledBy.User?.Id;
+    public bool CanClose(User user) =>
+        Status is IssueStatus.Repaired
+        && (user.Id == FiledBy?.User?.Id
+            // A vacant facility has no tenant to confirm the repair, so an owner or manager may close it.
+            || (FiledBy is null && IsOwnerOrManager(user)));
 
-    public void Close(User tenantUser) =>
-        TransitionToStatus(tenantUser, IssueStatus.Closed, null);
+    public void Close(User user) =>
+        TransitionToStatus(user, IssueStatus.Closed, null);
 
     #region Private Helpers
+
+    private bool IsOwnerOrManager(User user) =>
+        Facility.Owners?.Any(x => x.Id == user.Id) == true
+        || Facility.Managers?.Any(x => x.Id == user.Id) == true;
 
     private void TransitionToStatus(User manager, IssueStatus transitionTo, string? notes)
     {

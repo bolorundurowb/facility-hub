@@ -11,7 +11,7 @@ public interface IIssueService
 
     Task<Issue?> FindById(Guid userId, Guid issueId);
 
-    Task<Issue> Create(Facility facility, DateTimeOffset occurredAt, string description,
+    Task<Issue> Create(Facility facility, User filer, DateTimeOffset occurredAt, string description,
         string location, string? remedialAction);
 
     Task<List<Document>> GetAllDocuments(Guid userId, Guid issueId);

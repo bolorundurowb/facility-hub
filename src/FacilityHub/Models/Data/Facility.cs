@@ -71,9 +71,10 @@ public class Facility : Entity
 
     public void DeleteDocument(Document document) => Documents.Remove(document);
 
-    public Issue ReportIssue(DateTimeOffset occurredAt, string description, string location, string? remedialAction)
+    public Issue ReportIssue(User filer, DateTimeOffset occurredAt, string description, string location,
+        string? remedialAction)
     {
-        var issue = new Issue(this, occurredAt, description, location, remedialAction);
+        var issue = new Issue(this, filer, occurredAt, description, location, remedialAction);
         Issues.Add(issue);
 
         return issue;

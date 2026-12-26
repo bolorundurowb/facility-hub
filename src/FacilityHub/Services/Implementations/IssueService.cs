@@ -15,9 +15,12 @@ public class IssueService(FacilityHubDbContext dbContext) : IIssueService
             .AsNoTracking()
             .Include(x => x.Facility)
             .Include(x => x.FiledBy)
+            .Include(x => x.FiledBy!.User)
+            .Include(x => x.Filer)
             .Where(x =>
-                // you are referenced in the issue
-                x.FiledBy.User!.Id == userId
+                // you filed the issue, or you are the tenant it was filed against
+                x.Filer!.Id == userId
+                || x.FiledBy!.User!.Id == userId
                 // or you manage the facility the report is on
                 || managedFacilityIds.Contains(x.Facility.Id)
             )
@@ -29,10 +32,13 @@ public class IssueService(FacilityHubDbContext dbContext) : IIssueService
         var managedFacilityIds = await GetManagedFacilityIds(userId);
         return await dbContext.Issues
             .AsNoTracking()
+            .Include(x => x.FiledBy)
+            .Include(x => x.Filer)
             .Where(x => x.Facility.Id == facilityId)
             .Where(x =>
-                // you are referenced in the issue
-                x.FiledBy.User!.Id == userId
+                // you filed the issue, or you are the tenant it was filed against
+                x.Filer!.Id == userId
+                || x.FiledBy!.User!.Id == userId
                 // or you manage the facility the report is on
                 || managedFacilityIds.Contains(x.Facility.Id)
             )
@@ -44,21 +50,26 @@ public class IssueService(FacilityHubDbContext dbContext) : IIssueService
         var managedFacilityIds = await GetManagedFacilityIds(userId);
         return await dbContext.Issues
             .Include(x => x.Facility)
+            .ThenInclude(x => x.Owners)
+            .Include(x => x.Facility)
+            .ThenInclude(x => x.Managers)
             .Include(x => x.FiledBy)
-            .Include(x => x.FiledBy.User)
+            .Include(x => x.FiledBy!.User)
+            .Include(x => x.Filer)
             .Where(x =>
-                // you are referenced in the issue
-                x.FiledBy.User!.Id == userId
+                // you filed the issue, or you are the tenant it was filed against
+                x.Filer!.Id == userId
+                || x.FiledBy!.User!.Id == userId
                 // or you manage the facility the report is on
                 || managedFacilityIds.Contains(x.Facility.Id)
             )
             .FirstOrDefaultAsync(x => x.Id == issueId);
     }
 
-    public async Task<Issue> Create(Facility facility, DateTimeOffset occurredAt, string description,
+    public async Task<Issue> Create(Facility facility, User filer, DateTimeOffset occurredAt, string description,
         string location, string? remedialAction)
     {
-        var issue = facility.ReportIssue(occurredAt, description, location, remedialAction);
+        var issue = facility.ReportIssue(filer, occurredAt, description, location, remedialAction);
         await dbContext.SaveChangesAsync();
 
         return issue;
@@ -69,8 +80,9 @@ public class IssueService(FacilityHubDbContext dbContext) : IIssueService
         var managedFacilityIds = await GetManagedFacilityIds(userId);
         return await dbContext.Issues
             .Where(x =>
-                // you are referenced in the issue
-                x.FiledBy.User!.Id == userId
+                // you filed the issue, or you are the tenant it was filed against
+                x.Filer!.Id == userId
+                || x.FiledBy!.User!.Id == userId
                 // or you manage the facility the report is on
                 || managedFacilityIds.Contains(x.Facility.Id)
             )
@@ -85,8 +97,9 @@ public class IssueService(FacilityHubDbContext dbContext) : IIssueService
         return await dbContext.Issues
             .Where(x => x.Id == issueId)
             .Where(x =>
-                // you are referenced in the issue
-                x.FiledBy.User!.Id == userId
+                // you filed the issue, or you are the tenant it was filed against
+                x.Filer!.Id == userId
+                || x.FiledBy!.User!.Id == userId
                 // or you manage the facility the report is on
                 || managedFacilityIds.Contains(x.Facility.Id)
             )
@@ -148,8 +161,9 @@ public class IssueService(FacilityHubDbContext dbContext) : IIssueService
         var managedFacilityIds = await GetManagedFacilityIds(userId);
         var issues = await dbContext.Issues
             .Where(x =>
-                // you are referenced in the issue
-                x.FiledBy.User!.Id == userId
+                // you filed the issue, or you are the tenant it was filed against
+                x.Filer!.Id == userId
+                || x.FiledBy!.User!.Id == userId
                 // or you manage the facility the report is on
                 || managedFacilityIds.Contains(x.Facility.Id)
             )

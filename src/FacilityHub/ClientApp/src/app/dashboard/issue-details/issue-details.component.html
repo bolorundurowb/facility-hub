@@ -45,7 +45,7 @@
                 {{ getTransitionButtonText() }}
               </button>
             }
-            @if (isTenant && canTenantTransition()) {
+            @if (canClose) {
               <button cButton
                 color="success"
                 shape="rounded-pill"

@@ -94,13 +94,13 @@ It is split into three routed feature modules:
 - **`auth/`:** sign-in, registration, forgot-password and password-reset flows.
 - **`dashboard/`:** authenticated workspace containing the summary dashboard, facilities list and details (map, tenant info, documents, issue reporting), issues list and details (status transitions and activity log), and user profile.
 
-Cross-cutting behaviour lives in `app/interceptors/` and `app/services/`:
+Cross-cutting behaviour lives in `app/guards/`, `app/interceptors/` and `app/services/`:
 
-- `auth.guard.ts` protects dashboard routes.
+- `auth.guard.ts` in `app/guards/` protects dashboard routes.
 - `auth.interceptor.ts` attaches the JWT bearer token to outgoing API requests.
 - `error.interceptor.ts` handles API errors and signs the user out on authentication failures.
 
 ## Development and production builds
 
-- **Development:** `dotnet run --project facilityhub` launches the ASP.NET Core API and uses `Microsoft.AspNetCore.SpaProxy` to start and proxy the Angular dev server (`npm start` on `https://localhost:44485`).
+- **Development:** `dotnet run --project src/FacilityHub` launches the ASP.NET Core API and uses `Microsoft.AspNetCore.SpaProxy` to start and proxy the Angular dev server (`npm start` on `https://localhost:44485`).
 - **Production / Docker:** `facilityhub.csproj` runs `npm install` and `npm run build -- --configuration production` during `dotnet publish`, copying the compiled Angular bundle into `wwwroot/` so the ASP.NET Core server serves both the API and the static client from a single container.

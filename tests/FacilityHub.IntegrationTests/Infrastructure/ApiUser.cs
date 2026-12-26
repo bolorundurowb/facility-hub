@@ -56,8 +56,8 @@ public static class HttpExtensions
         using var response = await pending;
         var body = await response.Content.ReadAsStringAsync();
 
-        Assert.True((int)response.StatusCode == expectedStatus,
-            $"Expected status {expectedStatus} but got {(int)response.StatusCode}. Body: {body}");
+        if ((int)response.StatusCode != expectedStatus)
+            Ensure.Fail($"Expected status {expectedStatus} but got {(int)response.StatusCode}. Body: {body}");
         return JsonDocument.Parse(body).RootElement;
     }
 
@@ -66,14 +66,14 @@ public static class HttpExtensions
         using var response = await pending;
         var body = await response.Content.ReadAsStringAsync();
 
-        Assert.True((int)response.StatusCode == expectedStatus,
-            $"Expected status {expectedStatus} but got {(int)response.StatusCode}. Body: {body}");
+        if ((int)response.StatusCode != expectedStatus)
+            Ensure.Fail($"Expected status {expectedStatus} but got {(int)response.StatusCode}. Body: {body}");
     }
 
     public static async Task MessageAsync(this Task<HttpResponseMessage> pending, int expectedStatus, string message)
     {
         var body = await pending.JsonAsync(expectedStatus);
-        Assert.Equal(message, body.Text("message"));
+        body.Text("message").Must().Be(message);
     }
 
     /// <summary>Checks for a 412 response and returns the names of the fields that failed validation.</summary>

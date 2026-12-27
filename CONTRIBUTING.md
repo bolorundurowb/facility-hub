@@ -48,13 +48,16 @@ Build the API from the repository root:
 dotnet build
 ```
 
-Build the web client:
+Build and test the web client:
 
 ```sh
 cd src/FacilityHub/ClientApp
 npm ci
 npm run build
+npm test
 ```
+
+Use `npm run test:coverage` to write a coverage report to `coverage/facilityhub`.
 
 Run every test project affected by your change with `dotnet test <path-to-project>`. Tests that use a database may need Docker to be running.
 

@@ -18,7 +18,7 @@ ASP.NET Core API (src/FacilityHub/)
         │
         ├──► PostgreSQL + PostGIS   (facilities, users, tenancies, issues, documents)
         ├──► Cloudinary             (document and image uploads)
-        ├──► Mailgun                (invitations and password-reset emails)
+        ├──► Mailgun                (invitations, password-reset and issue-status emails)
         └──► Sentry                 (optional error monitoring)
 ```
 
@@ -80,6 +80,7 @@ Validated ──► RepairScheduled ──► Repaired ──► Closed (tenant 
 
 - Managers and owners validate a freshly filed issue (or mark it as a duplicate), schedule a repair with repairer contact details, and mark it as repaired.
 - Only the tenant who filed the issue can close it once it is marked repaired.
+- Status-change emails name the facility and issue code, state the new status and link to the issue. Filing notifies managers and owners. Validation, repair scheduling and marking as repaired notify the tenant who filed the issue. Closing confirms to that tenant and notifies managers and owners. The person who made the change is not emailed, except for the tenant's close confirmation. A failed email does not undo the status change.
 - Managers and owners invite contributors, set or replace the tenant, and manage facility documents. A tenant cannot do those things.
 - An invitation can be claimed only by an account whose email address matches the invited address. Replacing a tenant expires any unclaimed tenant invitation for the previous address.
 - Invitation emails include the invitation ID, claim token, expiry time and instructions for claiming. A tenant without an account is sent that email when they are set on a facility. Re-inviting an address that has already claimed the invitation is rejected.
@@ -94,13 +95,13 @@ It is split into three routed feature modules:
 - **`auth/`:** sign-in, registration, forgot-password and password-reset flows.
 - **`dashboard/`:** authenticated workspace containing the summary dashboard, facilities list and details (map, tenant info, documents, issue reporting), issues list and details (status transitions and activity log), and user profile.
 
-Cross-cutting behaviour lives in `app/interceptors/` and `app/services/`:
+Cross-cutting behaviour lives in `app/guards/`, `app/interceptors/` and `app/services/`:
 
-- `auth.guard.ts` protects dashboard routes.
+- `auth.guard.ts` in `app/guards/` protects dashboard routes.
 - `auth.interceptor.ts` attaches the JWT bearer token to outgoing API requests.
 - `error.interceptor.ts` handles API errors and signs the user out on authentication failures.
 
 ## Development and production builds
 
-- **Development:** `dotnet run --project facilityhub` launches the ASP.NET Core API and uses `Microsoft.AspNetCore.SpaProxy` to start and proxy the Angular dev server (`npm start` on `https://localhost:44485`).
+- **Development:** `dotnet run --project src/FacilityHub` launches the ASP.NET Core API and uses `Microsoft.AspNetCore.SpaProxy` to start and proxy the Angular dev server (`npm start` on `https://localhost:44485`).
 - **Production / Docker:** `facilityhub.csproj` runs `npm install` and `npm run build -- --configuration production` during `dotnet publish`, copying the compiled Angular bundle into `wwwroot/` so the ASP.NET Core server serves both the API and the static client from a single container.

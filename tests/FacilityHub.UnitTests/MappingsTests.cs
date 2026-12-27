@@ -99,7 +99,10 @@ public class MappingsTests
         var issue = TestData.Issue(tenantUser);
         var manager = TestData.User();
         issue.Validate(manager, null);
-        issue.ScheduleRepair(manager, null, "Bob", "0900");
+        var date = new DateOnly(2026, 12, 28);
+        var start = new TimeOnly(9, 0);
+        var end = new TimeOnly(12, 0);
+        issue.ScheduleRepair(manager, null, "Bob", "0900", date, start, end);
 
         var response = _mapper.Map<IssueRes>(issue);
 
@@ -116,6 +119,9 @@ public class MappingsTests
         response.Repairer.VerifyNullable().NotBeNull();
         response.Repairer!.Name.Must().Be("Bob");
         response.Repairer.PhoneNumber.Must().Be("0900");
+        response.ScheduledRepairDate.Must().Be(date);
+        response.ScheduledRepairStartTime.Must().Be(start);
+        response.ScheduledRepairEndTime.Must().Be(end);
     }
 
     [Fact]

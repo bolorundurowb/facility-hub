@@ -39,6 +39,12 @@ public class Issue : Entity
 
     public ContactInformation? Repairer { get; private set; }
 
+    public DateOnly? ScheduledRepairDate { get; private set; }
+
+    public TimeOnly? ScheduledRepairStartTime { get; private set; }
+
+    public TimeOnly? ScheduledRepairEndTime { get; private set; }
+
 #pragma warning disable CS8618
     private Issue() { }
 #pragma warning restore CS8618
@@ -75,13 +81,18 @@ public class Issue : Entity
 
     public bool CanScheduleRepair() => Status is IssueStatus.Validated;
 
-    public void ScheduleRepair(User manager, string? notes, string? repairerName, string repairerPhoneNumber)
+    public void ScheduleRepair(User manager, string? notes, string? repairerName, string repairerPhoneNumber,
+        DateOnly? scheduledRepairDate = null, TimeOnly? scheduledRepairStartTime = null,
+        TimeOnly? scheduledRepairEndTime = null)
     {
         if (!CanScheduleRepair())
             throw new InvalidOperationException("Only validated issues can be scheduled for repair");
 
         TransitionToStatus(manager, IssueStatus.RepairScheduled, notes);
         Repairer = new ContactInformation(repairerName, repairerPhoneNumber);
+        ScheduledRepairDate = scheduledRepairDate;
+        ScheduledRepairStartTime = scheduledRepairStartTime;
+        ScheduledRepairEndTime = scheduledRepairEndTime;
     }
 
     public bool CanMarkAsDuplicate() => Status is IssueStatus.Filed;

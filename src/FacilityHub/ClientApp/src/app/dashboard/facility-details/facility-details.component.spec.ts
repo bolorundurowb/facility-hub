@@ -1,0 +1,215 @@
+﻿import { TestBed } from '@angular/core/testing';
+import { Router } from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
+import * as Leaflet from 'leaflet';
+import { FacilityDetailsComponent } from './facility-details.component';
+import { HttpResponse } from '@angular/common/http';
+import { Subject } from 'rxjs';
+import { FacilitiesService, FileDownloadService, InvitationsService, IssuesService, NotificationService } from '../../services';
+import { provideTestHttp } from '../../../testing/providers';
+import { aDocument, anIssue } from '../../../testing/data';
+import { buttonTexts } from '../../../testing/dom';
+
+describe('FacilityDetailsComponent', () => {
+  const facility = { id: 'f1', name: 'Block A', address: '1 Main St', isTenant: false, location: { longitude: 5.55, latitude: 7.2 } };
+  let harness: RouterTestingHarness;
+  let facilities: FacilitiesService;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({ providers: provideTestHttp() });
+    facilities = TestBed.inject(FacilitiesService);
+    vi.spyOn(facilities, 'getOneDocuments').mockResolvedValue([ aDocument('d1'), aDocument('d2') ]);
+    vi.spyOn(facilities, 'getOneIssues').mockResolvedValue([ anIssue({ id: 'i1' }) ]);
+  });
+
+  const open = async (overrides: object = {}) => {
+    vi.spyOn(facilities, 'getOne').mockResolvedValue({ ...facility, ...overrides });
+    harness = await RouterTestingHarness.create();
+    const component = await harness.navigateByUrl('/dashboard/facilities/f1', FacilityDetailsComponent);
+    await harness.fixture.whenStable();
+    harness.detectChanges();
+    return component;
+  };
+
+  const page = () => harness.routeNativeElement?.textContent ?? '';
+
+  it('loads the facility named in the URL with its documents and issues', async () => {
+    const component = await open();
+
+    expect(facilities.getOne).toHaveBeenCalledWith('f1');
+    expect(page()).toContain('Block A');
+    expect(component.documents.map(d => d.id)).toEqual([ 'd1', 'd2' ]);
+    expect(component.issues.map(i => i.id)).toEqual([ 'i1' ]);
+  });
+
+  it('stops loading when the facility cannot be found', async () => {
+    vi.spyOn(facilities, 'getOne').mockRejectedValue('Not found');
+    const fixture = TestBed.createComponent(FacilityDetailsComponent);
+
+    await expect(fixture.componentInstance.ngOnInit()).rejects.toBe('Not found');
+
+    expect(fixture.componentInstance.isLoading).toBe(false);
+  });
+
+  it('centres the map on the facility, with latitude first', async () => {
+    const component = await open();
+
+    expect(component.getMapOptions(facility).center).toEqual(new Leaflet.LatLng(7.2, 5.55));
+  });
+
+  describe('actions offered', () => {
+    it('lets the tenant report an issue but not upload documents', async () => {
+      await open({ isTenant: true, tenant: { name: 'Ada', emailAddress: 'ada@example.com' } });
+
+      expect(buttonTexts(harness.fixture)).toContain('Report Issue');
+      expect(buttonTexts(harness.fixture)).not.toContain('Upload Document');
+    });
+
+    it('lets an owner or manager upload documents and report an issue', async () => {
+      await open();
+
+      expect(buttonTexts(harness.fixture)).toContain('Upload Document');
+      expect(buttonTexts(harness.fixture)).toContain('Report Issue');
+    });
+
+    it('offers to add tenant details when the facility has no tenant', async () => {
+      await open();
+
+      expect(buttonTexts(harness.fixture)).toContain('Add Tenant Details');
+    });
+
+    it('shows the tenant instead when there is one', async () => {
+      await open({ tenant: { name: 'Ada Lovelace', emailAddress: 'ada@example.com' } });
+
+      expect(page()).toContain('Ada Lovelace');
+      expect(buttonTexts(harness.fixture)).not.toContain('Add Tenant Details');
+    });
+  });
+
+  it('opens an issue when its row is clicked', async () => {
+    await open();
+
+    (harness.routeNativeElement!.querySelector('tr.issue-table-row') as HTMLElement).click();
+    await harness.fixture.whenStable();
+
+    expect(TestBed.inject(Router).url).toBe('/dashboard/issues/i1');
+  });
+  describe('documents', () => {
+    it('adds an uploaded document once the upload finishes', async () => {
+      const events = new Subject<any>();
+      const upload = vi.spyOn(facilities, 'uploadDocument').mockReturnValue(events);
+      const component = await open();
+      component.showDocumentModal();
+      const file = new File([ 'x' ], 'lease.pdf');
+      component.documentSelected({ target: { files: [ file ] } });
+
+      component.uploadDocument();
+      expect(upload).toHaveBeenCalledWith('f1', { file });
+      expect(component.documents).toHaveLength(2);
+
+      events.next(new HttpResponse({ body: aDocument('d3') }));
+
+      expect(component.documents.map(d => d.id)).toEqual([ 'd3', 'd1', 'd2' ]);
+      expect(component.isNewDocModalVisible).toBe(false);
+      expect(component.isUploadingDoc).toBe(false);
+    });
+
+    it('shows the error when an upload fails', async () => {
+      const events = new Subject<any>();
+      vi.spyOn(facilities, 'uploadDocument').mockReturnValue(events);
+      const component = await open();
+
+      component.uploadDocument();
+      events.error('File type not allowed');
+
+      expect(component.errorMessage).toBe('File type not allowed');
+      expect(component.isUploadingDoc).toBe(false);
+    });
+
+    it('downloads a document under its ID and file name', async () => {
+      const download = vi.spyOn(TestBed.inject(FileDownloadService), 'downloadFile').mockImplementation(() => {});
+      const component = await open();
+
+      await component.downloadFile(aDocument('d1'));
+
+      expect(download).toHaveBeenCalledWith('https://files.example.com/d1.pdf', 'd1-d1.pdf');
+    });
+
+    it('removes a deleted document', async () => {
+      vi.spyOn(facilities, 'deleteDocument').mockResolvedValue({ message: 'Document deleted' });
+      const component = await open();
+
+      await component.deleteDocument(aDocument('d2'));
+
+      expect(facilities.deleteDocument).toHaveBeenCalledWith('f1', 'd2');
+      expect(component.documents.map(d => d.id)).toEqual([ 'd1' ]);
+    });
+
+    it('keeps the document and shows the error when deleting fails', async () => {
+      vi.spyOn(facilities, 'deleteDocument').mockRejectedValue('Not allowed');
+      const showError = vi.spyOn(TestBed.inject(NotificationService), 'showError');
+      const component = await open();
+
+      await component.deleteDocument(aDocument('d2'));
+
+      expect(component.documents).toHaveLength(2);
+      expect(showError).toHaveBeenCalledWith('Not allowed');
+    });
+  });
+
+  describe('inviting a tenant', () => {
+    it('shows the invited tenant and closes the form', async () => {
+      const tenant = { name: 'Ada Lovelace', emailAddress: 'ada@example.com' };
+      const invite = vi.spyOn(TestBed.inject(InvitationsService), 'inviteTenant').mockResolvedValue(tenant);
+      const component = await open();
+      component.showNewTenantModal();
+      component.newTenantPayload = { name: 'Ada Lovelace', emailAddress: 'ada@example.com' };
+
+      await component.inviteTenant();
+      harness.detectChanges();
+
+      expect(invite).toHaveBeenCalledWith('f1', { name: 'Ada Lovelace', emailAddress: 'ada@example.com' });
+      expect(page()).toContain('Ada Lovelace');
+      expect(component.isNewTenantModalVisible).toBe(false);
+    });
+
+    it('keeps the form open with the error when the invitation fails', async () => {
+      vi.spyOn(TestBed.inject(InvitationsService), 'inviteTenant').mockRejectedValue('Facility already has a tenant');
+      const component = await open();
+      component.showNewTenantModal();
+
+      await component.inviteTenant();
+
+      expect(component.errorMessage).toBe('Facility already has a tenant');
+      expect(component.isNewTenantModalVisible).toBe(true);
+      expect(component.isCreatingTenant).toBe(false);
+    });
+  });
+
+  describe('reporting an issue', () => {
+    it('adds the reported issue to the top of the list', async () => {
+      const report = vi.spyOn(TestBed.inject(IssuesService), 'report').mockResolvedValue(anIssue({ id: 'i2' }));
+      const component = await open({ isTenant: true });
+      component.showNewIssueModal();
+      component.newIssuePayload = { description: 'Leaking tap' };
+
+      await component.reportIssue();
+
+      expect(report).toHaveBeenCalledWith('f1', { description: 'Leaking tap' });
+      expect(component.issues.map(i => i.id)).toEqual([ 'i2', 'i1' ]);
+      expect(component.isReportModalVisible).toBe(false);
+    });
+
+    it('keeps the form open with the error when reporting fails', async () => {
+      vi.spyOn(TestBed.inject(IssuesService), 'report').mockRejectedValue('Description is required');
+      const component = await open({ isTenant: true });
+      component.showNewIssueModal();
+
+      await component.reportIssue();
+
+      expect(component.errorMessage).toBe('Description is required');
+      expect(component.isReportModalVisible).toBe(true);
+      expect(component.isFilingReport).toBe(false);
+    });
+  });
+});

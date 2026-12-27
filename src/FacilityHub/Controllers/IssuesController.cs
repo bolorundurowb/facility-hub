@@ -194,7 +194,8 @@ public class IssuesController(
         if (!issue.CanScheduleRepair())
             return BadRequest("Issue cannot be scheduled for repair");
 
-        await issueService.ScheduleRepair(issue, user, req.Notes, req.RepairerName, req.RepairerPhoneNumber);
+        await issueService.ScheduleRepair(issue, user, req.Notes, req.RepairerName, req.RepairerPhoneNumber,
+            req.ScheduledRepairDate, req.ScheduledRepairStartTime, req.ScheduledRepairEndTime);
 
         return Ok(await ToIssueRes(issue, userId, user));
     }

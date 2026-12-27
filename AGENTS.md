@@ -14,6 +14,7 @@ Run these from the repository root unless stated otherwise.
 | Add a migration | `dotnet ef migrations add <Name> --project src/FacilityHub` |
 | Install web client packages | `npm ci` in `src/FacilityHub/ClientApp` |
 | Build the web client | `npm run build` in `src/FacilityHub/ClientApp` |
+| Run the web client tests | `npm test` in `src/FacilityHub/ClientApp` |
 
 - A Debug build runs `npm install` when `ClientApp/node_modules` is missing. Use `-c Release` to build only the API.
 - `dotnet publish` always builds the web client as well.

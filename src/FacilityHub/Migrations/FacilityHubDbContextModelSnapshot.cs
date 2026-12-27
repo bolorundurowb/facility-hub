@@ -211,6 +211,15 @@ namespace FacilityHub.Migrations
                     b.Property<ContactInformation>("Repairer")
                         .HasColumnType("jsonb");
 
+                    b.Property<DateOnly?>("ScheduledRepairDate")
+                        .HasColumnType("date");
+
+                    b.Property<TimeOnly?>("ScheduledRepairEndTime")
+                        .HasColumnType("time without time zone");
+
+                    b.Property<TimeOnly?>("ScheduledRepairStartTime")
+                        .HasColumnType("time without time zone");
+
                     b.Property<int>("Status")
                         .HasColumnType("integer");
 

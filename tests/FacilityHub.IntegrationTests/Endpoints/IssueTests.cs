@@ -1,5 +1,7 @@
+using System.Text.Json;
 using FacilityHub.Enums;
 using FacilityHub.IntegrationTests.Infrastructure;
+using Microsoft.EntityFrameworkCore;
 
 namespace FacilityHub.IntegrationTests.Endpoints;
 
@@ -23,6 +25,7 @@ public class IssueTests(ApiFixture api) : IntegrationTest(api)
         var scheduled = await scenario.Owner.PatchAsync($"{path}/schedule-repair",
             new { notes = "Booked", repairerName = "Bob", repairerPhoneNumber = "0900" }).JsonAsync(200);
         scheduled.Text("status").Must().Be("RepairScheduled");
+        scheduled.GetProperty("scheduledRepairDate").ValueKind.Must().Be(JsonValueKind.Null);
 
         var repaired = await scenario.Manager.PatchAsync($"{path}/mark-as-repaired", new { notes = "Done" })
             .JsonAsync(200);
@@ -34,6 +37,7 @@ public class IssueTests(ApiFixture api) : IntegrationTest(api)
         closed.Text("status").Must().Be("Closed");
         closed.GetProperty("repairer").Text("name").Must().Be("Bob");
         closed.GetProperty("repairer").Text("phoneNumber").Must().Be("0900");
+        closed.GetProperty("scheduledRepairDate").ValueKind.Must().Be(JsonValueKind.Null);
         closed.Text("filerName").Must().Be("Tara Tenant");
         closed.GetProperty("occurredAt").GetDateTimeOffset()
             .Must().Be(new DateTimeOffset(2024, 3, 1, 8, 30, 0, TimeSpan.Zero));
@@ -284,6 +288,88 @@ public class IssueTests(ApiFixture api) : IntegrationTest(api)
         await scenario.Manager.PatchAsync($"{path}/schedule-repair", new { })
             .MessageAsync(400, "Issue cannot be scheduled for repair");
         (await IssueStatusAsync(issueId)).Must().Be(IssueStatus.RepairScheduled);
+    }
+
+    [Fact]
+    public async Task ScheduleRepairStoresAndReturnsTheWindow()
+    {
+        var scenario = await CreateScenarioAsync();
+        var issueId = await ReportIssueAsync(scenario.Tenant, scenario.FacilityId);
+        var path = $"/api/issues/{issueId}";
+        var date = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(2));
+        await scenario.Manager.PatchAsync($"{path}/validate", new { }).StatusAsync(200);
+
+        var scheduled = await scenario.Manager.PatchAsync($"{path}/schedule-repair", new
+        {
+            notes = "Booked",
+            repairerName = "Bob",
+            repairerPhoneNumber = "0900",
+            scheduledRepairDate = date,
+            scheduledRepairStartTime = new TimeOnly(9, 0),
+            scheduledRepairEndTime = new TimeOnly(12, 0)
+        }).JsonAsync(200);
+
+        scheduled.Text("status").Must().Be("RepairScheduled");
+        scheduled.Text("scheduledRepairDate").Must().Be(date.ToString("yyyy-MM-dd"));
+        scheduled.Text("scheduledRepairStartTime").Must().Be("09:00:00");
+        scheduled.Text("scheduledRepairEndTime").Must().Be("12:00:00");
+
+        var loaded = await scenario.Tenant.GetAsync(path).JsonAsync(200);
+        loaded.Text("scheduledRepairDate").Must().Be(date.ToString("yyyy-MM-dd"));
+        loaded.Text("scheduledRepairStartTime").Must().Be("09:00:00");
+        loaded.Text("scheduledRepairEndTime").Must().Be("12:00:00");
+
+        var stored = await WithDatabase(db => db.Issues.AsNoTracking().SingleAsync(x => x.Id == issueId));
+        stored.ScheduledRepairDate.Must().Be(date);
+        stored.ScheduledRepairStartTime.Must().Be(new TimeOnly(9, 0));
+        stored.ScheduledRepairEndTime.Must().Be(new TimeOnly(12, 0));
+    }
+
+    [Fact]
+    public async Task ScheduleRepairAcceptsADateWithoutTimes()
+    {
+        var scenario = await CreateScenarioAsync();
+        var issueId = await ReportIssueAsync(scenario.Tenant, scenario.FacilityId);
+        var path = $"/api/issues/{issueId}";
+        var date = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(3));
+        await scenario.Manager.PatchAsync($"{path}/validate", new { }).StatusAsync(200);
+
+        var scheduled = await scenario.Manager.PatchAsync($"{path}/schedule-repair", new
+        {
+            scheduledRepairDate = date
+        }).JsonAsync(200);
+
+        scheduled.Text("scheduledRepairDate").Must().Be(date.ToString("yyyy-MM-dd"));
+        scheduled.GetProperty("scheduledRepairStartTime").ValueKind.Must().Be(JsonValueKind.Null);
+        scheduled.GetProperty("scheduledRepairEndTime").ValueKind.Must().Be(JsonValueKind.Null);
+    }
+
+    [Fact]
+    public async Task ScheduleRepairRejectsAnInvalidWindowWith412()
+    {
+        var scenario = await CreateScenarioAsync();
+        var issueId = await ReportIssueAsync(scenario.Tenant, scenario.FacilityId);
+        var path = $"/api/issues/{issueId}";
+        await scenario.Manager.PatchAsync($"{path}/validate", new { }).StatusAsync(200);
+
+        (await scenario.Manager.PatchAsync($"{path}/schedule-repair", new
+        {
+            scheduledRepairDate = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(-1))
+        }).InvalidFieldsAsync()).Must().BeSequenceEqual(["ScheduledRepairDate"]);
+
+        (await scenario.Manager.PatchAsync($"{path}/schedule-repair", new
+        {
+            scheduledRepairDate = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(2)),
+            scheduledRepairStartTime = new TimeOnly(12, 0),
+            scheduledRepairEndTime = new TimeOnly(9, 0)
+        }).InvalidFieldsAsync()).Must().BeSequenceEqual(["ScheduledRepairEndTime"]);
+
+        (await scenario.Manager.PatchAsync($"{path}/schedule-repair", new
+        {
+            scheduledRepairStartTime = new TimeOnly(9, 0)
+        }).InvalidFieldsAsync()).Must().BeSequenceEqual(["ScheduledRepairDate"]);
+
+        (await IssueStatusAsync(issueId)).Must().Be(IssueStatus.Validated);
     }
 
     [Fact]

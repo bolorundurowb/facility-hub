@@ -70,6 +70,12 @@ describe('IssueDetailsComponent', () => {
       expect(actions()).toEqual(offered);
     });
 
+    it('does not offer Mark As Duplicate to the tenant, because the API only allows owners and managers', async () => {
+      await open('tenant-1', IssueStatus.FILED);
+
+      expect(actions()).toEqual([]);
+    });
+
     it.each([
       [ 'tenant-1', 'Provide Evidence' ],
       [ 'manager-1', 'Upload Document' ],
@@ -180,6 +186,15 @@ describe('IssueDetailsComponent', () => {
       await component.deleteDocument(aDocument('d1'));
 
       expect(issues.deleteDocument).toHaveBeenCalledWith('i1', 'd1');
+      expect(component.documents.map(d => d.id)).toEqual([ 'd2' ]);
+    });
+
+    it('leaves the other documents alone when the same document is deleted twice', async () => {
+      vi.spyOn(issues, 'deleteDocument').mockResolvedValue({ message: 'Document deleted' });
+      const component = await open('manager-1');
+
+      await Promise.all([ component.deleteDocument(aDocument('d1')), component.deleteDocument(aDocument('d1')) ]);
+
       expect(component.documents.map(d => d.id)).toEqual([ 'd2' ]);
     });
 

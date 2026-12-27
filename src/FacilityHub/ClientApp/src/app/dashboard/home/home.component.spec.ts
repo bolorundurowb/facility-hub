@@ -31,4 +31,10 @@ describe('HomeComponent', () => {
     expect(Array.from(harness.routeNativeElement!.querySelectorAll('fh-widget .value')).map(v => v.textContent?.trim()))
       .toEqual([ '2', '1', '3', '4', '5', '6' ]);
   });
+
+  it('does not greet the user as "undefined" when no user is stored', async () => {
+    const page = await open();
+
+    expect(page).not.toContain('undefined');
+  });
 });

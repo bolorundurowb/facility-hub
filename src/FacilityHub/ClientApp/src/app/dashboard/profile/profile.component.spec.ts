@@ -62,6 +62,17 @@ describe('ProfileComponent', () => {
       expect(showSuccess).toHaveBeenCalledWith('Profile updated successfully');
       expect(component.isUpdateProfileModalVisible).toBe(false);
     });
+
+    it('shows the error and stops saving when the update fails', async () => {
+      vi.spyOn(users, 'updateProfile').mockRejectedValue('Email address already in use');
+      component.showUpdateProfileModal();
+
+      await component.updateProfile().catch(() => undefined);
+
+      expect(component.isUpdatingProfile).toBe(false);
+      expect(component.hasError).toBe(true);
+      expect(component.errorMessage).toBe('Email address already in use');
+    });
   });
 
   describe('changing the password', () => {

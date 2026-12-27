@@ -38,4 +38,23 @@ describe('NotificationsComponent', () => {
   ])('colours toast type %s as "%s"', (type, colour) => {
     expect(fixture.componentInstance.getColorForType(type)).toBe(colour);
   });
+
+  it('leaves the shared notification service working after it is destroyed', () => {
+    const received: string[] = [];
+    service.notificationEmitter.subscribe(n => received.push(n.message));
+
+    fixture.destroy();
+
+    expect(() => service.show('Still here')).not.toThrow();
+    expect(received).toEqual([ 'Still here' ]);
+  });
+
+  it('stops adding toasts after it is destroyed', () => {
+    const component = fixture.componentInstance;
+
+    fixture.destroy();
+    service.show('After destroy');
+
+    expect(component.toasts).toEqual([]);
+  });
 });

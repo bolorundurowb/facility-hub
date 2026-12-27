@@ -32,6 +32,15 @@ describe('ResetPasswordComponent', () => {
     vi.restoreAllMocks();
   });
 
+  it('does not write the reset code to the console', async () => {
+    const spies = (['log', 'info', 'debug', 'warn'] as const).map(m => vi.spyOn(console, m).mockImplementation(() => {}));
+
+    await open();
+
+    const written = spies.flatMap(s => s.mock.calls).map(args => JSON.stringify(args)).join(' ');
+    expect(written).not.toContain('RC7Q2X');
+  });
+
   describe('with the reset link open', () => {
     beforeEach(async () => {
       vi.spyOn(console, 'log').mockImplementation(() => {});

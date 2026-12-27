@@ -145,6 +145,15 @@ describe('FacilityDetailsComponent', () => {
       expect(component.documents.map(d => d.id)).toEqual([ 'd1' ]);
     });
 
+    it('leaves the other documents alone when the same document is deleted twice', async () => {
+      vi.spyOn(facilities, 'deleteDocument').mockResolvedValue({ message: 'Document deleted' });
+      const component = await open();
+
+      await Promise.all([ component.deleteDocument(aDocument('d1')), component.deleteDocument(aDocument('d1')) ]);
+
+      expect(component.documents.map(d => d.id)).toEqual([ 'd2' ]);
+    });
+
     it('keeps the document and shows the error when deleting fails', async () => {
       vi.spyOn(facilities, 'deleteDocument').mockRejectedValue('Not allowed');
       const showError = vi.spyOn(TestBed.inject(NotificationService), 'showError');

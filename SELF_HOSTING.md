@@ -70,6 +70,6 @@ Until storage is configured, document uploads fail.
 
 ### Log-only
 
-No extra settings are required beyond `SERVICE_EMAIL`. Use this when you need to copy invitation or password-reset links from the log.
+No extra settings are required beyond `SERVICE_EMAIL`. Use this when you need to copy invitation or password-reset links from the log, or to inspect issue-status emails.
 
-Until email is configured, invitation and password-reset emails cannot be sent.
+Until email is configured, invitation, password-reset and issue-status emails cannot be sent.

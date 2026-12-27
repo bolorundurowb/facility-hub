@@ -9,10 +9,17 @@ import {
 } from '../../services';
 import { ActivatedRoute, Router } from '@angular/router';
 import * as Leaflet from 'leaflet';
-import { getLayers, mapDocumentTypeToText, mapIssueStatusToColour, mapIssueStatusToText } from '../../utils';
+import {
+  getLayers,
+  mapDocumentTypeToText,
+  mapIssueCategoryToText,
+  mapIssuePriorityToColour,
+  mapIssueStatusToColour,
+  mapIssueStatusToText
+} from '../../utils';
 import { Location } from '@angular/common';
 import { cilArrowLeft, cilCloudDownload, cilCloudUpload, cilNoteAdd, cilTrash, cilUserPlus } from '@coreui/icons';
-import { DocumentRes, DocumentType, IssueRes, LocationRes, TenantRes } from '../../models';
+import { DocumentRes, DocumentType, IssueCategory, IssuePriority, IssueRes, LocationRes, TenantRes } from '../../models';
 import { HttpEventType } from '@angular/common/http';
 
 interface FacilityDetailsDto {
@@ -44,6 +51,8 @@ interface FacilityIssuePayload {
   description?: string;
   location?: string;
   remedialAction?: string;
+  priority?: IssuePriority;
+  category?: IssueCategory;
 }
 
 @Component({
@@ -175,10 +184,7 @@ export class FacilityDetailsComponent implements OnInit {
     try {
       const response = await this.facilityService.deleteDocument(this.facilityId!, document.id);
 
-      const documentIndex = this.documents.findIndex((doc) => {
-        return doc.id === document.id;
-      });
-      this.documents.splice(documentIndex, 1);
+      this.documents = this.documents.filter(doc => doc.id !== document.id);
 
       this.notificationService.showSuccess(response.message);
     } catch (e) {
@@ -218,6 +224,7 @@ export class FacilityDetailsComponent implements OnInit {
 
   showNewIssueModal() {
     this.isReportModalVisible = true;
+    this.newIssuePayload = { priority: IssuePriority.MEDIUM };
   }
 
   dismissNewIssueModal() {
@@ -249,4 +256,8 @@ export class FacilityDetailsComponent implements OnInit {
 
   protected readonly getIssueColour = mapIssueStatusToColour;
   protected readonly mapIssueStatusToText = mapIssueStatusToText;
+  protected readonly mapIssuePriorityToColour = mapIssuePriorityToColour;
+  protected readonly mapIssueCategoryToText = mapIssueCategoryToText;
+  protected readonly issuePriorities = Object.values(IssuePriority);
+  protected readonly issueCategories = Object.values(IssueCategory);
 }

@@ -4,7 +4,12 @@ import { IssuesService } from '../../services';
 import { cilLightbulb } from '@coreui/icons';
 import { IssueRes } from '../../models';
 import { Router } from '@angular/router';
-import { mapIssueStatusToColour, mapIssueStatusToText } from '../../utils';
+import {
+  mapIssueCategoryToText,
+  mapIssuePriorityToColour,
+  mapIssueStatusToColour,
+  mapIssueStatusToText
+} from '../../utils';
 
 @Component({
     selector: 'fh-dashboard-issues',
@@ -35,4 +40,8 @@ export class IssuesComponent implements OnInit {
   }
 
   protected readonly mapIssueStatusToText = mapIssueStatusToText;
+
+  protected readonly mapIssuePriorityToColour = mapIssuePriorityToColour;
+
+  protected readonly mapIssueCategoryToText = mapIssueCategoryToText;
 }

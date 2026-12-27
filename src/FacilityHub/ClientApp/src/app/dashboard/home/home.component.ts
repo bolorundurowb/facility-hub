@@ -29,7 +29,7 @@ export class HomeComponent implements OnInit {
 
   async ngOnInit() {
     const { firstName, lastName } = this.authService.getUser();
-    this.userName = `${firstName} ${lastName}`;
+    this.userName = [ firstName, lastName ].filter(Boolean).join(' ') || undefined;
 
     this.stats = await this.statService.get();
     this.isLoading = false;

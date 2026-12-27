@@ -23,7 +23,7 @@
     }
     @if (issue) {
       <c-container>
-        @if (transitionAvailable()) {
+        @if (transitionAvailable() || !isTenant) {
           <div class="action-row">
             @if (canBeMarkedAsDuplicated()) {
               <button cButton
@@ -45,7 +45,16 @@
                 {{ getTransitionButtonText() }}
               </button>
             }
-            @if (isTenant && canTenantTransition()) {
+            @if (!isTenant) {
+              <button cButton
+                color="primary"
+                shape="rounded-pill"
+                style="margin-left: 10px"
+                (click)="showPriorityModal()">
+                Change Priority
+              </button>
+            }
+            @if (canClose) {
               <button cButton
                 color="success"
                 shape="rounded-pill"
@@ -71,10 +80,18 @@
             <c-badge [color]="getIssueColour(issue.status)">{{ mapIssueStatusToText(issue.status) | uppercase }}
             </c-badge>
           </div>
+          <div>Category: <span>{{ mapIssueCategoryToText(issue.category) }}</span></div>
+          <div>Priority:
+            <c-badge [color]="mapIssuePriorityToColour(issue.priority)">{{ issue.priority | uppercase }}
+            </c-badge>
+          </div>
           <div>Description: <span>{{ issue.description }}</span></div>
           <div>Location: <span>{{ issue.location }}</span></div>
           <div>Remedial Actions Taken: <span>{{ issue.remedialAction || '(None)' }}</span></div>
           <div>Occurred At: <span>{{ issue.occurredAt | date: 'dd MMM yyyy h:mm aa' }}</span></div>
+          @if (issue.scheduledRepairDate) {
+            <div>Scheduled Repair: <span>{{ scheduledRepairWindow() }}</span></div>
+          }
         </div>
       </c-container>
       @if (issue?.repairer) {
@@ -290,6 +307,36 @@
                 type="tel"
                 [(ngModel)]="transitionPayload.repairerPhoneNumber"/>
               </div>
+            <div class="mb-3">
+              <label cLabel>Scheduled Repair Date:</label>
+              <input cFormControl
+                type="date"
+                name="issue-scheduled-repair-date"
+                [(ngModel)]="transitionPayload.scheduledRepairDate"/>
+              <div cFormText>
+                <small>Optional. The date the repair is planned for.</small>
+              </div>
+            </div>
+            <div class="mb-3">
+              <label cLabel>Scheduled Repair Start Time:</label>
+              <input cFormControl
+                type="time"
+                name="issue-scheduled-repair-start-time"
+                [(ngModel)]="transitionPayload.scheduledRepairStartTime"/>
+              <div cFormText>
+                <small>Optional</small>
+              </div>
+            </div>
+            <div class="mb-3">
+              <label cLabel>Scheduled Repair End Time:</label>
+              <input cFormControl
+                type="time"
+                name="issue-scheduled-repair-end-time"
+                [(ngModel)]="transitionPayload.scheduledRepairEndTime"/>
+              <div cFormText>
+                <small>Optional</small>
+              </div>
+            </div>
             }
 
             <div class="mb-3">
@@ -359,6 +406,47 @@
             [disabled]="isTransitioning"
             (click)="markAsDuplicate()">
             Mark As Duplicate
+          </button>
+        </c-modal-footer>
+      </c-modal>
+
+      <c-modal backdrop="static" [(visible)]="isPriorityModalVisible">
+        <c-modal-header>
+          <h5 cModalTitle>Change Priority</h5>
+        </c-modal-header>
+
+        <c-modal-body>
+          <form cForm>
+            <c-alert
+              fade
+              dismissible
+              color="danger"
+              [(visible)]="hasError">
+              {{ errorMessage }}
+            </c-alert>
+
+            <div class="mb-3">
+              <label cLabel>Priority</label>
+              <select cSelect name="issue-priority" [(ngModel)]="selectedPriority">
+                @for (priority of issuePriorities; track priority) {
+                  <option [value]="priority">{{ priority }}</option>
+                }
+              </select>
+            </div>
+          </form>
+        </c-modal-body>
+
+        <c-modal-footer>
+          <button cButton
+            color="secondary"
+            [disabled]="isUpdatingPriority"
+            (click)="dismissPriorityModal()">
+            Cancel
+          </button>
+          <button cButton color="success"
+            [disabled]="isUpdatingPriority"
+            (click)="updatePriority()">
+            Update Priority
           </button>
         </c-modal-footer>
       </c-modal>

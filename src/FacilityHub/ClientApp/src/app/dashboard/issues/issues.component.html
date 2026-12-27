@@ -17,7 +17,7 @@
     }
     <c-callout color="secondary">
       <svg [cIcon]="icons.cilLightbulb"></svg> &nbsp;
-      If you are tenant and would like to file a report. You can do that from the facility details page
+      If you would like to file a report, you can do that from the facility details page
     </c-callout>
     @if (issues.length) {
       <table cTable [striped]="true">
@@ -27,6 +27,8 @@
             <th scope="col">Occurred At</th>
             <th scope="col">Facility</th>
             <th scope="col">Location</th>
+            <th scope="col">Category</th>
+            <th scope="col">Priority</th>
             <th scope="col">Status</th>
             <th scope="col">Reported By</th>
             <th scope="col">Reported At</th>
@@ -39,6 +41,12 @@
               <td>{{ issue.occurredAt | date : 'MMM d, y h:mma' }}</td>
               <td>{{ issue.facilityName }}</td>
               <td>{{ issue.location | truncate: 25 : { trailingString: '...' } }}</td>
+              <td>{{ mapIssueCategoryToText(issue.category) }}</td>
+              <td>
+                <c-badge [color]="mapIssuePriorityToColour(issue.priority)">
+                  {{ issue.priority.toUpperCase() }}
+                </c-badge>
+              </td>
               <td>
                 <c-badge [color]="getIssueColour(issue.status)">
                   {{ mapIssueStatusToText(issue.status).toUpperCase() }}

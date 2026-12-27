@@ -9,11 +9,12 @@ Run these from the repository root unless stated otherwise.
 | Task | Command |
 | --- | --- |
 | Build the API | `dotnet build` |
-| Run the API and web client | `dotnet run --project facilityhub` |
+| Run the API and web client | `dotnet run --project src/FacilityHub` |
 | Run one test project | `dotnet test <path-to-project>` |
-| Add a migration | `dotnet ef migrations add <Name> --project facilityhub` |
+| Add a migration | `dotnet ef migrations add <Name> --project src/FacilityHub` |
 | Install web client packages | `npm ci` in `src/FacilityHub/ClientApp` |
 | Build the web client | `npm run build` in `src/FacilityHub/ClientApp` |
+| Run the web client tests | `npm test` in `src/FacilityHub/ClientApp` |
 
 - A Debug build runs `npm install` when `ClientApp/node_modules` is missing. Use `-c Release` to build only the API.
 - `dotnet publish` always builds the web client as well.

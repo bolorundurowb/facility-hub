@@ -54,4 +54,8 @@ export class IssuesService {
   transition(issueId: string, nextStatus: IssueTransitions, payload: any): Promise<any> {
     return asPromise(this.http.patch(`${this.apiBaseUrl}/${issueId}/${nextStatus}`, payload));
   }
+
+  updatePriority(issueId: string, priority: string): Promise<any> {
+    return asPromise(this.http.patch(`${this.apiBaseUrl}/${issueId}/priority`, { priority }));
+  }
 }

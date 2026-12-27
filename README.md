@@ -18,7 +18,7 @@ Facility Hub is a free and open-source web application for managing facilities. 
 - **Facilities:** record the name, address and map location of each facility.
 - **People:** invite owners, managers and tenants by email address.
 - **Tenancies:** keep tenant contact details, tenancy periods and payment dates.
-- **Issues:** let tenants report problems, then follow each one through validation, repair and closure, with a log of every change.
+- **Issues:** let tenants, owners and managers report problems with a priority and category, including on vacant facilities, then follow each one through validation, repair and closure, with a log of every change. Emails tell the right people when an issue changes status.
 - **Documents:** attach files such as tenancy agreements and evidence of an issue.
 - **Dashboard:** see totals for the facilities and issues linked to your account.
 
@@ -89,7 +89,7 @@ Copy `src/FacilityHub/.env.example` to `src/FacilityHub/.env` and fill in the va
 
 The application checks the settings for the active storage and email providers when it starts, and stops with a message if any required value is missing.
 
-Until storage is configured, document uploads fail. Until email is configured, invitation and password-reset emails cannot be sent. For local evaluation you can set `STORAGE_PROVIDER=local` and `EMAIL_PROVIDER=log`. Log-only email writes each message to the application log instead of sending it.
+Until storage is configured, document uploads fail. Until email is configured, invitation, password-reset and issue-status emails cannot be sent. For local evaluation you can set `STORAGE_PROVIDER=local` and `EMAIL_PROVIDER=log`. Log-only email writes each message to the application log instead of sending it.
 
 Existing deployments that already set `CLOUDINARY_URL`, `MAILGUN_DOMAIN` and `MAILGUN_API_KEY` keep using Cloudinary and Mailgun.
 

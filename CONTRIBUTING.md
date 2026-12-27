@@ -64,7 +64,7 @@ Generate migrations with the Entity Framework Core tools rather than writing the
 
 ```sh
 dotnet tool install --global dotnet-ef
-dotnet ef migrations add <MigrationName> --project facilityhub
+dotnet ef migrations add <MigrationName> --project src/FacilityHub
 ```
 
 Read the generated migration before you commit it, and check that it contains only the change you intended. Do not edit a migration that has already been merged.

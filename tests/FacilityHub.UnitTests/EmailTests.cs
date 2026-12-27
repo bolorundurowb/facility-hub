@@ -1,4 +1,5 @@
 using System.Net;
+using FacilityHub.Enums;
 using FacilityHub.Helpers;
 using FacilityHub.Models.Email;
 using FacilityHub.Services.Implementations;
@@ -58,6 +59,33 @@ public class EmailTests
     }
 
     [Fact]
+    public async Task IssueStatusEmailNamesTheFacilityCodeStatusAndLink()
+    {
+        var issueId = Guid.NewGuid();
+
+        var email = await EmailTemplateHelpers.GetIssueStatusChangedEmailAsync("Tara", "Palm Court", "AB12CD34",
+            IssueStatus.RepairScheduled, issueId);
+
+        email.Subject.Must().Be("Issue AB12CD34 is now Repair scheduled");
+        email.Content.Must().Contain("<html");
+        email.Content.Must().Contain("<h2>Hey Tara,</h2>");
+        email.Content.Must().Contain("Issue AB12CD34 at Palm Court is now Repair scheduled.");
+        WebUtility.HtmlDecode(email.Content).Must().Contain(
+            $"{TestEnvironment.FrontendUrl}/dashboard/issues/{issueId:D}");
+    }
+
+    [Fact]
+    public async Task IssueStatusEmailGreetsAnUnnamedUserGenericallyAndEncodesValues()
+    {
+        var email = await EmailTemplateHelpers.GetIssueStatusChangedEmailAsync(null, "<script>alert(1)</script>",
+            "ZZ99YY88", IssueStatus.Filed, Guid.NewGuid());
+
+        email.Content.Must().Contain("<h2>Hey There,</h2>");
+        email.Content.Must().Contain("is now Filed.");
+        email.Content.Must().NotContain("<script>alert(1)</script>");
+    }
+
+    [Fact]
     public async Task ValuesAreHtmlEncoded()
     {
         var email = await EmailTemplateHelpers.GetFacilityContributorInvitationEmailAsync(null, "Ada",
@@ -67,14 +95,15 @@ public class EmailTests
     }
 
     [Fact]
-    public async Task KnownDefectMailgunServiceReplacesAttachmentsWithEmptyOnes()
+    public async Task MailgunServiceSendsAttachmentFilenameContentTypeAndData()
     {
         var service = new MailgunEmailService(NullLogger<MailgunEmailService>.Instance);
         // The constructor installs the real Mailgun sender globally. Replacing it keeps the test offline.
         var sender = new CapturingSender();
         Email.DefaultSender = sender;
+        var content = new byte[] { 1, 2, 3 };
         var message = new EmailMessage("Subject", "<p>Body</p>",
-            [new EmailAttachment("lease.pdf", "application/pdf", [1, 2, 3])]);
+            [new EmailAttachment("lease.pdf", "application/pdf", content)]);
 
         var sent = await service.SendAsync(new EmailRecipient("grace@example.com", "Grace"), message);
 
@@ -87,9 +116,11 @@ public class EmailTests
         email.IsHtml.Must().BeTrue();
         email.Attachments.Must().HaveCount(1);
         var attachment = email.Attachments.Single();
-        attachment.Filename.Must().BeNull();
-        attachment.ContentType.Must().BeNull();
-        attachment.Data.VerifyNullable().BeNull();
+        attachment.Filename.Must().Be("lease.pdf");
+        attachment.ContentType.Must().Be("application/pdf");
+        using var data = new MemoryStream();
+        await attachment.Data.CopyToAsync(data);
+        data.ToArray().Must().BeSequenceEqual(content);
     }
 
     private sealed class CapturingSender : ISender

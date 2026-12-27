@@ -67,13 +67,19 @@ export class ProfileComponent implements OnInit {
 
   async updateProfile() {
     this.isUpdatingProfile = true;
-    this.user = await this.userService.updateProfile(this.updateProfilePayload);
-    this.authService.updateUser(this.user);
 
-    this.notificationService.showSuccess('Profile updated successfully');
+    try {
+      this.user = await this.userService.updateProfile(this.updateProfilePayload);
+      this.authService.updateUser(this.user);
 
-    this.dismissUpdateProfileModal();
-    this.isUpdatingProfile = false;
+      this.notificationService.showSuccess('Profile updated successfully');
+      this.dismissUpdateProfileModal();
+    } catch (e: any) {
+      this.errorMessage = e;
+      this.hasError = true;
+    } finally {
+      this.isUpdatingProfile = false;
+    }
   }
 
   showUpdatePasswordModal() {

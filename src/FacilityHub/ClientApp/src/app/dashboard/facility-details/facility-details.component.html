@@ -61,15 +61,13 @@
           <c-header>
             <h5>Issues</h5>
           </c-header>
-          @if (facility.isTenant) {
-            <div class="action-row">
-              <button cButton
-                (click)="showNewIssueModal()">
-                <svg [cIcon]="icons.cilNoteAdd"></svg>
-                Report Issue
-              </button>
-            </div>
-          }
+          <div class="action-row">
+            <button cButton
+              (click)="showNewIssueModal()">
+              <svg [cIcon]="icons.cilNoteAdd"></svg>
+              Report Issue
+            </button>
+          </div>
           @if (!issues.length) {
             <c-callout color="success">
               No issues have been reported on this facility.

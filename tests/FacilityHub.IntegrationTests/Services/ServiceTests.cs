@@ -123,6 +123,19 @@ public class ServiceTests(ApiFixture api) : IntegrationTest(api)
     }
 
     [Fact]
+    public async Task ManagerWhoFiledAnIssueOnAVacantFacilityCanReadIt()
+    {
+        var manager = await RegisterAsync();
+        var facilityId = await CreateFacilityAsync(manager);
+        var issueId = await ReportIssueAsync(manager, facilityId);
+
+        (await WithService((IIssueService x) => x.FindById(manager.Id, issueId))).VerifyNullable().NotBeNull();
+        ((await WithService((IIssueService x) => x.GetAll(manager.Id))).Count == 1).Must().BeTrue();
+        ((await WithService((IIssueService x) => x.GetAllForFacility(manager.Id, facilityId))).Count == 1).Must()
+            .BeTrue();
+    }
+
+    [Fact]
     public async Task PreviousTenantKeepsAccessToIssuesTheyFiledButTheNewTenantDoesNotSeeThem()
     {
         var scenario = await CreateScenarioAsync();

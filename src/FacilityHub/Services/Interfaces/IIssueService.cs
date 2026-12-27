@@ -11,7 +11,7 @@ public interface IIssueService
 
     Task<Issue?> FindById(Guid userId, Guid issueId);
 
-    Task<Issue> Create(Facility facility, DateTimeOffset occurredAt, string description,
+    Task<Issue> Create(Facility facility, User filer, DateTimeOffset occurredAt, string description,
         string location, string? remedialAction, IssuePriority priority, IssueCategory category);
 
     Task<List<Document>> GetAllDocuments(Guid userId, Guid issueId);
@@ -23,7 +23,8 @@ public interface IIssueService
 
     Task MarkAsValidated(Issue issue, User manager, string? notes);
 
-    Task ScheduleRepair(Issue issue, User manager, string? notes, string? repairerName, string? repairerPhoneNumber);
+    Task ScheduleRepair(Issue issue, User manager, string? notes, string? repairerName, string? repairerPhoneNumber,
+        DateOnly? scheduledRepairDate, TimeOnly? scheduledRepairStartTime, TimeOnly? scheduledRepairEndTime);
 
     Task MarkAsDuplicate(Issue issue, User manager, string? notes);
 

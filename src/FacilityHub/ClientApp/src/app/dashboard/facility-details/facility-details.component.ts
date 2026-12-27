@@ -184,10 +184,7 @@ export class FacilityDetailsComponent implements OnInit {
     try {
       const response = await this.facilityService.deleteDocument(this.facilityId!, document.id);
 
-      const documentIndex = this.documents.findIndex((doc) => {
-        return doc.id === document.id;
-      });
-      this.documents.splice(documentIndex, 1);
+      this.documents = this.documents.filter(doc => doc.id !== document.id);
 
       this.notificationService.showSuccess(response.message);
     } catch (e) {

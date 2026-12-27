@@ -180,6 +180,81 @@ public class IssueAndDocumentValidatorTests
             .ShouldHaveValidationErrorFor(x => x.Type);
     }
 
+    [Fact]
+    public void ScheduleRepairAcceptsARequestWithoutAWindow()
+    {
+        new ReadyToRepairReqValidator().TestValidate(new ReadyToRepairReq())
+            .ShouldNotHaveAnyValidationErrors();
+    }
+
+    [Fact]
+    public void ScheduleRepairAcceptsAFutureDateWithAnOrderedWindow()
+    {
+        var request = new ReadyToRepairReq
+        {
+            ScheduledRepairDate = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(2)),
+            ScheduledRepairStartTime = new TimeOnly(9, 0),
+            ScheduledRepairEndTime = new TimeOnly(12, 0)
+        };
+
+        new ReadyToRepairReqValidator().TestValidate(request).ShouldNotHaveAnyValidationErrors();
+    }
+
+    [Fact]
+    public void ScheduleRepairAcceptsTodayWhenNoTimesAreSet()
+    {
+        var request = new ReadyToRepairReq
+        {
+            ScheduledRepairDate = DateOnly.FromDateTime(DateTime.UtcNow)
+        };
+
+        new ReadyToRepairReqValidator().TestValidate(request).ShouldNotHaveAnyValidationErrors();
+    }
+
+    [Fact]
+    public void ScheduleRepairRejectsADateInThePast()
+    {
+        var request = new ReadyToRepairReq
+        {
+            ScheduledRepairDate = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(-1))
+        };
+
+        new ReadyToRepairReqValidator().TestValidate(request)
+            .ShouldHaveValidationErrorFor(x => x.ScheduledRepairDate)
+            .WithErrorMessage("The scheduled repair window cannot be in the past.")
+            .Only();
+    }
+
+    [Fact]
+    public void ScheduleRepairRejectsAnEndTimeBeforeTheStartTime()
+    {
+        var request = new ReadyToRepairReq
+        {
+            ScheduledRepairDate = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(2)),
+            ScheduledRepairStartTime = new TimeOnly(12, 0),
+            ScheduledRepairEndTime = new TimeOnly(9, 0)
+        };
+
+        new ReadyToRepairReqValidator().TestValidate(request)
+            .ShouldHaveValidationErrorFor(x => x.ScheduledRepairEndTime)
+            .WithErrorMessage("The scheduled repair end time cannot be before the start time.")
+            .Only();
+    }
+
+    [Fact]
+    public void ScheduleRepairRequiresADateWhenATimeIsSet()
+    {
+        var request = new ReadyToRepairReq
+        {
+            ScheduledRepairStartTime = new TimeOnly(9, 0)
+        };
+
+        new ReadyToRepairReqValidator().TestValidate(request)
+            .ShouldHaveValidationErrorFor(x => x.ScheduledRepairDate)
+            .WithErrorMessage("A scheduled repair date is required when a start or end time is set.")
+            .Only();
+    }
+
     private static TestValidationResult<UploadDocumentReq> ValidateForFacility(IFormFile? file) =>
         new UploadDocumentReqValidator()
             .TestValidate(new UploadDocumentReq { File = file!, Type = DocumentType.TenancyAgreement });

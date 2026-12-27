@@ -39,7 +39,8 @@ public class IssuesController(
         if (issue == null)
             return NotFound("Issue not found");
 
-        return Ok(Mapper.Map<IssueRes>(issue));
+        var user = await userService.FindById(userId);
+        return Ok(await ToIssueRes(issue, userId, user));
     }
 
     [HttpPost("report")]
@@ -48,15 +49,22 @@ public class IssuesController(
     public async Task<IActionResult> Report([FromBody] ReportIssueReq req)
     {
         var userId = User.GetCallerId();
+        var user = await userService.FindById(userId);
+
+        if (user == null)
+            return Forbidden("User account not found");
+
         var facility = await facilityService.FindById(userId, req.FacilityId);
 
-        if (facility == null || facility.Tenant?.User?.Id != userId)
+        // FindById also returns a facility to its tenant, which is intended here: tenants, owners and
+        // managers may all report issues.
+        if (facility == null)
             return Forbidden("You cannot report issues on this facility");
 
-        var issue = await issueService.Create(facility, req.OccurredAt, req.Description, req.Location,
+        var issue = await issueService.Create(facility, user, req.OccurredAt, req.Description, req.Location,
             req.RemedialAction, req.Priority ?? IssuePriority.Medium, req.Category!.Value);
 
-        return Created(Mapper.Map<IssueRes>(issue));
+        return Created(await ToIssueRes(issue, userId, user));
     }
 
     [HttpGet("{issueId:guid}/documents")]
@@ -158,7 +166,7 @@ public class IssuesController(
 
         await issueService.ChangePriority(issue, req.Priority!.Value);
 
-        return Ok(Mapper.Map<IssueRes>(issue));
+        return Ok(await ToIssueRes(issue, userId, user));
     }
 
     [HttpPatch("{issueId:guid}/validate")]
@@ -186,7 +194,7 @@ public class IssuesController(
 
         await issueService.MarkAsValidated(issue, user, req.Notes);
 
-        return Ok(Mapper.Map<IssueRes>(issue));
+        return Ok(await ToIssueRes(issue, userId, user));
     }
 
     [HttpPatch("{issueId:guid}/schedule-repair")]
@@ -212,9 +220,10 @@ public class IssuesController(
         if (!issue.CanScheduleRepair())
             return BadRequest("Issue cannot be scheduled for repair");
 
-        await issueService.ScheduleRepair(issue, user, req.Notes, req.RepairerName, req.RepairerPhoneNumber);
+        await issueService.ScheduleRepair(issue, user, req.Notes, req.RepairerName, req.RepairerPhoneNumber,
+            req.ScheduledRepairDate, req.ScheduledRepairStartTime, req.ScheduledRepairEndTime);
 
-        return Ok(Mapper.Map<IssueRes>(issue));
+        return Ok(await ToIssueRes(issue, userId, user));
     }
 
     [HttpPatch("{issueId:guid}/mark-as-duplicate")]
@@ -242,7 +251,7 @@ public class IssuesController(
 
         await issueService.MarkAsDuplicate(issue, user, req.Notes);
 
-        return Ok(Mapper.Map<IssueRes>(issue));
+        return Ok(await ToIssueRes(issue, userId, user));
     }
 
     [HttpPatch("{issueId:guid}/mark-as-repaired")]
@@ -270,7 +279,7 @@ public class IssuesController(
 
         await issueService.MarkAsRepaired(issue, user, req.Notes);
 
-        return Ok(Mapper.Map<IssueRes>(issue));
+        return Ok(await ToIssueRes(issue, userId, user));
     }
 
     [HttpPatch("{issueId:guid}/close")]
@@ -295,6 +304,14 @@ public class IssuesController(
 
         await issueService.MarkAsResolved(issue, user);
 
-        return Ok(Mapper.Map<IssueRes>(issue));
+        return Ok(await ToIssueRes(issue, userId, user));
+    }
+
+    private async Task<IssueRes> ToIssueRes(Issue issue, Guid userId, User? user)
+    {
+        var response = Mapper.Map<IssueRes>(issue);
+        response.CanManage = await facilityService.IsOwnerOrManager(userId, issue.Facility.Id);
+        response.CanClose = user != null && issue.CanClose(user);
+        return response;
     }
 }

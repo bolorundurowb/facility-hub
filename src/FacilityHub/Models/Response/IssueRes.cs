@@ -36,4 +36,14 @@ public class IssueRes
     public DateTimeOffset FiledAt { get; set; }
 
     public ContactInformation? Repairer { get; set; }
+
+    public DateOnly? ScheduledRepairDate { get; set; }
+
+    public TimeOnly? ScheduledRepairStartTime { get; set; }
+
+    public TimeOnly? ScheduledRepairEndTime { get; set; }
+
+    public bool CanClose { get; set; }
+
+    public bool CanManage { get; set; }
 }

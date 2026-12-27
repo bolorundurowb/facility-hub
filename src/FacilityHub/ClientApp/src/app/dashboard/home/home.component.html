@@ -4,7 +4,7 @@
   </c-header>
 
   <div class="welcome">
-    Welcome, <span>{{ userName }}</span>
+    Welcome@if (userName) {, <span>{{ userName }}</span>}
   </div>
 
   <c-container>

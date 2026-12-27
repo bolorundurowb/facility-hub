@@ -43,7 +43,12 @@ export interface IssueRes {
   repairer?: {
     name?: string;
     phoneNumber: string;
-  }
+  };
+  scheduledRepairDate?: string;
+  scheduledRepairStartTime?: string;
+  scheduledRepairEndTime?: string;
+  canClose?: boolean;
+  canManage?: boolean;
 }
 
 export interface DocumentUploadPayload {

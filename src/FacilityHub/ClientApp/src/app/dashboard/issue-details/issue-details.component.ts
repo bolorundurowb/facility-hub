@@ -3,7 +3,7 @@ import { DocumentRes, DocumentUploadPayload, IssuePriority, IssueRes, IssueStatu
 import { Title } from '@angular/platform-browser';
 import { ActivatedRoute } from '@angular/router';
 import { Location } from '@angular/common';
-import { AuthService, FileDownloadService, IssuesService, NotificationService } from '../../services';
+import { FileDownloadService, IssuesService, NotificationService } from '../../services';
 import {
   cilArrowLeft, cilCheck, cilChevronDoubleLeft,
   cilChevronDoubleRight,
@@ -27,6 +27,9 @@ interface TransitionIssuePayload {
   notes?: string;
   repairerName?: string;
   repairerPhoneNumber?: string;
+  scheduledRepairDate?: string;
+  scheduledRepairStartTime?: string;
+  scheduledRepairEndTime?: string;
 }
 
 interface IssueEntryRes {
@@ -61,6 +64,7 @@ export class IssueDetailsComponent implements OnInit {
   issueId?: string;
   issue?: IssueRes;
   isTenant = true;
+  canClose = false;
   documents: Array<DocumentRes> = [];
   logs: Array<IssueEntryRes> = [];
 
@@ -83,7 +87,7 @@ export class IssueDetailsComponent implements OnInit {
   isUpdatingPriority = false;
   selectedPriority?: IssuePriority;
 
-  constructor(title: Title, private route: ActivatedRoute, private location: Location, private authService: AuthService,
+  constructor(title: Title, private route: ActivatedRoute, private location: Location,
               private downloadService: FileDownloadService, private issueService: IssuesService,
               private notificationService: NotificationService) {
     title.setTitle('Issue Details | Facility Hub');
@@ -112,7 +116,7 @@ export class IssueDetailsComponent implements OnInit {
       this.logs = await this.issueService.getOneLogs(issueId);
 
       this.issueId = issueId;
-      this.isTenant = this.issue?.filerUserId === this.authService.getUser().id;
+      this.applyIssuePermissions();
     } finally {
       this.isLoading = false;
     }
@@ -170,10 +174,7 @@ export class IssueDetailsComponent implements OnInit {
     try {
       const response = await this.issueService.deleteDocument(this.issueId!, document.id);
 
-      const documentIndex = this.documents.findIndex((doc) => {
-        return doc.id === document.id;
-      });
-      this.documents.splice(documentIndex, 1);
+      this.documents = this.documents.filter(doc => doc.id !== document.id);
 
       this.notificationService.showSuccess(response.message);
     } catch (e) {
@@ -189,10 +190,6 @@ export class IssueDetailsComponent implements OnInit {
     return !([ IssueStatus.DUPLICATE, IssueStatus.REPAIRED, IssueStatus.CLOSED ].includes(this.issue?.status!));
   }
 
-  canTenantTransition(): boolean {
-    return this.issue?.status === IssueStatus.REPAIRED;
-  }
-
   showTransitionModal() {
     this.isTransitionModalVisible = true;
   }
@@ -206,12 +203,14 @@ export class IssueDetailsComponent implements OnInit {
     this.isTransitioning = true;
 
     try {
-      const response = await this.issueService.transition(this.issueId!, this.getTransitionStatus()!, this.transitionPayload);
+      const response = await this.issueService.transition(this.issueId!, this.getTransitionStatus()!,
+        this.scheduleRepairPayload());
 
       this.dismissTransitionModal();
       this.notificationService.showSuccess('Issue status successfully updated');
 
       this.issue = response;
+      this.applyIssuePermissions();
     } catch (e) {
       this.errorMessage = e as string;
       this.hasError = true;
@@ -243,7 +242,7 @@ export class IssueDetailsComponent implements OnInit {
   }
 
   canBeMarkedAsDuplicated(): boolean {
-    return this.issue?.status === 'Filed';
+    return !this.isTenant && this.issue?.status === 'Filed';
   }
 
   showDuplicateModal() {
@@ -265,6 +264,7 @@ export class IssueDetailsComponent implements OnInit {
       this.notificationService.showSuccess('Issue marked as duplicate');
 
       this.issue = response;
+      this.applyIssuePermissions();
     } catch (e) {
       this.errorMessage = e as string;
       this.hasError = true;
@@ -291,6 +291,7 @@ export class IssueDetailsComponent implements OnInit {
       this.notificationService.showSuccess('Issue closed');
 
       this.issue = response;
+      this.applyIssuePermissions();
     } catch (e) {
       this.errorMessage = e as string;
       this.hasError = true;
@@ -320,12 +321,83 @@ export class IssueDetailsComponent implements OnInit {
       this.notificationService.showSuccess('Issue priority successfully updated');
 
       this.issue = response;
+      this.applyIssuePermissions();
     } catch (e) {
       this.errorMessage = e as string;
       this.hasError = true;
     } finally {
       this.isUpdatingPriority = false;
     }
+  }
+
+  scheduledRepairWindow(): string {
+    const issue = this.issue;
+    if (!issue?.scheduledRepairDate) {
+      return '';
+    }
+
+    const date = this.formatRepairDate(issue.scheduledRepairDate);
+    const start = this.formatRepairTime(issue.scheduledRepairDate, issue.scheduledRepairStartTime);
+    const end = this.formatRepairTime(issue.scheduledRepairDate, issue.scheduledRepairEndTime);
+
+    if (start && end) {
+      return `${date}, ${start} to ${end}`;
+    }
+
+    if (start) {
+      return `${date} from ${start}`;
+    }
+
+    if (end) {
+      return `${date} until ${end}`;
+    }
+
+    return date;
+  }
+
+  private applyIssuePermissions() {
+    this.canClose = this.issue?.canClose === true;
+    this.isTenant = this.issue?.canManage !== true;
+  }
+
+  private scheduleRepairPayload(): TransitionIssuePayload {
+    const payload: TransitionIssuePayload = { ...this.transitionPayload };
+
+    if (!payload.scheduledRepairDate) {
+      delete payload.scheduledRepairDate;
+    }
+
+    if (!payload.scheduledRepairStartTime) {
+      delete payload.scheduledRepairStartTime;
+    }
+
+    if (!payload.scheduledRepairEndTime) {
+      delete payload.scheduledRepairEndTime;
+    }
+
+    return payload;
+  }
+
+  private formatRepairDate(value: string): string {
+    return new Intl.DateTimeFormat('en-GB', {
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric',
+      timeZone: 'UTC'
+    }).format(new Date(`${value}T00:00:00Z`));
+  }
+
+  private formatRepairTime(date: string, time?: string): string | undefined {
+    if (!time) {
+      return undefined;
+    }
+
+    return new Intl.DateTimeFormat('en-GB', {
+      hour: 'numeric',
+      minute: '2-digit',
+      hour12: true,
+      timeZone: 'UTC'
+    }).format(new Date(`${date}T${time}Z`));
   }
 
   private getTransitionStatus(): IssueTransitions | null {

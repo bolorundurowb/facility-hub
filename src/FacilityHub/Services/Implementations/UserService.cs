@@ -33,9 +33,7 @@ public class UserService(FacilityHubDbContext dbContext, IEmailService emailServ
 
     public async Task RequestPasswordReset(string emailAddress)
     {
-        var normalizedEmail = emailAddress.ToLowerInvariant();
-        var user = await dbContext.Users
-            .FirstOrDefaultAsync(x => x.EmailAddress == normalizedEmail);
+        var user = await FindByEmail(emailAddress);
 
         // if an account does not exist, do not let the caller know for security reasons
         if (user != null)

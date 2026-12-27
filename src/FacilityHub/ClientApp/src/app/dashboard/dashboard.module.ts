@@ -4,6 +4,7 @@ import { DashboardRoutingModule } from './dashboard-routing.module';
 import { DashboardComponent } from './dashboard.component';
 import {
   AlertComponent,
+  BadgeComponent,
   ButtonCloseDirective,
   ButtonDirective,
   ButtonGroupComponent,
@@ -115,6 +116,7 @@ import { FhDatePipe } from '../pipes/fh-date.pipe';
     AlertComponent,
     SpinnerComponent,
     TableDirective,
+    BadgeComponent,
     PopoverDirective,
     ButtonGroupComponent,
     NgxFilesizeModule,

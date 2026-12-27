@@ -49,13 +49,16 @@ Build the API from the repository root:
 dotnet build
 ```
 
-Build the web client:
+Build and test the web client:
 
 ```sh
 cd src/FacilityHub/ClientApp
 npm ci
 npm run build
+npm test
 ```
+
+Use `npm run test:coverage` to write a coverage report to `coverage/facilityhub`.
 
 Run every test project affected by your change with `dotnet test <path-to-project>`. Tests that use a database may need Docker to be running.
 
@@ -65,7 +68,7 @@ Generate migrations with the Entity Framework Core tools rather than writing the
 
 ```sh
 dotnet tool install --global dotnet-ef
-dotnet ef migrations add <MigrationName> --project facilityhub
+dotnet ef migrations add <MigrationName> --project src/FacilityHub
 ```
 
 Read the generated migration before you commit it, and check that it contains only the change you intended. Do not edit a migration that has already been merged.

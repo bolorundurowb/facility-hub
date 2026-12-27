@@ -1,6 +1,7 @@
 import { Component, OnDestroy, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { cilBell } from '@coreui/icons';
 import { Colors } from '@coreui/angular';
+import { Subscription } from 'rxjs';
 import { NotificationService } from '../services';
 
 export enum ToastType {
@@ -35,12 +36,13 @@ export interface NotificationData {
 export class NotificationsComponent implements OnInit, OnDestroy {
   icons = { cilBell };
   toasts: NotificationData[] = [];
+  private subscription?: Subscription;
 
   constructor(private notificationService: NotificationService) {
   }
 
   ngOnInit() {
-    this.notificationService.notificationEmitter.subscribe((notification) => {
+    this.subscription = this.notificationService.notificationEmitter.subscribe((notification) => {
       this.toasts.push(notification);
     });
   }
@@ -58,6 +60,6 @@ export class NotificationsComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy() {
-    this.notificationService.notificationEmitter?.unsubscribe();
+    this.subscription?.unsubscribe();
   }
 }

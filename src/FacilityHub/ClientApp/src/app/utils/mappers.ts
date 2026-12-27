@@ -1,4 +1,4 @@
-import { IssueStatus } from '../models';
+import { IssueCategory, IssuePriority, IssueStatus } from '../models';
 
 export const mapIssueStatusToBadgeClass = (status: IssueStatus | string): string => {
   if (status === IssueStatus.VALIDATED) {
@@ -46,4 +46,24 @@ export const mapIssueStatusToText = (status: string): string => {
   }
 
   return status;
+};
+
+export const mapIssuePriorityToColour = (priority: IssuePriority): string => {
+  if (priority === IssuePriority.EMERGENCY) {
+    return 'danger';
+  } else if (priority === IssuePriority.HIGH) {
+    return 'warning';
+  } else if (priority === IssuePriority.LOW) {
+    return 'secondary';
+  } else {
+    return 'info';
+  }
+};
+
+export const mapIssueCategoryToText = (category: IssueCategory | string): string => {
+  if (category === IssueCategory.HEATING_AND_COOLING) {
+    return 'Heating and cooling';
+  } else {
+    return category;
+  }
 };

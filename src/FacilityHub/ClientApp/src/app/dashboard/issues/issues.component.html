@@ -22,12 +22,10 @@
         You do not have any reported issues.
       </c-callout>
     }
-    @if (isTenant) {
-      <c-callout color="secondary">
-        <svg [cIcon]="icons.cilLightbulb" aria-hidden="true"></svg>
-        To report an issue, open the facility and select Report issue.
-      </c-callout>
-    }
+    <c-callout color="secondary">
+      <svg [cIcon]="icons.cilLightbulb" aria-hidden="true"></svg>
+      To report an issue, open the facility and select Report issue.
+    </c-callout>
     @if (issues.length) {
       <div class="desktop-table table-responsive">
         <table cTable [striped]="true">
@@ -37,6 +35,8 @@
               <th scope="col">Occurred at</th>
               <th scope="col">Facility</th>
               <th scope="col">Location</th>
+              <th scope="col">Category</th>
+              <th scope="col">Priority</th>
               <th scope="col">Status</th>
               <th scope="col">Reported by</th>
               <th scope="col">Reported at</th>
@@ -51,6 +51,12 @@
                 <td>{{ issue.occurredAt | fhDate: true }}</td>
                 <td>{{ issue.facilityName }}</td>
                 <td>{{ issue.location | truncate: 25 : { trailingString: '...' } }}</td>
+                <td>{{ mapIssueCategoryToText(issue.category) }}</td>
+                <td>
+                  <c-badge [color]="mapIssuePriorityToColour(issue.priority)">
+                    {{ issue.priority }}
+                  </c-badge>
+                </td>
                 <td>
                   <span class="status-badge" [ngClass]="getIssueBadgeClass(issue.status)">
                     {{ mapIssueStatusToText(issue.status) }}
@@ -75,6 +81,7 @@
             </div>
             <p class="issue-card-meta">{{ issue.facilityName }}</p>
             <p class="issue-card-meta">{{ issue.location }}</p>
+            <p class="issue-card-meta">{{ mapIssueCategoryToText(issue.category) }} · {{ issue.priority }}</p>
             <p class="issue-card-meta">Occurred {{ issue.occurredAt | fhDate: true }}</p>
           </a>
         }

@@ -14,6 +14,8 @@ public class IssueTests
         var issue = TestData.Issue();
 
         issue.Status.Must().Be(IssueStatus.Filed);
+        issue.Priority.Must().Be(IssuePriority.Medium);
+        issue.Category.Must().Be(IssueCategory.Plumbing);
         issue.Code.Must().Match("^[a-zA-Z0-9]{8}$");
         issue.Log.Must().HaveCount(1);
         var entry = issue.Log.Single();
@@ -38,6 +40,18 @@ public class IssueTests
         issue.CanScheduleRepair().Must().Be(canScheduleRepair);
         issue.CanMarkAsRepaired().Must().Be(canMarkAsRepaired);
         issue.CanClose(_tenantUser).Must().Be(canClose);
+    }
+
+    [Fact]
+    public void ChangePriorityUpdatesThePriority()
+    {
+        var issue = TestData.Issue();
+
+        issue.ChangePriority(IssuePriority.Emergency);
+
+        issue.Priority.Must().Be(IssuePriority.Emergency);
+        issue.Category.Must().Be(IssueCategory.Plumbing);
+        issue.Status.Must().Be(IssueStatus.Filed);
     }
 
     [Fact]
@@ -66,6 +80,41 @@ public class IssueTests
     }
 
     [Fact]
+    public void TheTenantCanCloseAnIssueAManagerFiledOnTheirBehalf()
+    {
+        var facility = TestData.Facility(_manager);
+        facility.SetTenant(_tenantUser);
+        var issue = facility.ReportIssue(_manager, DateTimeOffset.UtcNow.AddHours(-1), "The tap leaks", "Kitchen",
+            null, IssuePriority.Medium, IssueCategory.Plumbing);
+        issue.Validate(_manager, null);
+        issue.ScheduleRepair(_manager, null, null, null!);
+        issue.MarkRepaired(_manager, null);
+
+        issue.Filer.Must().Be(_manager);
+        issue.FiledBy.VerifyNullable().NotBeNull();
+        issue.CanClose(_tenantUser).Must().BeTrue();
+        issue.CanClose(_manager).Must().BeFalse();
+    }
+
+    [Fact]
+    public void AnOwnerOrManagerCanCloseARepairedIssueOnAVacantFacility()
+    {
+        var owner = TestData.User("Olu", "Owner", "olu@example.com");
+        var facility = TestData.Facility(_manager);
+        facility.AddOwner(owner);
+        var issue = facility.ReportIssue(_manager, DateTimeOffset.UtcNow.AddHours(-1), "The tap leaks", "Kitchen",
+            null, IssuePriority.Medium, IssueCategory.Plumbing);
+        issue.Validate(_manager, null);
+        issue.ScheduleRepair(_manager, null, null, null!);
+        issue.MarkRepaired(_manager, null);
+
+        issue.FiledBy.VerifyNullable().BeNull();
+        issue.CanClose(_manager).Must().BeTrue();
+        issue.CanClose(owner).Must().BeTrue();
+        issue.CanClose(_tenantUser).Must().BeFalse();
+    }
+
+    [Fact]
     public void NobodyCanCloseAnIssueFiledByATenantWithoutAnAccount()
     {
         var issue = TestData.Issue(tenantUser: null);
@@ -74,6 +123,7 @@ public class IssueTests
         issue.MarkRepaired(_manager, null);
 
         issue.CanClose(_tenantUser).Must().BeFalse();
+        issue.CanClose(_manager).Must().BeFalse();
     }
 
     [Fact]
@@ -88,6 +138,25 @@ public class IssueTests
         issue.Repairer.VerifyNullable().NotBeNull();
         issue.Repairer!.Name.Must().Be("Bob");
         issue.Repairer.PhoneNumber.Must().Be("0900");
+        issue.ScheduledRepairDate.VerifyNullable().BeNull();
+        issue.ScheduledRepairStartTime.VerifyNullable().BeNull();
+        issue.ScheduledRepairEndTime.VerifyNullable().BeNull();
+    }
+
+    [Fact]
+    public void ScheduleRepairRecordsTheWindow()
+    {
+        var issue = TestData.Issue();
+        issue.Validate(_manager, null);
+        var date = new DateOnly(2026, 12, 28);
+        var start = new TimeOnly(9, 0);
+        var end = new TimeOnly(12, 0);
+
+        issue.ScheduleRepair(_manager, null, "Bob", "0900", date, start, end);
+
+        issue.ScheduledRepairDate.Must().Be(date);
+        issue.ScheduledRepairStartTime.Must().Be(start);
+        issue.ScheduledRepairEndTime.Must().Be(end);
     }
 
     [Theory]

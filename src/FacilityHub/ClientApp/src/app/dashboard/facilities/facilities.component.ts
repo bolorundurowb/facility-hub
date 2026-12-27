@@ -71,6 +71,10 @@ export class FacilitiesComponent implements OnInit {
 
   onPreviewMapReady(map: Leaflet.Map, facility: any) {
     setTimeout(() => {
+      if (!map.getContainer()?.isConnected) {
+        return;
+      }
+
       map.invalidateSize();
       map.setView([ facility.location.latitude, facility.location.longitude ], 15);
     });

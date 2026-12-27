@@ -9,10 +9,18 @@ import {
 } from '../../services';
 import { ActivatedRoute } from '@angular/router';
 import * as Leaflet from 'leaflet';
-import { createMarker, getLayers, mapDocumentTypeToText, mapIssueStatusToBadgeClass, mapIssueStatusToText } from '../../utils';
+import {
+  createMarker,
+  getLayers,
+  mapDocumentTypeToText,
+  mapIssueCategoryToText,
+  mapIssuePriorityToColour,
+  mapIssueStatusToBadgeClass,
+  mapIssueStatusToText
+} from '../../utils';
 import { Location } from '@angular/common';
 import { cilArrowLeft, cilCloudDownload, cilCloudUpload, cilNoteAdd, cilTrash, cilUserPlus } from '@coreui/icons';
-import { DocumentRes, DocumentType, IssueRes, LocationRes, TenantRes } from '../../models';
+import { DocumentRes, DocumentType, IssueCategory, IssuePriority, IssueRes, LocationRes, TenantRes } from '../../models';
 import { HttpEventType } from '@angular/common/http';
 
 interface FacilityDetailsDto {
@@ -44,6 +52,8 @@ interface FacilityIssuePayload {
   description?: string;
   location?: string;
   remedialAction?: string;
+  priority?: IssuePriority;
+  category?: IssueCategory;
 }
 
 @Component({
@@ -88,6 +98,10 @@ export class FacilityDetailsComponent implements OnInit {
   protected readonly mapDocumentTypeToText = mapDocumentTypeToText;
   protected readonly getIssueBadgeClass = mapIssueStatusToBadgeClass;
   protected readonly mapIssueStatusToText = mapIssueStatusToText;
+  protected readonly mapIssuePriorityToColour = mapIssuePriorityToColour;
+  protected readonly mapIssueCategoryToText = mapIssueCategoryToText;
+  protected readonly issuePriorities = Object.values(IssuePriority);
+  protected readonly issueCategories = Object.values(IssueCategory);
 
   async ngOnInit() {
     await this.load();
@@ -178,8 +192,12 @@ export class FacilityDetailsComponent implements OnInit {
     }
 
     setTimeout(() => {
+      if (!map.getContainer()?.isConnected || !this.facility?.location) {
+        return;
+      }
+
       map.invalidateSize();
-      map.setView([ this.facility!.location!.latitude, this.facility!.location!.longitude ], 17);
+      map.setView([ this.facility.location.latitude, this.facility.location.longitude ], 17);
     });
   }
 
@@ -194,10 +212,7 @@ export class FacilityDetailsComponent implements OnInit {
     try {
       const response = await this.facilityService.deleteDocument(this.facilityId!, document.id);
 
-      const documentIndex = this.documents.findIndex((doc) => {
-        return doc.id === document.id;
-      });
-      this.documents.splice(documentIndex, 1);
+      this.documents = this.documents.filter(doc => doc.id !== document.id);
 
       this.notificationService.showSuccess(response.message);
     } catch (e) {
@@ -243,7 +258,7 @@ export class FacilityDetailsComponent implements OnInit {
   showNewIssueModal() {
     this.hasError = false;
     this.errorMessage = undefined;
-    this.newIssuePayload = {};
+    this.newIssuePayload = { priority: IssuePriority.MEDIUM };
     this.isReportModalVisible = true;
   }
 

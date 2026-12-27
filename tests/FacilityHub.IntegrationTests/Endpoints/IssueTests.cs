@@ -1,5 +1,7 @@
+using System.Text.Json;
 using FacilityHub.Enums;
 using FacilityHub.IntegrationTests.Infrastructure;
+using Microsoft.EntityFrameworkCore;
 
 namespace FacilityHub.IntegrationTests.Endpoints;
 
@@ -14,6 +16,8 @@ public class IssueTests(ApiFixture api) : IntegrationTest(api)
             .JsonAsync(201);
         var path = $"/api/issues/{reported.Id()}";
         reported.Text("status").Must().Be("Filed");
+        reported.Text("priority").Must().Be("Medium");
+        reported.Text("category").Must().Be("Plumbing");
         reported.GetProperty("facilityId").GetGuid().Must().Be(scenario.FacilityId);
         reported.GetProperty("filerUserId").GetGuid().Must().Be(scenario.Tenant.Id);
 
@@ -23,6 +27,7 @@ public class IssueTests(ApiFixture api) : IntegrationTest(api)
         var scheduled = await scenario.Owner.PatchAsync($"{path}/schedule-repair",
             new { notes = "Booked", repairerName = "Bob", repairerPhoneNumber = "0900" }).JsonAsync(200);
         scheduled.Text("status").Must().Be("RepairScheduled");
+        scheduled.GetProperty("scheduledRepairDate").ValueKind.Must().Be(JsonValueKind.Null);
 
         var repaired = await scenario.Manager.PatchAsync($"{path}/mark-as-repaired", new { notes = "Done" })
             .JsonAsync(200);
@@ -34,6 +39,7 @@ public class IssueTests(ApiFixture api) : IntegrationTest(api)
         closed.Text("status").Must().Be("Closed");
         closed.GetProperty("repairer").Text("name").Must().Be("Bob");
         closed.GetProperty("repairer").Text("phoneNumber").Must().Be("0900");
+        closed.GetProperty("scheduledRepairDate").ValueKind.Must().Be(JsonValueKind.Null);
         closed.Text("filerName").Must().Be("Tara Tenant");
         closed.GetProperty("occurredAt").GetDateTimeOffset()
             .Must().Be(new DateTimeOffset(2024, 3, 1, 8, 30, 0, TimeSpan.Zero));
@@ -73,13 +79,63 @@ public class IssueTests(ApiFixture api) : IntegrationTest(api)
     [Theory]
     [InlineData("manager")]
     [InlineData("owner")]
-    [InlineData("stranger")]
-    public async Task OnlyTheTenantCanReportAnIssue(string role)
+    [InlineData("tenant")]
+    public async Task OwnersManagersAndTenantsCanReportAnIssue(string role)
     {
         var scenario = await CreateScenarioAsync();
 
-        await scenario[role].PostAsync("/api/issues/report", IssueRequest(scenario.FacilityId))
+        var reported = await scenario[role].PostAsync("/api/issues/report", IssueRequest(scenario.FacilityId))
+            .JsonAsync(201);
+
+        reported.Text("status").Must().Be("Filed");
+        reported.GetProperty("facilityId").GetGuid().Must().Be(scenario.FacilityId);
+        reported.GetProperty("filerUserId").GetGuid().Must().Be(scenario[role].Id);
+        reported.Text("filerName").Must().Be(role switch
+        {
+            "manager" => "Mary Manager",
+            "owner" => "Olu Owner",
+            _ => "Tara Tenant"
+        });
+        reported.GetProperty("canManage").GetBoolean().Must().Be(role is "manager" or "owner");
+    }
+
+    [Fact]
+    public async Task StrangerCannotReportAnIssue()
+    {
+        var scenario = await CreateScenarioAsync();
+
+        await scenario.Stranger.PostAsync("/api/issues/report", IssueRequest(scenario.FacilityId))
             .MessageAsync(403, "You cannot report issues on this facility");
+    }
+
+    [Fact]
+    public async Task TenantCannotReportAnIssueOnAnotherFacility()
+    {
+        var scenario = await CreateScenarioAsync();
+        var otherFacilityId = await CreateFacilityAsync(scenario.Manager, "Other Court");
+
+        await scenario.Tenant.PostAsync("/api/issues/report", IssueRequest(otherFacilityId))
+            .MessageAsync(403, "You cannot report issues on this facility");
+    }
+
+    [Theory]
+    [InlineData("manager")]
+    [InlineData("owner")]
+    public async Task OwnersAndManagersCanReportAnIssueOnAVacantFacility(string role)
+    {
+        var manager = await RegisterAsync("Mary", "Manager");
+        var owner = await RegisterAsync("Olu", "Owner");
+        var facilityId = await CreateFacilityAsync(manager);
+        await AddOwnerAsync(manager, facilityId, owner);
+        var filer = role == "owner" ? owner : manager;
+
+        var reported = await filer.PostAsync("/api/issues/report", IssueRequest(facilityId)).JsonAsync(201);
+        var issueId = reported.Id();
+
+        reported.GetProperty("filerUserId").GetGuid().Must().Be(filer.Id);
+        reported.GetProperty("filerTenantId").ValueKind.Must().Be(System.Text.Json.JsonValueKind.Null);
+        await filer.GetAsync($"/api/issues/{issueId}").StatusAsync(200);
+        (await filer.GetAsync("/api/issues").JsonAsync(200)).Ids().Must().Contain(issueId);
     }
 
     [Fact]
@@ -95,7 +151,92 @@ public class IssueTests(ApiFixture api) : IntegrationTest(api)
             location = ""
         }).InvalidFieldsAsync();
 
-        invalidFields.Must().BeSequenceEqual(["Description", "FacilityId", "Location", "OccurredAt"]);
+        invalidFields.Must().BeSequenceEqual(["Category", "Description", "FacilityId", "Location", "OccurredAt"]);
+    }
+
+    [Fact]
+    public async Task ReportStoresTheChosenPriorityAndCategory()
+    {
+        var scenario = await CreateScenarioAsync();
+
+        var reported = await scenario.Tenant.PostAsync("/api/issues/report", new
+        {
+            facilityId = scenario.FacilityId,
+            occurredAt = new DateTimeOffset(2024, 3, 1, 9, 30, 0, TimeSpan.FromHours(1)),
+            description = "The boiler is cold",
+            location = "Utility room",
+            priority = "Low",
+            category = "HeatingAndCooling"
+        }).JsonAsync(201);
+
+        reported.Text("priority").Must().Be("Low");
+        reported.Text("category").Must().Be("HeatingAndCooling");
+
+        var stored = await scenario.Manager.GetAsync($"/api/issues/{reported.Id()}").JsonAsync(200);
+        stored.Text("priority").Must().Be("Low");
+        stored.Text("category").Must().Be("HeatingAndCooling");
+    }
+
+    [Fact]
+    public async Task ReportRejectsUnknownPriorityAndCategoryValues()
+    {
+        var scenario = await CreateScenarioAsync();
+
+        (await scenario.Tenant.PostAsync("/api/issues/report", new
+        {
+            facilityId = scenario.FacilityId,
+            occurredAt = new DateTimeOffset(2024, 3, 1, 9, 30, 0, TimeSpan.FromHours(1)),
+            description = "The tap leaks",
+            location = "Kitchen",
+            priority = 999,
+            category = 999
+        }).InvalidFieldsAsync()).Must().BeSequenceEqual(["Category", "Priority"]);
+    }
+
+    [Theory]
+    [InlineData("manager")]
+    [InlineData("owner")]
+    public async Task ManagersAndOwnersCanChangeThePriority(string role)
+    {
+        var scenario = await CreateScenarioAsync();
+        var issueId = await ReportIssueAsync(scenario.Tenant, scenario.FacilityId);
+        var path = $"/api/issues/{issueId}";
+
+        await scenario.Manager.PatchAsync($"{path}/validate", new { notes = "Seen" }).StatusAsync(200);
+
+        var updated = await scenario[role].PatchAsync($"{path}/priority", new { priority = "Emergency" })
+            .JsonAsync(200);
+        updated.Text("priority").Must().Be("Emergency");
+        updated.Text("category").Must().Be("Plumbing");
+        updated.Text("status").Must().Be("Validated");
+        updated.GetProperty("canManage").GetBoolean().Must().BeTrue();
+
+        (await scenario.Tenant.GetAsync(path).JsonAsync(200)).Text("priority").Must().Be("Emergency");
+    }
+
+    [Fact]
+    public async Task TenantCannotChangeThePriority()
+    {
+        var scenario = await CreateScenarioAsync();
+        var issueId = await ReportIssueAsync(scenario.Tenant, scenario.FacilityId);
+
+        await scenario.Tenant.PatchAsync($"/api/issues/{issueId}/priority", new { priority = "High" })
+            .MessageAsync(403, "You cannot manage this issue");
+
+        (await scenario.Manager.GetAsync($"/api/issues/{issueId}").JsonAsync(200)).Text("priority")
+            .Must().Be("Medium");
+    }
+
+    [Fact]
+    public async Task PriorityChangeIsValidated()
+    {
+        var scenario = await CreateScenarioAsync();
+        var issueId = await ReportIssueAsync(scenario.Tenant, scenario.FacilityId);
+
+        (await scenario.Manager.PatchAsync($"/api/issues/{issueId}/priority", new { })
+            .InvalidFieldsAsync()).Must().BeSequenceEqual(["Priority"]);
+        (await scenario.Manager.PatchAsync($"/api/issues/{issueId}/priority", new { priority = 999 })
+            .InvalidFieldsAsync()).Must().BeSequenceEqual(["Priority"]);
     }
 
     [Theory]
@@ -128,6 +269,7 @@ public class IssueTests(ApiFixture api) : IntegrationTest(api)
         foreach (var action in new[]
                      { "validate", "schedule-repair", "mark-as-duplicate", "mark-as-repaired", "close" })
             await scenario.Stranger.PatchAsync($"{path}/{action}", new { }).StatusAsync(404);
+        await scenario.Stranger.PatchAsync($"{path}/priority", new { priority = "High" }).StatusAsync(404);
 
         (await IssueStatusAsync(issueId)).Must().Be(IssueStatus.Filed);
     }
@@ -170,6 +312,52 @@ public class IssueTests(ApiFixture api) : IntegrationTest(api)
     }
 
     [Fact]
+    public async Task TenantCanCloseAnIssueAManagerFiledOnTheirBehalf()
+    {
+        var scenario = await CreateScenarioAsync();
+        var reported = await scenario.Manager.PostAsync("/api/issues/report", IssueRequest(scenario.FacilityId))
+            .JsonAsync(201);
+        var issueId = reported.Id();
+        var path = $"/api/issues/{issueId}";
+
+        reported.Text("filerName").Must().Be("Mary Manager");
+        await scenario.Tenant.GetAsync(path).StatusAsync(200);
+        (await scenario.Tenant.GetAsync("/api/issues").JsonAsync(200)).Ids().Must().Contain(issueId);
+
+        await scenario.Manager.PatchAsync($"{path}/validate", new { }).StatusAsync(200);
+        await scenario.Manager.PatchAsync($"{path}/schedule-repair", new { }).StatusAsync(200);
+        var repaired = await scenario.Manager.PatchAsync($"{path}/mark-as-repaired", new { }).JsonAsync(200);
+        repaired.GetProperty("canClose").GetBoolean().Must().BeFalse();
+
+        var tenantView = await scenario.Tenant.GetAsync(path).JsonAsync(200);
+        tenantView.GetProperty("canClose").GetBoolean().Must().BeTrue();
+        tenantView.GetProperty("canManage").GetBoolean().Must().BeFalse();
+
+        await scenario.Manager.PatchAsync($"{path}/close").StatusAsync(400);
+        await scenario.Tenant.PatchAsync($"{path}/close").StatusAsync(200);
+        (await IssueStatusAsync(issueId)).Must().Be(IssueStatus.Closed);
+    }
+
+    [Fact]
+    public async Task OwnerOrManagerCanCloseARepairedIssueOnAVacantFacility()
+    {
+        var manager = await RegisterAsync("Mary", "Manager");
+        var owner = await RegisterAsync("Olu", "Owner");
+        var facilityId = await CreateFacilityAsync(manager);
+        await AddOwnerAsync(manager, facilityId, owner);
+        var issueId = await ReportIssueAsync(manager, facilityId);
+        var path = $"/api/issues/{issueId}";
+
+        await manager.PatchAsync($"{path}/validate", new { }).StatusAsync(200);
+        await manager.PatchAsync($"{path}/schedule-repair", new { }).StatusAsync(200);
+        var repaired = await manager.PatchAsync($"{path}/mark-as-repaired", new { }).JsonAsync(200);
+        repaired.GetProperty("canClose").GetBoolean().Must().BeTrue();
+
+        await owner.PatchAsync($"{path}/close").StatusAsync(200);
+        (await IssueStatusAsync(issueId)).Must().Be(IssueStatus.Closed);
+    }
+
+    [Fact]
     public async Task RepairCanBeScheduledOnlyAfterTheIssueIsValidated()
     {
         var scenario = await CreateScenarioAsync();
@@ -188,6 +376,88 @@ public class IssueTests(ApiFixture api) : IntegrationTest(api)
         await scenario.Manager.PatchAsync($"{path}/schedule-repair", new { })
             .MessageAsync(400, "Issue cannot be scheduled for repair");
         (await IssueStatusAsync(issueId)).Must().Be(IssueStatus.RepairScheduled);
+    }
+
+    [Fact]
+    public async Task ScheduleRepairStoresAndReturnsTheWindow()
+    {
+        var scenario = await CreateScenarioAsync();
+        var issueId = await ReportIssueAsync(scenario.Tenant, scenario.FacilityId);
+        var path = $"/api/issues/{issueId}";
+        var date = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(2));
+        await scenario.Manager.PatchAsync($"{path}/validate", new { }).StatusAsync(200);
+
+        var scheduled = await scenario.Manager.PatchAsync($"{path}/schedule-repair", new
+        {
+            notes = "Booked",
+            repairerName = "Bob",
+            repairerPhoneNumber = "0900",
+            scheduledRepairDate = date,
+            scheduledRepairStartTime = new TimeOnly(9, 0),
+            scheduledRepairEndTime = new TimeOnly(12, 0)
+        }).JsonAsync(200);
+
+        scheduled.Text("status").Must().Be("RepairScheduled");
+        scheduled.Text("scheduledRepairDate").Must().Be(date.ToString("yyyy-MM-dd"));
+        scheduled.Text("scheduledRepairStartTime").Must().Be("09:00:00");
+        scheduled.Text("scheduledRepairEndTime").Must().Be("12:00:00");
+
+        var loaded = await scenario.Tenant.GetAsync(path).JsonAsync(200);
+        loaded.Text("scheduledRepairDate").Must().Be(date.ToString("yyyy-MM-dd"));
+        loaded.Text("scheduledRepairStartTime").Must().Be("09:00:00");
+        loaded.Text("scheduledRepairEndTime").Must().Be("12:00:00");
+
+        var stored = await WithDatabase(db => db.Issues.AsNoTracking().SingleAsync(x => x.Id == issueId));
+        stored.ScheduledRepairDate.Must().Be(date);
+        stored.ScheduledRepairStartTime.Must().Be(new TimeOnly(9, 0));
+        stored.ScheduledRepairEndTime.Must().Be(new TimeOnly(12, 0));
+    }
+
+    [Fact]
+    public async Task ScheduleRepairAcceptsADateWithoutTimes()
+    {
+        var scenario = await CreateScenarioAsync();
+        var issueId = await ReportIssueAsync(scenario.Tenant, scenario.FacilityId);
+        var path = $"/api/issues/{issueId}";
+        var date = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(3));
+        await scenario.Manager.PatchAsync($"{path}/validate", new { }).StatusAsync(200);
+
+        var scheduled = await scenario.Manager.PatchAsync($"{path}/schedule-repair", new
+        {
+            scheduledRepairDate = date
+        }).JsonAsync(200);
+
+        scheduled.Text("scheduledRepairDate").Must().Be(date.ToString("yyyy-MM-dd"));
+        scheduled.GetProperty("scheduledRepairStartTime").ValueKind.Must().Be(JsonValueKind.Null);
+        scheduled.GetProperty("scheduledRepairEndTime").ValueKind.Must().Be(JsonValueKind.Null);
+    }
+
+    [Fact]
+    public async Task ScheduleRepairRejectsAnInvalidWindowWith412()
+    {
+        var scenario = await CreateScenarioAsync();
+        var issueId = await ReportIssueAsync(scenario.Tenant, scenario.FacilityId);
+        var path = $"/api/issues/{issueId}";
+        await scenario.Manager.PatchAsync($"{path}/validate", new { }).StatusAsync(200);
+
+        (await scenario.Manager.PatchAsync($"{path}/schedule-repair", new
+        {
+            scheduledRepairDate = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(-1))
+        }).InvalidFieldsAsync()).Must().BeSequenceEqual(["ScheduledRepairDate"]);
+
+        (await scenario.Manager.PatchAsync($"{path}/schedule-repair", new
+        {
+            scheduledRepairDate = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(2)),
+            scheduledRepairStartTime = new TimeOnly(12, 0),
+            scheduledRepairEndTime = new TimeOnly(9, 0)
+        }).InvalidFieldsAsync()).Must().BeSequenceEqual(["ScheduledRepairEndTime"]);
+
+        (await scenario.Manager.PatchAsync($"{path}/schedule-repair", new
+        {
+            scheduledRepairStartTime = new TimeOnly(9, 0)
+        }).InvalidFieldsAsync()).Must().BeSequenceEqual(["ScheduledRepairDate"]);
+
+        (await IssueStatusAsync(issueId)).Must().Be(IssueStatus.Validated);
     }
 
     [Fact]
@@ -262,5 +532,6 @@ public class IssueTests(ApiFixture api) : IntegrationTest(api)
         foreach (var action in new[]
                      { "validate", "schedule-repair", "mark-as-duplicate", "mark-as-repaired", "close" })
             await user.PatchAsync($"{path}/{action}", new { }).StatusAsync(403);
+        await user.PatchAsync($"{path}/priority", new { priority = "High" }).StatusAsync(403);
     }
 }

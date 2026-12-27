@@ -43,7 +43,6 @@ describe('ResetPasswordComponent', () => {
 
   describe('with the reset link open', () => {
     beforeEach(async () => {
-      vi.spyOn(console, 'log').mockImplementation(() => {});
       await open();
     });
 

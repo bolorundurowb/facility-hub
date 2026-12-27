@@ -31,7 +31,6 @@ export class ResetPasswordComponent implements OnInit {
   }
 
   ngOnInit() {
-    console.log(this.route.snapshot.queryParams);
     this.payload.userId = this.route.snapshot.queryParams['user-ref'];
     this.payload.resetCode = this.route.snapshot.queryParams['reset-code'];
   }

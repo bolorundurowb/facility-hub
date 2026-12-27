@@ -157,10 +157,7 @@ export class IssueDetailsComponent implements OnInit {
     try {
       const response = await this.issueService.deleteDocument(this.issueId!, document.id);
 
-      const documentIndex = this.documents.findIndex((doc) => {
-        return doc.id === document.id;
-      });
-      this.documents.splice(documentIndex, 1);
+      this.documents = this.documents.filter(doc => doc.id !== document.id);
 
       this.notificationService.showSuccess(response.message);
     } catch (e) {
@@ -231,7 +228,7 @@ export class IssueDetailsComponent implements OnInit {
   }
 
   canBeMarkedAsDuplicated(): boolean {
-    return this.issue?.status === 'Filed';
+    return !this.isTenant && this.issue?.status === 'Filed';
   }
 
   showDuplicateModal() {

@@ -9,7 +9,10 @@
     "start:windows": "ng serve --hmr --port 44485 --ssl --ssl-cert \"%APPDATA%\\ASP.NET\\https\\%npm_package_name%.pem\" --ssl-key \"%APPDATA%\\ASP.NET\\https\\%npm_package_name%.key\"",
     "start:default": "ng serve --hmr --port 44485 --ssl --ssl-cert \"$HOME/.aspnet/https/${npm_package_name}.pem\" --ssl-key \"$HOME/.aspnet/https/${npm_package_name}.key\"",
     "build": "ng build",
-    "watch": "ng build --watch --configuration development"
+    "watch": "ng build --watch --configuration development",
+    "test": "ng test --no-watch",
+    "test:watch": "ng test",
+    "test:coverage": "ng test --no-watch --coverage"
   },
   "private": true,
   "dependencies": {
@@ -43,6 +46,9 @@
     "@angular/compiler-cli": "^22.3.4",
     "@types/leaflet": "^1.9.21",
     "@types/node": "^24.0.0",
-    "typescript": "~6.0.0"
+    "@vitest/coverage-v8": "^5.1.2",
+    "jsdom": "^31.3.0",
+    "typescript": "~6.0.0",
+    "vitest": "^5.1.2"
   }
 }

@@ -87,6 +87,32 @@
           },
           "defaultConfiguration": "development"
         },
+        "test": {
+          "builder": "@angular/build:unit-test",
+          "options": {
+            "buildTarget": "facilityhub:build:development",
+            "runner": "vitest",
+            "tsConfig": "tsconfig.spec.json",
+            "runnerConfig": true,
+            "setupFiles": [
+              "src/testing/setup.ts"
+            ],
+            "coverageInclude": [
+              "src/app/**/*.ts"
+            ],
+            "coverageExclude": [
+              "src/app/**/*.spec.ts",
+              "src/app/**/*.module.ts",
+              "src/app/**/index.ts",
+              "src/app/models/**"
+            ],
+            "coverageReporters": [
+              "text-summary",
+              "html",
+              "cobertura"
+            ]
+          }
+        },
         "extract-i18n": {
           "builder": "@angular/build:extract-i18n",
           "options": {

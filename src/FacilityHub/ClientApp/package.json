@@ -9,7 +9,6 @@
     "start:windows": "ng serve --hmr --port 44485 --ssl --ssl-cert \"%APPDATA%\\ASP.NET\\https\\%npm_package_name%.pem\" --ssl-key \"%APPDATA%\\ASP.NET\\https\\%npm_package_name%.key\"",
     "start:default": "ng serve --hmr --port 44485 --ssl --ssl-cert \"$HOME/.aspnet/https/${npm_package_name}.pem\" --ssl-key \"$HOME/.aspnet/https/${npm_package_name}.key\"",
     "build": "ng build",
-    "build:ssr": "ng run facilityhub:server:dev",
     "watch": "ng build --watch --configuration development"
   },
   "private": true,
@@ -23,7 +22,6 @@
     "@angular/forms": "^22.3.4",
     "@angular/platform-browser": "^22.3.4",
     "@angular/platform-browser-dynamic": "^22.3.4",
-    "@angular/platform-server": "^22.3.4",
     "@angular/router": "^22.3.4",
     "@bluehalo/ngx-leaflet": "^22.1.0",
     "@coreui/angular": "^5.7.48",
@@ -40,7 +38,6 @@
     "zone.js": "~0.16.0"
   },
   "devDependencies": {
-    "@angular-devkit/build-angular": "^22.3.2",
     "@angular/build": "^22.3.2",
     "@angular/cli": "^22.3.2",
     "@angular/compiler-cli": "^22.3.4",

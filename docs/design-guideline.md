@@ -48,7 +48,10 @@ Global classes in `src/styles/_components.scss` cover the common parts of a scre
 | `fh-btn` with `fh-btn-primary`, `fh-btn-danger` or `fh-btn-text`; `fh-icon-btn` | Buttons |
 | `fh-field`, `fh-label`, `fh-input`, `fh-field-error` | Form fields |
 | `fh-alert` with `fh-alert-danger`, `fh-alert-success` or `fh-alert-warning` | Messages within a page or form |
-| `fh-state` | Loading, empty and error states |
+| `fh-state` with `fh-spinner` | Loading, empty and error states |
+| `fh-detail-grid` | Label and value pairs on details pages |
+| `fh-dialog-form`, `fh-field-row` | Fields in a dialog, and fields side by side |
+| `fh-wide-only`, `fh-narrow-only` | Content shown only above or below 768px, such as a table and its phone list |
 | `status-badge` with a status class | Issue statuses |
 
 Use `<fh-icon>` for icons and `<fh-logo>` for the logo. Both are in `SharedModule`.

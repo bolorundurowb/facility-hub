@@ -18,15 +18,15 @@
   background-color: var(--fh-auth-panel);
   background-image: url('/assets/images/pattern.svg');
   background-size: 480px 560px;
-  color: #ffffff;
+  color: var(--fh-brand-band-text);
 }
 
 .brand {
-  color: #ffffff;
+  color: var(--fh-brand-band-text);
   text-decoration: none;
 
   &:hover {
-    color: #ffffff;
+    color: var(--fh-brand-band-text);
   }
 }
 

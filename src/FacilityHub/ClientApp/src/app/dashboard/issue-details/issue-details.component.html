@@ -43,7 +43,7 @@
 
   @if (isLoading) {
     <div class="fh-state" role="status">
-      <span class="spinner" aria-hidden="true"></span>
+      <span class="fh-spinner" aria-hidden="true"></span>
       <p>Loading issue</p>
     </div>
   }
@@ -93,7 +93,7 @@
       <div class="fh-card-header">
         <h2>Details</h2>
       </div>
-      <dl class="detail-grid">
+      <dl class="fh-detail-grid">
         <div><dt>Description</dt><dd>{{ issue.description }}</dd></div>
         <div><dt>Location</dt><dd>{{ issue.location }}</dd></div>
         <div><dt>Remedial action taken</dt><dd>{{ issue.remedialAction || 'None' }}</dd></div>
@@ -115,7 +115,7 @@
         <div class="fh-card-header">
           <h2>Repairer</h2>
         </div>
-        <dl class="detail-grid">
+        <dl class="fh-detail-grid">
           <div><dt>Name</dt><dd>{{ issue.repairer.name || 'Not given' }}</dd></div>
           <div><dt>Phone number</dt><dd>{{ issue.repairer.phoneNumber || 'Not given' }}</dd></div>
         </dl>
@@ -141,7 +141,7 @@
           }
         </div>
       } @else {
-        <div class="fh-table-wrap wide-only">
+        <div class="fh-table-wrap fh-wide-only">
           <table class="fh-table fh-table-docs">
             <thead>
               <tr>
@@ -167,7 +167,7 @@
             </tbody>
           </table>
         </div>
-        <div class="narrow-only">
+        <div class="fh-narrow-only">
           @for (document of documents; track document.id) {
             <div class="fh-list-item document-row">
               <div class="row-text">
@@ -236,7 +236,7 @@
           }
         </ol>
       }
-      <form class="fh-card-body dialog-form comment-form" (ngSubmit)="addComment()">
+      <form class="fh-card-body fh-dialog-form comment-form" (ngSubmit)="addComment()">
         @if (commentError) {
           <div class="fh-alert fh-alert-danger" role="alert">{{ commentError }}</div>
         }
@@ -271,7 +271,7 @@
     </button>
   </c-modal-header>
   <c-modal-body>
-    <form class="dialog-form">
+    <form class="fh-dialog-form">
       @if (hasError) {
         <div class="fh-alert fh-alert-danger" role="alert">{{ errorMessage }}</div>
       }
@@ -324,7 +324,7 @@
     </button>
   </c-modal-header>
   <c-modal-body>
-    <form class="dialog-form">
+    <form class="fh-dialog-form">
       @if (hasError) {
         <div class="fh-alert fh-alert-danger" role="alert">{{ errorMessage }}</div>
       }
@@ -342,7 +342,7 @@
           <input id="issue-scheduled-repair-date" class="fh-input" type="date" name="issue-scheduled-repair-date" aria-describedby="issue-scheduled-repair-help" [(ngModel)]="transitionPayload.scheduledRepairDate"/>
           <div class="help" id="issue-scheduled-repair-help">The date the repair is planned for.</div>
         </div>
-        <div class="field-row">
+        <div class="fh-field-row">
           <div class="fh-field">
             <label class="fh-label" for="issue-scheduled-repair-start-time">Start time <span class="fh-optional">(optional)</span></label>
             <input id="issue-scheduled-repair-start-time" class="fh-input" type="time" name="issue-scheduled-repair-start-time" [(ngModel)]="transitionPayload.scheduledRepairStartTime"/>
@@ -374,7 +374,7 @@
     </button>
   </c-modal-header>
   <c-modal-body>
-    <form class="dialog-form">
+    <form class="fh-dialog-form">
       @if (hasError) {
         <div class="fh-alert fh-alert-danger" role="alert">{{ errorMessage }}</div>
       }
@@ -399,7 +399,7 @@
     </button>
   </c-modal-header>
   <c-modal-body>
-    <form class="dialog-form">
+    <form class="fh-dialog-form">
       @if (hasError) {
         <div class="fh-alert fh-alert-danger" role="alert">{{ errorMessage }}</div>
       }
@@ -424,7 +424,7 @@
     <h2 cModalTitle>Confirm issue resolved</h2>
   </c-modal-header>
   <c-modal-body>
-    <div class="dialog-form">
+    <div class="fh-dialog-form">
       @if (hasError) {
         <div class="fh-alert fh-alert-danger" role="alert">{{ errorMessage }}</div>
       }
@@ -445,7 +445,7 @@
     </button>
   </c-modal-header>
   <c-modal-body>
-    <form class="dialog-form">
+    <form class="fh-dialog-form">
       @if (hasError) {
         <div class="fh-alert fh-alert-danger" role="alert">{{ errorMessage }}</div>
       }

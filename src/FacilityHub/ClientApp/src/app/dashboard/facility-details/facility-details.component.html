@@ -22,7 +22,7 @@
 
   @if (isLoading) {
     <div class="fh-state" role="status">
-      <span class="spinner" aria-hidden="true"></span>
+      <span class="fh-spinner" aria-hidden="true"></span>
       <p>Loading facility</p>
     </div>
   }
@@ -80,7 +80,7 @@
               }
             </div>
           </div>
-          <dl class="detail-grid">
+          <dl class="fh-detail-grid">
             <div><dt>Email</dt><dd>{{ facility.tenant.emailAddress }}</dd></div>
             <div><dt>Phone number</dt><dd>{{ facility.tenant.phoneNumber || 'Not given' }}</dd></div>
             <div><dt>Tenancy started</dt><dd>{{ facility.tenant.startsAt | fhDate }}</dd></div>
@@ -216,7 +216,7 @@
           <p>No issues have been reported on this facility. Select Report issue to file one.</p>
         </div>
       } @else {
-        <div class="fh-table-wrap wide-only">
+        <div class="fh-table-wrap fh-wide-only">
           <table class="fh-table">
             <thead>
               <tr>
@@ -249,7 +249,7 @@
             </tbody>
           </table>
         </div>
-        <div class="narrow-only">
+        <div class="fh-narrow-only">
           @for (issue of issues; track issue.id) {
             <a class="fh-list-item" [routerLink]="['/dashboard/issues', issue.id]">
               <span class="row-top">
@@ -286,7 +286,7 @@
           }
         </div>
       } @else {
-        <div class="fh-table-wrap wide-only">
+        <div class="fh-table-wrap fh-wide-only">
           <table class="fh-table fh-table-docs">
             <thead>
               <tr>
@@ -312,7 +312,7 @@
             </tbody>
           </table>
         </div>
-        <div class="narrow-only">
+        <div class="fh-narrow-only">
           @for (document of documents; track document.id) {
             <div class="fh-list-item document-row">
               <div class="person-text">
@@ -347,7 +347,7 @@
     </button>
   </c-modal-header>
   <c-modal-body>
-    <form class="dialog-form">
+    <form class="fh-dialog-form">
       @if (hasError) {
         <div class="fh-alert fh-alert-danger" role="alert">{{ errorMessage }}</div>
       }
@@ -414,7 +414,7 @@
     </button>
   </c-modal-header>
   <c-modal-body>
-    <form class="dialog-form">
+    <form class="fh-dialog-form">
       @if (hasError) {
         <div class="fh-alert fh-alert-danger" role="alert">{{ errorMessage }}</div>
       }
@@ -453,7 +453,7 @@
     </button>
   </c-modal-header>
   <c-modal-body>
-    <form class="dialog-form">
+    <form class="fh-dialog-form">
       @if (hasError) {
         <div class="fh-alert fh-alert-danger" role="alert">{{ errorMessage }}</div>
       }
@@ -470,7 +470,7 @@
         <label class="fh-label" for="tenant-phone-number">Tenant's phone number <span class="fh-optional">(optional)</span></label>
         <input id="tenant-phone-number" class="fh-input" name="phone-number" type="tel" [(ngModel)]="newTenantPayload.phoneNumber">
       </div>
-      <div class="field-row">
+      <div class="fh-field-row">
         <div class="fh-field">
           <label class="fh-label" for="tenancy-start-date">Tenancy starts</label>
           <input id="tenancy-start-date" class="fh-input" type="date" name="tenancy-start-date" [(ngModel)]="newTenantPayload.startsAt">
@@ -500,14 +500,14 @@
     </button>
   </c-modal-header>
   <c-modal-body>
-    <form class="dialog-form">
+    <form class="fh-dialog-form">
       @if (hasError) {
         <div class="fh-alert fh-alert-danger" role="alert">{{ errorMessage }}</div>
       }
       @switch (tenancyAction) {
         @case ('renew') {
           <p>The new period must start after the current period ends. Previous periods are kept in the tenancy history.</p>
-          <div class="field-row">
+          <div class="fh-field-row">
             <div class="fh-field">
               <label class="fh-label" for="renew-start-date">New period starts</label>
               <input id="renew-start-date" class="fh-input" type="date" name="renew-start-date" [(ngModel)]="renewalPayload.startsAt">
@@ -538,7 +538,7 @@
           </div>
         }
         @case ('payment') {
-          <div class="field-row">
+          <div class="fh-field-row">
             <div class="fh-field">
               <label class="fh-label" for="payment-date">Payment date</label>
               <input id="payment-date" class="fh-input" type="date" name="payment-date" [(ngModel)]="paymentPayload.date">
@@ -570,7 +570,7 @@
     </button>
   </c-modal-header>
   <c-modal-body>
-    <form class="dialog-form">
+    <form class="fh-dialog-form">
       @if (hasError) {
         <div class="fh-alert fh-alert-danger" role="alert">{{ errorMessage }}</div>
       }
@@ -586,7 +586,7 @@
         <label class="fh-label" for="issue-location">Where in the facility?</label>
         <input id="issue-location" class="fh-input" name="issue-location" placeholder="For example, kitchen" [(ngModel)]="newIssuePayload.location">
       </div>
-      <div class="field-row">
+      <div class="fh-field-row">
         <div class="fh-field">
           <label class="fh-label" for="issue-category">Category</label>
           <select id="issue-category" class="fh-input" name="issue-category" [(ngModel)]="newIssuePayload.category">

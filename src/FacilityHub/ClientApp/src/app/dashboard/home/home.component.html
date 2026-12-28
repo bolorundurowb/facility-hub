@@ -1,170 +1,293 @@
-<div>
-  <c-header>
-    <h3 class="page-title">Dashboard</h3>
-  </c-header>
+<div class="fh-page">
+  <header class="fh-page-header">
+    <div class="fh-page-header-text">
+      <h1 class="page-title">
+        @if (userName) {
+          Welcome, {{ userName }}
+        } @else {
+          Welcome
+        }
+      </h1>
+      <p class="fh-page-subtitle">Here is where your facilities and issues stand today.</p>
+    </div>
+    <div class="fh-page-actions">
+      <a class="fh-btn fh-btn-primary" routerLink="/dashboard/facilities" [queryParams]="{ new: true }">
+        <fh-icon name="plus" [size]="18"></fh-icon>
+        New facility
+      </a>
+    </div>
+  </header>
 
-  <div class="welcome">
-    @if (userName) {
-      Welcome, <span>{{ userName }}</span>
-    } @else {
-      Welcome
-    }
-  </div>
+  @if (isLoading) {
+    <div class="fh-state" role="status">
+      <c-spinner color="primary" variant="grow"></c-spinner>
+      <p>Loading your figures</p>
+    </div>
+  }
 
-  <c-container>
-    @if (isLoading) {
-      <div class="loading">
+  @if (!isLoading && loadError) {
+    <div class="fh-card fh-state" role="alert">
+      <p>{{ loadError }}</p>
+      <button class="fh-btn fh-btn-primary" type="button" (click)="load()">Try again</button>
+    </div>
+  }
+
+  @if (!isLoading && !loadError) {
+    <section class="stat-section" aria-labelledby="facility-stats">
+      <h2 class="fh-section-label" id="facility-stats">Facilities</h2>
+      <div class="stat-grid">
+        @for (card of facilityCards; track card.title) {
+          <ng-container [ngTemplateOutlet]="statCard" [ngTemplateOutletContext]="{ $implicit: card }"></ng-container>
+        }
+      </div>
+    </section>
+
+    <section class="stat-section" aria-labelledby="issue-stats">
+      <h2 class="fh-section-label" id="issue-stats">Issues</h2>
+      <div class="stat-grid">
+        @for (card of issueCards; track card.title) {
+          <ng-container [ngTemplateOutlet]="statCard" [ngTemplateOutletContext]="{ $implicit: card }"></ng-container>
+        }
+      </div>
+    </section>
+  }
+
+  <section class="fh-card recent-issues" aria-labelledby="recent-issues-title">
+    <div class="fh-card-header">
+      <h2 id="recent-issues-title">Recent issues</h2>
+      <a class="view-all" routerLink="/dashboard/issues">
+        View all
+        <fh-icon name="arrow-right" [size]="16"></fh-icon>
+      </a>
+    </div>
+
+    @if (isLoadingRecentIssues) {
+      <div class="fh-state" role="status">
         <c-spinner color="primary" variant="grow"></c-spinner>
+        <p>Loading recent issues</p>
       </div>
     }
 
-    @if (!isLoading && loadError) {
-      <c-callout color="danger" class="page-error">
-        <p>{{ loadError }}</p>
-        <button cButton color="primary" (click)="load()">Try again</button>
-      </c-callout>
+    @if (!isLoadingRecentIssues && recentIssuesError) {
+      <div class="fh-state" role="alert">
+        <p>{{ recentIssuesError }}</p>
+        <button class="fh-btn fh-btn-primary" type="button" (click)="loadRecentIssues()">Try again</button>
+      </div>
     }
 
-    @if (!isLoading && !loadError) {
-      <c-row class="dashboard-cards">
-        @for (card of cards; track card.title) {
-          <c-col [xs]="12" [sm]="12" [md]="6" [lg]="4" [xl]="4">
-            <fh-widget
-              [title]="card.title"
-              [value]="card.value"
-              [link]="card.link"
-            ></fh-widget>
-          </c-col>
+    @if (!isLoadingRecentIssues && !recentIssuesError && !recentIssues.length) {
+      <div class="fh-state">
+        <p>No issues have been reported yet. Issues you report or manage will appear here.</p>
+      </div>
+    }
+
+    @if (!isLoadingRecentIssues && !recentIssuesError && recentIssues.length) {
+      <div class="desktop-table fh-table-wrap">
+        <table class="fh-table recent-table">
+          <thead>
+            <tr>
+              <th scope="col">Code</th>
+              <th scope="col">Summary</th>
+              <th scope="col">Facility</th>
+              <th scope="col">Status</th>
+              <th scope="col">Reported</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (issue of recentIssues; track issue.id) {
+              <tr>
+                <th scope="row">
+                  <a class="fh-code-link" [routerLink]="['/dashboard/issues', issue.id]">{{ issue.code }}</a>
+                </th>
+                <td>{{ issue.description | truncate: 60 : { trailingString: '...' } }}</td>
+                <td>{{ issue.facilityName }}</td>
+                <td>
+                  <span class="status-badge" [ngClass]="getIssueBadgeClass(issue.status)">
+                    {{ mapIssueStatusToText(issue.status) }}
+                  </span>
+                </td>
+                <td class="muted-cell">{{ issue.filedAt | fhDate: true }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+
+      <div class="mobile-cards">
+        @for (issue of recentIssues; track issue.id) {
+          <a class="fh-list-item" [routerLink]="['/dashboard/issues', issue.id]">
+            <span class="item-top">
+              <span class="item-code">{{ issue.code }}</span>
+              <span class="status-badge" [ngClass]="getIssueBadgeClass(issue.status)">
+                {{ mapIssueStatusToText(issue.status) }}
+              </span>
+            </span>
+            <span class="item-title">{{ issue.description }}</span>
+            <span class="item-meta">{{ issue.facilityName }}@if (issue.location) {, {{ issue.location }}}</span>
+            <span class="item-meta">{{ issue.filedAt | fhDate: true }}</span>
+          </a>
         }
-      </c-row>
+      </div>
+    }
+  </section>
 
-      @if (insightsError) {
-        <c-callout color="danger" class="page-error">
-          <p>{{ insightsError }}</p>
-          <button cButton color="primary" (click)="load()">Try again</button>
-        </c-callout>
-      }
+  <section class="insights" aria-labelledby="insights-title">
+    <div class="insights-heading">
+      <h2 class="section-title" id="insights-title">Insights</h2>
+      <p class="muted">For your active facilities and the issues you can access.</p>
+    </div>
 
-      @if (insights; as data) {
-        <section class="insights" aria-labelledby="insights-title">
-          <h2 id="insights-title">Insights</h2>
-          <p class="insight-help">For your active facilities and the issues you can access.</p>
+    @if (isLoadingInsights) {
+      <div class="fh-card fh-state" role="status">
+        <c-spinner color="primary" variant="grow"></c-spinner>
+        <p>Loading insights</p>
+      </div>
+    }
 
-          <div class="overview-grid">
-            <section class="insight-card" aria-labelledby="lease-expiries-title">
-              <h3 id="lease-expiries-title">Upcoming lease expiries</h3>
-              <p class="insight-help">Tenancies ending in the next {{ data.leaseExpiryWindowDays }} days, including today.</p>
+    @if (!isLoadingInsights && insightsError) {
+      <div class="fh-card fh-state insights-error" role="alert">
+        <p>{{ insightsError }}</p>
+        <button class="fh-btn fh-btn-primary" type="button" (click)="loadInsights()">Try again</button>
+      </div>
+    }
 
-              @if (data.upcomingLeaseExpiries.length) {
-                <div class="desktop-table table-responsive">
-                  <table cTable>
-                    <thead>
-                      <tr>
-                        <th scope="col">Facility</th>
-                        <th scope="col">Tenant</th>
-                        <th scope="col">Expiry</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      @for (lease of data.upcomingLeaseExpiries; track lease.facilityId) {
-                        <tr>
-                          <th scope="row"><a [routerLink]="['/dashboard/facilities', lease.facilityId]">{{ lease.facilityName }}</a></th>
-                          <td>{{ lease.tenantName }}</td>
-                          <td>
-                            {{ lease.periodEnd | fhDate }}
-                            <span class="insight-help expiry-note">{{ lease.daysUntilExpiry === 0 ? 'Due today' : 'In ' + daysText(lease.daysUntilExpiry) }}</span>
-                          </td>
-                        </tr>
-                      }
-                    </tbody>
-                  </table>
-                </div>
-                <ul class="mobile-cards insight-items">
-                  @for (lease of data.upcomingLeaseExpiries; track lease.facilityId) {
-                    <li>
-                      <a [routerLink]="['/dashboard/facilities', lease.facilityId]">{{ lease.facilityName }}</a>
-                      <span>{{ lease.tenantName }}</span>
-                      <span>{{ lease.periodEnd | fhDate }} · {{ lease.daysUntilExpiry === 0 ? 'Due today' : 'In ' + daysText(lease.daysUntilExpiry) }}</span>
-                    </li>
-                  }
-                </ul>
-              } @else {
-                <p class="insight-empty">No tenancies are due to expire in this period.</p>
-              }
-            </section>
-
-            <section class="insight-card" aria-labelledby="resolution-time-title">
-              <h3 id="resolution-time-title">Average resolution time</h3>
-              <p class="insight-help">From filing to closure for issues closed in the last {{ data.resolutionWindowDays }} days.</p>
-              @if (data.averageResolutionDays !== null) {
-                <p class="resolution-value">{{ data.averageResolutionDays | number:'1.0-1' }} {{ data.averageResolutionDays === 1 ? 'day' : 'days' }}</p>
-                <p>Based on {{ data.closedIssueCount }} {{ data.closedIssueCount === 1 ? 'closed issue' : 'closed issues' }}.</p>
-              } @else {
-                <p class="insight-empty">No issues were closed in this period.</p>
-              }
-            </section>
+    @if (!isLoadingInsights && insights; as data) {
+      <div class="overview-grid">
+        <section class="fh-card" aria-labelledby="lease-expiries-title">
+          <div class="fh-card-header">
+            <h3 id="lease-expiries-title">Upcoming lease expiries</h3>
           </div>
+          <p class="insight-help">Tenancies ending in the next {{ data.leaseExpiryWindowDays }} days, including today.</p>
+          @if (data.upcomingLeaseExpiries.length) {
+            <div class="desktop-table fh-table-wrap">
+              <table class="fh-table">
+                <thead>
+                  <tr>
+                    <th scope="col">Facility</th>
+                    <th scope="col">Tenant</th>
+                    <th scope="col">Expiry</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (lease of data.upcomingLeaseExpiries; track lease.facilityId) {
+                    <tr>
+                      <th scope="row"><a class="fh-code-link" [routerLink]="['/dashboard/facilities', lease.facilityId]">{{ lease.facilityName }}</a></th>
+                      <td>{{ lease.tenantName }}</td>
+                      <td>
+                        {{ lease.periodEnd | fhDate }}
+                        <span class="item-meta expiry-note">{{ lease.daysUntilExpiry === 0 ? 'Due today' : 'In ' + daysText(lease.daysUntilExpiry) }}</span>
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+            <div class="mobile-cards">
+              @for (lease of data.upcomingLeaseExpiries; track lease.facilityId) {
+                <a class="fh-list-item" [routerLink]="['/dashboard/facilities', lease.facilityId]">
+                  <span class="item-title">{{ lease.facilityName }}</span>
+                  <span class="item-meta">{{ lease.tenantName }}</span>
+                  <span class="item-meta">{{ lease.periodEnd | fhDate }} · {{ lease.daysUntilExpiry === 0 ? 'Due today' : 'In ' + daysText(lease.daysUntilExpiry) }}</span>
+                </a>
+              }
+            </div>
+          } @else {
+            <p class="insight-empty">No tenancies are due to expire in this period.</p>
+          }
+        </section>
 
-          <h3 class="open-issues-title">Open issues by status</h3>
-          <p class="insight-help">Filed and validated issues in the same status for {{ data.overdueThresholdDays }} days or more are marked overdue.</p>
+        <section class="fh-card" aria-labelledby="resolution-time-title">
+          <div class="fh-card-header">
+            <h3 id="resolution-time-title">Average resolution time</h3>
+          </div>
+          <p class="insight-help">From filing to closure for issues closed in the last {{ data.resolutionWindowDays }} days.</p>
+          @if (data.averageResolutionDays !== null) {
+            <p class="resolution-value">{{ data.averageResolutionDays | number:'1.0-1' }} {{ data.averageResolutionDays === 1 ? 'day' : 'days' }}</p>
+            <p class="insight-note">Based on {{ data.closedIssueCount }} {{ data.closedIssueCount === 1 ? 'closed issue' : 'closed issues' }}.</p>
+          } @else {
+            <p class="insight-empty">No issues were closed in this period.</p>
+          }
+        </section>
+      </div>
 
-          @for (group of data.openIssuesByStatus; track group.status) {
-            <section class="insight-card issue-group" [attr.aria-labelledby]="'issue-group-' + group.status">
-              <h4 [id]="'issue-group-' + group.status">
+      <div class="open-issues">
+        <div>
+          <h3 class="fh-section-label">Open issues by status</h3>
+          <p class="group-help">Filed and validated issues in the same status for {{ data.overdueThresholdDays }} days or more are marked overdue.</p>
+        </div>
+
+        @for (group of data.openIssuesByStatus; track group.status) {
+          <section class="fh-card" [attr.aria-labelledby]="'issue-group-' + group.status">
+            <div class="fh-card-header">
+              <h4 class="group-title" [id]="'issue-group-' + group.status">
                 <span class="status-badge" [ngClass]="getIssueBadgeClass(group.status)">{{ mapIssueStatusToText(group.status) }}</span>
                 @if (group.status === issueStatus.REPAIRED) {
                   <span>Awaiting closure</span>
                 }
-                <span>({{ group.issues.length }})</span>
+                <span class="muted">({{ group.issues.length }})</span>
               </h4>
+            </div>
 
-              @if (group.issues.length) {
-                <div class="desktop-table table-responsive">
-                  <table cTable>
-                    <thead>
+            @if (group.issues.length) {
+              <div class="desktop-table fh-table-wrap">
+                <table class="fh-table">
+                  <thead>
+                    <tr>
+                      <th scope="col">Issue</th>
+                      <th scope="col">Facility</th>
+                      <th scope="col">Age since filing</th>
+                      <th scope="col">Time in status</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (issue of group.issues; track issue.issueId) {
                       <tr>
-                        <th scope="col">Issue</th>
-                        <th scope="col">Facility</th>
-                        <th scope="col">Age since filing</th>
-                        <th scope="col">Time in status</th>
+                        <th scope="row"><a class="fh-code-link" [routerLink]="['/dashboard/issues', issue.issueId]">{{ issue.code }}</a></th>
+                        <td>{{ issue.facilityName }}</td>
+                        <td>{{ daysText(issue.ageDays) }}</td>
+                        <td>
+                          {{ daysText(issue.daysInStatus) }}
+                          @if (issue.isOverdue) {
+                            <span class="overdue">Overdue</span>
+                          }
+                        </td>
                       </tr>
-                    </thead>
-                    <tbody>
-                      @for (issue of group.issues; track issue.issueId) {
-                        <tr>
-                          <th scope="row"><a [routerLink]="['/dashboard/issues', issue.issueId]">{{ issue.code }}</a></th>
-                          <td>{{ issue.facilityName }}</td>
-                          <td>{{ daysText(issue.ageDays) }}</td>
-                          <td>
-                            {{ daysText(issue.daysInStatus) }}
-                            @if (issue.isOverdue) {
-                              <strong class="overdue">Overdue</strong>
-                            }
-                          </td>
-                        </tr>
-                      }
-                    </tbody>
-                  </table>
-                </div>
-                <ul class="mobile-cards insight-items">
-                  @for (issue of group.issues; track issue.issueId) {
-                    <li>
-                      <a [routerLink]="['/dashboard/issues', issue.issueId]">{{ issue.code }}</a>
-                      <span>{{ issue.facilityName }}</span>
-                      <span>{{ daysText(issue.ageDays) }} since filing · {{ daysText(issue.daysInStatus) }} in status</span>
+                    }
+                  </tbody>
+                </table>
+              </div>
+              <div class="mobile-cards">
+                @for (issue of group.issues; track issue.issueId) {
+                  <a class="fh-list-item" [routerLink]="['/dashboard/issues', issue.issueId]">
+                    <span class="item-top">
+                      <span class="item-code">{{ issue.code }}</span>
                       @if (issue.isOverdue) {
-                        <strong class="overdue">Overdue</strong>
+                        <span class="overdue">Overdue</span>
                       }
-                    </li>
-                  }
-                </ul>
-              } @else {
-                <p class="insight-empty">No issues {{ group.status === issueStatus.REPAIRED ? 'are awaiting closure' : 'are in this status' }}.</p>
-              }
-            </section>
-          }
-        </section>
-      }
+                    </span>
+                    <span class="item-title">{{ issue.facilityName }}</span>
+                    <span class="item-meta">{{ daysText(issue.ageDays) }} since filing · {{ daysText(issue.daysInStatus) }} in status</span>
+                  </a>
+                }
+              </div>
+            } @else {
+              <p class="insight-empty">No issues {{ group.status === issueStatus.REPAIRED ? 'are awaiting closure' : 'are in this status' }}.</p>
+            }
+          </section>
+        }
+      </div>
     }
-  </c-container>
+  </section>
 </div>
+
+<ng-template #statCard let-card>
+  <a class="stat-card" [routerLink]="card.link" [attr.aria-label]="card.label + ': ' + card.value">
+    <span class="stat-text">
+      <span class="stat-title">{{ card.title }}</span>
+      <span class="stat-value">{{ card.value }}</span>
+    </span>
+    <span class="stat-icon" [class.stat-icon-mark]="card.isMark">
+      <fh-icon [name]="card.icon" [size]="20"></fh-icon>
+    </span>
+  </a>
+</ng-template>

@@ -5,6 +5,7 @@ import { IssuesComponent } from './issues.component';
 import { FacilitiesService, IssuesService } from '../../services';
 import { provideTestHttp } from '../../../testing/providers';
 import { anIssue } from '../../../testing/data';
+import { clickButtonLabelled, text, typeInto } from '../../../testing/dom';
 
 describe('IssuesComponent', () => {
   let harness: RouterTestingHarness;
@@ -33,13 +34,51 @@ describe('IssuesComponent', () => {
     harness.detectChanges();
   });
 
-  const issueLinks = () => Array.from(harness.routeNativeElement!.querySelectorAll('a.issue-code-link')) as HTMLAnchorElement[];
+  const issueLinks = () => Array.from(harness.routeNativeElement!.querySelectorAll('a.fh-code-link')) as HTMLAnchorElement[];
 
   it('lists the issues', () => {
     expect(issueLinks().map(link => link.closest('tr')?.textContent)).toEqual([
       expect.stringContaining('Block A'),
       expect.stringContaining('Block B'),
     ]);
+  });
+
+  it('shows how many issues there are', () => {
+    expect(text(harness.fixture, '.result-count')).toBe('2 issues');
+  });
+
+  it('filters by search and status', async () => {
+    const getAll = vi.mocked(TestBed.inject(IssuesService).getAll);
+    await typeInto(harness.fixture, 'input[name="search"]', ' ISS ');
+    const status = harness.routeNativeElement!.querySelector('select[name="status"]') as HTMLSelectElement;
+    status.value = 'Filed';
+    status.dispatchEvent(new Event('change'));
+    await harness.fixture.whenStable();
+
+    expect(getAll).toHaveBeenLastCalledWith(expect.objectContaining({ page: 1, search: 'ISS', status: 'Filed' }));
+  });
+
+  it('shows the facility and date filters on request', async () => {
+    expect(harness.routeNativeElement!.querySelector('select[name="facilityId"]')).toBeNull();
+
+    await clickButtonLabelled(harness.fixture, 'More filters');
+
+    expect(harness.routeNativeElement!.querySelector('select[name="facilityId"]')).not.toBeNull();
+    expect(harness.routeNativeElement!.querySelector('input[name="filedFrom"]')).not.toBeNull();
+  });
+
+  it('offers to retry when the issues cannot be loaded', async () => {
+    const issues = TestBed.inject(IssuesService);
+    vi.spyOn(issues, 'getAll').mockRejectedValueOnce('Server error');
+    await harness.routeDebugElement!.componentInstance.load();
+    harness.detectChanges();
+    expect(harness.routeNativeElement!.textContent).toContain('Server error');
+
+    await clickButtonLabelled(harness.fixture, 'Try again');
+    await harness.fixture.whenStable();
+    harness.detectChanges();
+
+    expect(issueLinks()).toHaveLength(2);
   });
 
   it('opens an issue from its code link', async () => {

@@ -1,160 +1,164 @@
-<div>
-  <c-header>
-    <h3 class="page-title">Facilities</h3>
-  </c-header>
+<div class="fh-page">
+  <header class="fh-page-header">
+    <div class="fh-page-header-text">
+      <h1 class="page-title">Facilities</h1>
+      <p class="fh-page-subtitle">Every property you own, manage or rent.</p>
+    </div>
+    <div class="fh-page-actions">
+      <a class="fh-btn" routerLink="/dashboard/facilities/map">Portfolio map</a>
+      <button class="fh-btn fh-btn-primary" type="button" (click)="showNewFacilityModal()">
+        <fh-icon name="plus" [size]="18"></fh-icon>
+        New facility
+      </button>
+    </div>
+  </header>
 
-  <c-container>
-    @if (isLoading) {
-      <div class="loading">
-        <c-spinner color="primary" variant="grow"></c-spinner>
-      </div>
+  <form class="filter-row" role="search" (ngSubmit)="applyFilters()">
+    <div class="filter-search">
+      <label class="fh-visually-hidden" for="facility-search">Search facilities</label>
+      <input class="fh-input" id="facility-search" type="search" name="search" placeholder="Search facilities"
+        [(ngModel)]="search" (ngModelChange)="onSearchChange()">
+    </div>
+    <div class="filter-select">
+      <label class="fh-visually-hidden" for="facility-role">Filter by role</label>
+      <select class="fh-input" id="facility-role" name="role" [(ngModel)]="role" (ngModelChange)="applyFilters()">
+        <option value="">All roles</option>
+        <option value="owned">Owned</option>
+        <option value="managed">Managed</option>
+        <option value="rented">Rented</option>
+      </select>
+    </div>
+    @if (hasFilters) {
+      <button class="fh-btn fh-btn-text" type="button" (click)="clearFilters()">Clear filters</button>
     }
-
-    @if (!isLoading && loadError) {
-      <c-callout color="danger" class="page-error">
-        <p>{{ loadError }}</p>
-        <button cButton color="primary" (click)="load()">Try again</button>
-      </c-callout>
-    }
-
     @if (!isLoading && !loadError) {
-      <div class="action-row">
-        <a cButton color="secondary" variant="outline" routerLink="/dashboard/facilities/map">Portfolio map</a>
-        <button cButton color="primary" (click)="showNewFacilityModal()">
-          <svg [cIcon]="icons.cilPlus" aria-hidden="true"></svg>
-          New facility
-        </button>
-      </div>
-
-      <form cForm class="filter-row" (ngSubmit)="applyFilters()">
-        <div class="filter-field">
-          <label cLabel for="facility-search">Search</label>
-          <input cFormControl id="facility-search" name="search" [(ngModel)]="search"
-            placeholder="Name or address">
-        </div>
-        <div class="filter-field">
-          <label cLabel for="facility-role">Role</label>
-          <select cSelect id="facility-role" name="role" [(ngModel)]="role">
-            <option value="">All roles</option>
-            <option value="rented">Rented</option>
-            <option value="owned">Owned</option>
-            <option value="managed">Managed</option>
-          </select>
-        </div>
-        <div class="filter-actions">
-          <button cButton type="submit" color="primary">Search</button>
-          <button cButton type="button" color="secondary" variant="outline" (click)="clearFilters()">Clear</button>
-        </div>
-      </form>
-
-      @if (!facilities.length && !hasFilters) {
-        <c-callout color="secondary" class="empty-state">
-          You have not created or been added to any facilities. Create a facility to get started.
-        </c-callout>
-      }
-      @if (!facilities.length && hasFilters) {
-        <c-callout color="secondary" class="empty-state">
-          No facilities match your search.
-        </c-callout>
-      }
-      @if (facilities.length) {
-        <c-row [gutter]="4">
-          @for (facility of facilities; track facility.id) {
-            <c-col [xs]="12" [sm]="6">
-              <c-card class="facility-card">
-                @if (facility.location) {
-                  <div cCardImg="top"
-                    class="map"
-                    leaflet
-                    [leafletOptions]="getMapOptions(facility)"
-                    (leafletMapReady)="onPreviewMapReady($event, facility)">
-                  </div>
-                }
-                @if (!facility.location) {
-                  <img cCardImg="top"
-                    class="no-location-img"
-                    src="/assets/images/no-location.png"
-                    alt="No map location is available for this facility">
-                }
-                <c-card-header>
-                  <h5>{{ facility.name }}</h5>
-                </c-card-header>
-                <c-card-body>
-                  <p cCardText>
-                    <span class="facility-address-label">Address:</span> {{ facility.address }}
-                  </p>
-                  <a cButton color="primary" [routerLink]="['/dashboard/facilities', facility.id]">Details</a>
-                </c-card-body>
-              </c-card>
-            </c-col>
-          }
-        </c-row>
-      }
-
-      @if (totalCount > pageSize) {
-        <div class="pagination-row">
-          <button cButton color="secondary" variant="outline" [disabled]="page <= 1" (click)="goToPage(page - 1)">
-            Previous
-          </button>
-          <span>Page {{ page }} of {{ pageCount }} ({{ totalCount }} facilities)</span>
-          <button cButton color="secondary" variant="outline" [disabled]="page >= pageCount" (click)="goToPage(page + 1)">
-            Next
-          </button>
-        </div>
-      }
+      <span class="result-count" aria-live="polite">{{ totalCount }} {{ totalCount === 1 ? 'facility' : 'facilities' }}</span>
     }
-  </c-container>
+  </form>
+
+  @if (isLoading) {
+    <div class="fh-state" role="status">
+      <c-spinner color="primary" variant="grow"></c-spinner>
+      <p>Loading facilities</p>
+    </div>
+  }
+
+  @if (!isLoading && loadError) {
+    <div class="fh-card fh-state" role="alert">
+      <p>{{ loadError }}</p>
+      <button class="fh-btn fh-btn-primary" type="button" (click)="load()">Try again</button>
+    </div>
+  }
+
+  @if (!isLoading && !loadError) {
+    @if (!facilities.length && !hasFilters) {
+      <div class="fh-card fh-state">
+        <fh-icon name="building" [size]="28"></fh-icon>
+        <p>You have not created or been added to any facilities. Create a facility to get started.</p>
+      </div>
+    }
+    @if (!facilities.length && hasFilters) {
+      <div class="fh-card fh-state">
+        <p>No facilities match your search.</p>
+        <button class="fh-btn" type="button" (click)="clearFilters()">Clear filters</button>
+      </div>
+    }
+    @if (facilities.length) {
+      <div class="facility-grid">
+        @for (facility of facilities; track facility.id) {
+          <article class="facility-card">
+            @if (facility.location) {
+              <div class="map-box"
+                leaflet
+                [leafletOptions]="getMapOptions(facility)"
+                (leafletMapReady)="onPreviewMapReady($event, facility)">
+              </div>
+            } @else {
+              <div class="map-box no-location">
+                <fh-icon name="map-pin" [size]="22"></fh-icon>
+                No location set
+              </div>
+            }
+            <div class="facility-body">
+              <h2 class="facility-name">{{ facility.name }}</h2>
+              <p class="facility-address">{{ facility.address }}</p>
+              <a class="view-details" [routerLink]="['/dashboard/facilities', facility.id]">
+                View details<span class="fh-visually-hidden"> for {{ facility.name }}</span>
+                <fh-icon name="arrow-right" [size]="16"></fh-icon>
+              </a>
+            </div>
+          </article>
+        }
+      </div>
+    }
+
+    @if (totalCount > pageSize) {
+      <nav class="pagination-row" aria-label="Facility pages">
+        <button class="fh-btn" type="button" [disabled]="page <= 1" (click)="goToPage(page - 1)">
+          <fh-icon name="arrow-left" [size]="16"></fh-icon>
+          Previous
+        </button>
+        <span>Page {{ page }} of {{ pageCount }}</span>
+        <button class="fh-btn" type="button" [disabled]="page >= pageCount" (click)="goToPage(page + 1)">
+          Next
+          <fh-icon name="arrow-right" [size]="16"></fh-icon>
+        </button>
+      </nav>
+    }
+  }
 </div>
 
 <c-modal [(visible)]="isNewModalVisible" (visibleChange)="onAddFacilityModalVisibleChange($event)">
   <c-modal-header>
-    <h5 cModalTitle>Add facility</h5>
-    <button cButtonClose aria-label="Close" (click)="dismissNewFacilityModal()"></button>
+    <h2 cModalTitle>Add facility</h2>
+    <button class="fh-icon-btn dialog-close" type="button" aria-label="Close" (click)="dismissNewFacilityModal()">
+      <fh-icon name="close" [size]="20"></fh-icon>
+    </button>
   </c-modal-header>
 
   <c-modal-body>
-    <form cForm>
-      <c-alert
-        fade
-        dismissible
-        color="danger"
-        [(visible)]="hasError">
-        {{ errorMessage }}
-      </c-alert>
+    <form class="dialog-form">
+      @if (hasError) {
+        <div class="fh-alert fh-alert-danger" role="alert">{{ errorMessage }}</div>
+      }
 
-      <div class="mb-3">
-        <label cLabel for="facility-name">Facility name</label>
-        <input id="facility-name" cFormControl name="name" [(ngModel)]="newFacilityPayload.name">
-        <div cFormText>
-          Use a unique name to identify the property.
-        </div>
+      <div class="fh-field">
+        <label class="fh-label" for="facility-name">Facility name</label>
+        <input class="fh-input" id="facility-name" name="name" aria-describedby="facility-name-help"
+          [(ngModel)]="newFacilityPayload.name">
+        <div class="form-text" id="facility-name-help">Use a unique name that identifies the property.</div>
       </div>
-      <div class="mb-3">
-        <label cLabel for="facility-address">Facility address</label>
-        <input id="facility-address" cFormControl name="address" [(ngModel)]="newFacilityPayload.address">
+      <div class="fh-field">
+        <label class="fh-label" for="facility-address">Address</label>
+        <input class="fh-input" id="facility-address" name="address" [(ngModel)]="newFacilityPayload.address">
       </div>
-      <div class="mb-3">
-        <label cLabel id="facility-location-label">Facility location</label>
-        <div class="map"
-          leaflet
-          role="application"
-          aria-labelledby="facility-location-label"
-          [leafletLayers]="newFacilityMapLayers"
-          [leafletOptions]="getNewFacilityMapOptions()"
-          (leafletMapReady)="onNewFacilityMapReady($event)"
-          (leafletClick)="mapClicked($event)">
+      <div class="fh-field">
+        <span class="fh-label" id="facility-location-label">
+          Location <span class="fh-optional">(optional)</span>
+        </span>
+        <div class="map-picker">
+          <div class="map-box"
+            leaflet
+            role="application"
+            aria-labelledby="facility-location-label"
+            aria-describedby="facility-location-help"
+            [leafletLayers]="newFacilityMapLayers"
+            [leafletOptions]="getNewFacilityMapOptions()"
+            (leafletMapReady)="onNewFacilityMapReady($event)"
+            (leafletClick)="mapClicked($event)">
+          </div>
         </div>
-        <div cFormText>
-          Click the map to set the location. Click again to move the marker.
+        <div class="form-text" id="facility-location-help">
+          Click the map to drop a pin on the property. Click again or drag the pin to move it.
         </div>
       </div>
     </form>
   </c-modal-body>
 
   <c-modal-footer>
-    <button cButton color="secondary" (click)="dismissNewFacilityModal()">
-      Cancel
+    <button class="fh-btn" type="button" (click)="dismissNewFacilityModal()">Cancel</button>
+    <button class="fh-btn fh-btn-primary" type="button" [disabled]="isCreatingFacility" (click)="createFacility()">
+      Create facility
     </button>
-    <button cButton color="primary" [disabled]="isCreatingFacility" (click)="createFacility()">Create facility</button>
   </c-modal-footer>
 </c-modal>

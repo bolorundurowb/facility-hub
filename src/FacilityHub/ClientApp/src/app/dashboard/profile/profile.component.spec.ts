@@ -39,6 +39,28 @@ describe('ProfileComponent', () => {
     expect(auth.getUser()).toEqual(user);
   });
 
+  it('heads the profile with the name and initials', () => {
+    expect(text(harness.fixture, '.profile-name')).toBe('Ada Lovelace');
+    expect(text(harness.fixture, '.profile-avatar')).toBe('AL');
+  });
+
+  it('does not show the internal user identifier', () => {
+    expect(harness.routeNativeElement?.textContent).not.toContain('u1');
+  });
+
+  it('offers to retry when the profile cannot be loaded', async () => {
+    vi.spyOn(users, 'getProfile').mockRejectedValueOnce('Server error');
+    await component.load();
+    harness.detectChanges();
+    expect(harness.routeNativeElement?.textContent).toContain('Server error');
+
+    await clickButtonLabelled(harness.fixture, 'Try again');
+    await harness.fixture.whenStable();
+    harness.detectChanges();
+
+    expect(harness.routeNativeElement?.textContent).toContain('ada@example.com');
+  });
+
   describe('updating the profile', () => {
     it('fills the form from the current user', async () => {
       await clickButtonLabelled(harness.fixture, 'Update profile');
@@ -55,7 +77,7 @@ describe('ProfileComponent', () => {
       await clickButtonLabelled(harness.fixture, 'Update profile');
       await typeInto(harness.fixture, 'input[name="first-name"]', 'Augusta');
 
-      await clickButtonLabelled(harness.fixture, 'Update profile', 'last');
+      await clickButtonLabelled(harness.fixture, 'Save changes');
 
       expect(users.updateProfile).toHaveBeenCalledWith(expect.objectContaining({ firstName: 'Augusta' }));
       expect(auth.getUser()).toEqual(updated);
@@ -87,7 +109,7 @@ describe('ProfileComponent', () => {
 
       await changePassword(current, password, confirm);
 
-      expect(text(harness.fixture, 'c-alert')).toBe(message);
+      expect(text(harness.fixture, '.fh-alert')).toBe(message);
       expect(updatePassword).not.toHaveBeenCalled();
     });
 
@@ -107,7 +129,7 @@ describe('ProfileComponent', () => {
 
       await changePassword('Old1!pass', 'New1!pass', 'New1!pass');
 
-      expect(text(harness.fixture, 'c-alert')).toBe('Current password is incorrect');
+      expect(text(harness.fixture, '.fh-alert')).toBe('Current password is incorrect');
     });
   });
 });

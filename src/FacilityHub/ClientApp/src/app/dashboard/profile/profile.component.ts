@@ -1,7 +1,7 @@
 import { Component, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { Title } from '@angular/platform-browser';
 import { AuthService, NotificationService, UsersService } from '../../services';
-import { getPasswordChecks, passwordHelpText, passwordMeetsRules, PasswordChecks } from '../../utils';
+import { getPasswordChecks, getUserDisplayName, passwordHelpText, passwordMeetsRules, PasswordChecks } from '../../utils';
 
 interface UpdateUserPayload {
   firstName?: string;
@@ -44,6 +44,18 @@ export class ProfileComponent implements OnInit {
   constructor(title: Title, private userService: UsersService, private authService: AuthService
     , private notificationService: NotificationService) {
     title.setTitle('Profile | Facility Hub');
+  }
+
+  get displayName(): string {
+    return getUserDisplayName(this.user) || 'Your account';
+  }
+
+  get initials(): string {
+    const parts = [ this.user.firstName, this.user.lastName ]
+      .map(part => (part ?? '').trim())
+      .filter(part => part && part.toLowerCase() !== 'null');
+    const source = parts.length ? parts : [ this.displayName ];
+    return source.map(part => part[0]).join('').slice(0, 2).toUpperCase();
   }
 
   get passwordChecks(): PasswordChecks {

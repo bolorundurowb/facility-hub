@@ -1,122 +1,132 @@
-<div>
-  <c-header>
-    <h3 class="page-title">Profile</h3>
-  </c-header>
+<div class="fh-page">
+  <header class="fh-page-header">
+    <div class="fh-page-header-text">
+      <h1 class="page-title">Profile</h1>
+      <p class="fh-page-subtitle">Your account details and sign-in settings.</p>
+    </div>
+  </header>
 
   @if (isLoading) {
-    <div class="loading">
+    <div class="fh-state" role="status">
       <c-spinner color="primary" variant="grow"></c-spinner>
+      <p>Loading your profile</p>
     </div>
   }
 
   @if (!isLoading && loadError) {
-    <c-callout color="danger" class="page-error">
+    <div class="fh-card fh-state" role="alert">
       <p>{{ loadError }}</p>
-      <button cButton color="primary" (click)="load()">Try again</button>
-    </c-callout>
+      <button class="fh-btn fh-btn-primary" type="button" (click)="load()">Try again</button>
+    </div>
   }
 
   @if (!isLoading && !loadError) {
-    <div class="user-action-row">
-      <button cButton color="primary" (click)="showUpdateProfileModal()">
-        Update profile
-      </button>
-      <button cButton color="secondary" variant="outline" (click)="showUpdatePasswordModal()">
-        Change password
-      </button>
-    </div>
-    <div class="profile-details">
-      <div class="entry">
-        First name:
-        <span>
-          {{ user.firstName || '(Not available)' }}
-        </span>
+    <section class="fh-card" aria-labelledby="profile-name">
+      <div class="profile-summary">
+        <div class="profile-avatar" aria-hidden="true">{{ initials }}</div>
+        <div class="profile-heading">
+          <h2 class="profile-name" id="profile-name">{{ displayName }}</h2>
+          @if (user.joinedAt) {
+            <div class="profile-joined">Joined {{ user.joinedAt | fhDate }}</div>
+          }
+        </div>
+        <div class="profile-actions">
+          <button class="fh-btn" type="button" (click)="showUpdateProfileModal()">Update profile</button>
+          <button class="fh-btn" type="button" (click)="showUpdatePasswordModal()">Change password</button>
+        </div>
       </div>
-      <div class="entry">
-        Last name:
-        <span>
-          {{ user.lastName || '(Not available)' }}
-        </span>
-      </div>
-      <div class="entry">
-        Email address:
-        <span>
-          {{ user.emailAddress }}
-        </span>
-      </div>
-      <div class="entry">
-        Phone number:
-        <span>
-          {{ user.phoneNumber || '(Not available)' }}
-        </span>
-      </div>
-      <div class="entry">
-        Joined:
-        <span>
-          {{ user.joinedAt | fhDate: true }}
-        </span>
-      </div>
-    </div>
+      <dl class="profile-details">
+        <div class="entry">
+          <dt>First name</dt>
+          <dd>{{ user.firstName || 'Not available' }}</dd>
+        </div>
+        <div class="entry">
+          <dt>Last name</dt>
+          <dd>{{ user.lastName || 'Not available' }}</dd>
+        </div>
+        <div class="entry">
+          <dt>Email address</dt>
+          <dd>{{ user.emailAddress }}</dd>
+        </div>
+        <div class="entry">
+          <dt>Phone number</dt>
+          <dd>{{ user.phoneNumber || 'Not available' }}</dd>
+        </div>
+        <div class="entry">
+          <dt>Joined</dt>
+          <dd>{{ user.joinedAt | fhDate: true }}</dd>
+        </div>
+      </dl>
+    </section>
   }
 </div>
 
 <c-modal [(visible)]="isUpdateProfileModalVisible">
   <c-modal-header>
-    <h5 cModalTitle>Update profile</h5>
+    <h2 cModalTitle>Update profile</h2>
+    <button class="fh-icon-btn dialog-close" type="button" aria-label="Close" (click)="dismissUpdateProfileModal()">
+      <fh-icon name="close" [size]="20"></fh-icon>
+    </button>
   </c-modal-header>
 
   <c-modal-body>
-    <form cForm>
-      <div class="mb-3">
-        <label cLabel for="profile-first-name">First name</label>
-        <input id="profile-first-name" cFormControl name="first-name" [(ngModel)]="updateProfilePayload.firstName">
+    <form class="dialog-form">
+      <div class="fh-field">
+        <label class="fh-label" for="profile-first-name">First name</label>
+        <input class="fh-input" id="profile-first-name" name="first-name" autocomplete="given-name"
+          [(ngModel)]="updateProfilePayload.firstName">
       </div>
-      <div class="mb-3">
-        <label cLabel for="profile-last-name">Last name</label>
-        <input id="profile-last-name" cFormControl name="last-name" [(ngModel)]="updateProfilePayload.lastName">
+      <div class="fh-field">
+        <label class="fh-label" for="profile-last-name">Last name</label>
+        <input class="fh-input" id="profile-last-name" name="last-name" autocomplete="family-name"
+          [(ngModel)]="updateProfilePayload.lastName">
       </div>
-      <div class="mb-3">
-        <label cLabel for="profile-email-address">Email address</label>
-        <input id="profile-email-address" cFormControl name="email-address" disabled [(ngModel)]="updateProfilePayload.emailAddress">
+      <div class="fh-field">
+        <label class="fh-label" for="profile-email-address">Email address</label>
+        <input class="fh-input" id="profile-email-address" name="email-address" disabled
+          aria-describedby="profile-email-help" [(ngModel)]="updateProfilePayload.emailAddress">
+        <div class="form-text" id="profile-email-help">Your email address cannot be changed.</div>
       </div>
-      <div class="mb-3">
-        <label cLabel for="profile-phone-number">Phone number</label>
-        <input id="profile-phone-number" cFormControl name="phone-number" type="tel" [(ngModel)]="updateProfilePayload.phoneNumber">
+      <div class="fh-field">
+        <label class="fh-label" for="profile-phone-number">Phone number</label>
+        <input class="fh-input" id="profile-phone-number" name="phone-number" type="tel" autocomplete="tel"
+          [(ngModel)]="updateProfilePayload.phoneNumber">
       </div>
     </form>
   </c-modal-body>
 
   <c-modal-footer>
-    <button cButton color="secondary" (click)="dismissUpdateProfileModal()">
-      Cancel
+    <button class="fh-btn" type="button" (click)="dismissUpdateProfileModal()">Cancel</button>
+    <button class="fh-btn fh-btn-primary" type="button" [disabled]="isUpdatingProfile" (click)="updateProfile()">
+      Save changes
     </button>
-    <button cButton color="primary" [disabled]="isUpdatingProfile" (click)="updateProfile()">Update profile</button>
   </c-modal-footer>
 </c-modal>
 
 <c-modal [(visible)]="isUpdatePasswordModalVisible">
   <c-modal-header>
-    <h5 cModalTitle>Change password</h5>
+    <h2 cModalTitle>Change password</h2>
+    <button class="fh-icon-btn dialog-close" type="button" aria-label="Close" (click)="dismissUpdatePasswordModal()">
+      <fh-icon name="close" [size]="20"></fh-icon>
+    </button>
   </c-modal-header>
 
   <c-modal-body>
-    <form cForm>
-      <c-alert
-        fade
-        dismissible
-        color="danger"
-        [(visible)]="hasError">
-        {{ errorMessage }}
-      </c-alert>
+    <form class="dialog-form">
+      @if (hasError) {
+        <div class="fh-alert fh-alert-danger" role="alert">{{ errorMessage }}</div>
+      }
 
-      <div class="mb-3">
-        <label cLabel for="current-password">Current password</label>
-        <input id="current-password" cFormControl name="current-password" type="password" autocomplete="current-password" [(ngModel)]="updatePasswordPayload.currentPassword">
+      <div class="fh-field">
+        <label class="fh-label" for="current-password">Current password</label>
+        <input class="fh-input" id="current-password" name="current-password" type="password"
+          autocomplete="current-password" [(ngModel)]="updatePasswordPayload.currentPassword">
       </div>
-      <div class="mb-3">
-        <label cLabel for="new-password">New password</label>
-        <input id="new-password" cFormControl name="password" type="password" autocomplete="new-password" [(ngModel)]="updatePasswordPayload.password">
-        <div cFormText>{{ passwordHelpText }}</div>
+      <div class="fh-field">
+        <label class="fh-label" for="new-password">New password</label>
+        <input class="fh-input" id="new-password" name="password" type="password" autocomplete="new-password"
+          aria-describedby="new-password-help" [(ngModel)]="updatePasswordPayload.password">
+        <div class="form-text" id="new-password-help">{{ passwordHelpText }}</div>
         <ul class="password-requirements">
           <li [class.is-met]="passwordChecks.length">At least 8 characters</li>
           <li [class.is-met]="passwordChecks.capital">A capital letter</li>
@@ -124,17 +134,18 @@
           <li [class.is-met]="passwordChecks.special">A special character</li>
         </ul>
       </div>
-      <div class="mb-3">
-        <label cLabel for="confirm-new-password">Confirm new password</label>
-        <input id="confirm-new-password" cFormControl name="confirm-password" type="password" autocomplete="new-password" [(ngModel)]="updatePasswordPayload.confirmPassword">
+      <div class="fh-field">
+        <label class="fh-label" for="confirm-new-password">Confirm new password</label>
+        <input class="fh-input" id="confirm-new-password" name="confirm-password" type="password"
+          autocomplete="new-password" [(ngModel)]="updatePasswordPayload.confirmPassword">
       </div>
     </form>
   </c-modal-body>
 
   <c-modal-footer>
-    <button cButton color="secondary" (click)="dismissUpdatePasswordModal()">
-      Cancel
+    <button class="fh-btn" type="button" (click)="dismissUpdatePasswordModal()">Cancel</button>
+    <button class="fh-btn fh-btn-primary" type="button" [disabled]="isUpdatingPassword" (click)="updatePassword()">
+      Change password
     </button>
-    <button cButton color="primary" [disabled]="isUpdatingPassword" (click)="updatePassword()">Change password</button>
   </c-modal-footer>
 </c-modal>

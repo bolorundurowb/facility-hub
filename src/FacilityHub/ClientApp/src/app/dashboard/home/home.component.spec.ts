@@ -1,13 +1,15 @@
 ﻿import { TestBed } from '@angular/core/testing';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { HomeComponent } from './home.component';
-import { AuthService, StatisticsService } from '../../services';
+import { AuthService, IssuesService, StatisticsService } from '../../services';
 import { provideTestHttp } from '../../../testing/providers';
+import { anIssue } from '../../../testing/data';
 import { IssueStatus } from '../../models';
 import { DashboardInsightsRes } from '../../models/dashboard-insights';
 
 describe('HomeComponent', () => {
   let harness: RouterTestingHarness;
+  let issues: IssuesService;
   const emptyInsights: DashboardInsightsRes = {
     leaseExpiryWindowDays: 60,
     overdueThresholdDays: 7,
@@ -25,6 +27,13 @@ describe('HomeComponent', () => {
       facilitiesOwned: 2, facilitiesRented: 1, facilitiesManaged: 3, issuesFiled: 4, issuesManaged: 5, issuesResolved: 6
     });
     vi.spyOn(TestBed.inject(StatisticsService), 'getInsights').mockResolvedValue(emptyInsights);
+    issues = TestBed.inject(IssuesService);
+    vi.spyOn(issues, 'getAll').mockResolvedValue({
+      items: [ anIssue({ id: 'i1', code: 'ISS-001', description: 'Leaking tap' }) ],
+      page: 1,
+      pageSize: 5,
+      totalCount: 1
+    });
   });
 
   const open = async () => {
@@ -35,13 +44,15 @@ describe('HomeComponent', () => {
     return harness.routeNativeElement!.textContent ?? '';
   };
 
+  const recentIssues = () => harness.routeNativeElement!.querySelector('.recent-issues')!;
+
   it('greets the user and shows their statistics', async () => {
     TestBed.inject(AuthService).updateUser({ firstName: 'Ada', lastName: 'Lovelace' });
 
     const page = await open();
 
     expect(page).toContain('Welcome, Ada Lovelace');
-    expect(Array.from(harness.routeNativeElement!.querySelectorAll('fh-widget .value')).map(v => v.textContent?.trim()))
+    expect(Array.from(harness.routeNativeElement!.querySelectorAll('.stat-card .stat-value')).map(v => v.textContent?.trim()))
       .toEqual([ '2', '1', '3', '4', '5', '6' ]);
   });
 
@@ -49,6 +60,37 @@ describe('HomeComponent', () => {
     const page = await open();
 
     expect(page).not.toContain('undefined');
+  });
+
+  it('lists the most recent issues with links to them', async () => {
+    await open();
+
+    expect(issues.getAll).toHaveBeenCalledWith({ page: 1, pageSize: 5 });
+    const link = recentIssues().querySelector('a.fh-code-link') as HTMLAnchorElement;
+    expect(link.textContent?.trim()).toBe('ISS-001');
+    expect(link.getAttribute('href')).toBe('/dashboard/issues/i1');
+    expect(recentIssues().textContent).toContain('Leaking tap');
+  });
+
+  it('explains when there are no recent issues', async () => {
+    vi.spyOn(issues, 'getAll').mockResolvedValue({ items: [], page: 1, pageSize: 5, totalCount: 0 });
+
+    await open();
+
+    expect(recentIssues().textContent).toContain('No issues have been reported yet.');
+  });
+
+  it('offers to retry when the recent issues cannot be loaded', async () => {
+    vi.spyOn(issues, 'getAll').mockRejectedValueOnce('Server error');
+
+    await open();
+    expect(recentIssues().textContent).toContain('Server error');
+
+    (recentIssues().querySelector('button') as HTMLButtonElement).click();
+    await harness.fixture.whenStable();
+    harness.detectChanges();
+
+    expect(recentIssues().textContent).toContain('Leaking tap');
   });
 
   it('shows neutral empty states for insights', async () => {
@@ -103,8 +145,8 @@ describe('HomeComponent', () => {
     const page = await open();
 
     expect(page).toContain('Insights unavailable');
-    expect(harness.routeNativeElement!.querySelectorAll('fh-widget .value').length).toBe(6);
-    const retry = harness.routeNativeElement!.querySelector<HTMLButtonElement>('.page-error button')!;
+    expect(harness.routeNativeElement!.querySelectorAll('.stat-card .stat-value').length).toBe(6);
+    const retry = harness.routeNativeElement!.querySelector<HTMLButtonElement>('.insights-error button')!;
     retry.click();
     await harness.fixture.whenStable();
     harness.detectChanges();

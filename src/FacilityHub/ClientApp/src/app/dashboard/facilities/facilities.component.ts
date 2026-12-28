@@ -1,9 +1,9 @@
-import { Component, OnInit, ChangeDetectionStrategy } from '@angular/core';
+import { Component, OnDestroy, OnInit, ChangeDetectionStrategy } from '@angular/core';
+import { ActivatedRoute, Router } from '@angular/router';
 import { FacilitiesService, NotificationService } from '../../services';
 import { Title } from '@angular/platform-browser';
-import { createMarker, getLayers } from '../../utils';
+import { createMarker, getLayers, styleMap } from '../../utils';
 import * as Leaflet from 'leaflet';
-import { cilPlus } from '@coreui/icons';
 import { FacilityRole, FacilitySummary } from '../../models';
 
 interface NewFacilityPayload {
@@ -22,11 +22,10 @@ interface NewFacilityPayload {
     changeDetection: ChangeDetectionStrategy.Eager,
     standalone: false
 })
-export class FacilitiesComponent implements OnInit {
+export class FacilitiesComponent implements OnInit, OnDestroy {
   isLoading = true;
   loadError: string | undefined;
   facilities: FacilitySummary[] = [];
-  icons = { cilPlus };
 
   search = '';
   role: FacilityRole | '' = '';
@@ -44,7 +43,10 @@ export class FacilitiesComponent implements OnInit {
   hasError = false;
   errorMessage: string | undefined;
 
-  constructor(title: Title, private facilitiesService: FacilitiesService, private notificationService: NotificationService) {
+  private searchTimer?: ReturnType<typeof setTimeout>;
+
+  constructor(title: Title, private facilitiesService: FacilitiesService, private notificationService: NotificationService,
+    private route: ActivatedRoute, private router: Router) {
     title.setTitle('Facilities | Facility Hub');
   }
 
@@ -57,7 +59,17 @@ export class FacilitiesComponent implements OnInit {
   }
 
   async ngOnInit() {
+    // The dashboard's New facility action links here with ?new=true so the form opens straight away.
+    if (this.route.snapshot.queryParamMap.get('new') === 'true') {
+      this.showNewFacilityModal();
+      void this.router.navigate([], { relativeTo: this.route, queryParams: {}, replaceUrl: true });
+    }
+
     await this.load();
+  }
+
+  ngOnDestroy() {
+    clearTimeout(this.searchTimer);
   }
 
   async load() {
@@ -83,12 +95,19 @@ export class FacilitiesComponent implements OnInit {
     }
   }
 
+  onSearchChange() {
+    clearTimeout(this.searchTimer);
+    this.searchTimer = setTimeout(() => this.applyFilters(), 400);
+  }
+
   async applyFilters() {
+    clearTimeout(this.searchTimer);
     this.page = 1;
     await this.load();
   }
 
   async clearFilters() {
+    clearTimeout(this.searchTimer);
     this.search = '';
     this.role = '';
     this.page = 1;
@@ -116,6 +135,7 @@ export class FacilitiesComponent implements OnInit {
   }
 
   onPreviewMapReady(map: Leaflet.Map, facility: FacilitySummary) {
+    styleMap(map);
     setTimeout(() => {
       if (!map.getContainer()?.isConnected) {
         return;
@@ -142,6 +162,7 @@ export class FacilitiesComponent implements OnInit {
   }
 
   onNewFacilityMapReady(map: Leaflet.Map) {
+    styleMap(map);
     this.newFacilityMap = map;
     setTimeout(() => map.invalidateSize(), 300);
   }

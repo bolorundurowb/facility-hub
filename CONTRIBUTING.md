@@ -19,9 +19,10 @@ Follow [Getting started](README.md#getting-started) in the README.
 1. For a large change, open an issue first so that the approach can be agreed.
 2. Fork the repository and create a branch from `dev`.
 3. Keep the change focused on one purpose and match the style of the nearby code.
-4. Add or update tests when you change behaviour.
-5. Run the checks below.
-6. Open a pull request into `dev` and complete the template.
+4. Follow the [design guideline](docs/design-guideline.md) when you change the web client.
+5. Add or update tests when you change behaviour.
+6. Run the checks below.
+7. Open a pull request into `dev` and complete the template.
 
 ### Branches, commits and pull request titles
 
@@ -48,13 +49,16 @@ Build the API from the repository root:
 dotnet build
 ```
 
-Build the web client:
+Build and test the web client:
 
 ```sh
 cd src/FacilityHub/ClientApp
 npm ci
 npm run build
+npm test
 ```
+
+Use `npm run test:coverage` to write a coverage report to `coverage/facilityhub`.
 
 Run every test project affected by your change with `dotnet test <path-to-project>`. Tests that use a database may need Docker to be running.
 
@@ -64,7 +68,7 @@ Generate migrations with the Entity Framework Core tools rather than writing the
 
 ```sh
 dotnet tool install --global dotnet-ef
-dotnet ef migrations add <MigrationName> --project facilityhub
+dotnet ef migrations add <MigrationName> --project src/FacilityHub
 ```
 
 Read the generated migration before you commit it, and check that it contains only the change you intended. Do not edit a migration that has already been merged.

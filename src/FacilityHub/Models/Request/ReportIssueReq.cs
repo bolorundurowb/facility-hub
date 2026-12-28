@@ -1,4 +1,6 @@
-﻿namespace FacilityHub.Models.Request;
+﻿using FacilityHub.Enums;
+
+namespace FacilityHub.Models.Request;
 
 public class ReportIssueReq
 {
@@ -11,4 +13,8 @@ public class ReportIssueReq
     public string Location { get; set; } = null!;
 
     public string? RemedialAction { get; set; }
+
+    public IssuePriority? Priority { get; set; }
+
+    public IssueCategory? Category { get; set; }
 }

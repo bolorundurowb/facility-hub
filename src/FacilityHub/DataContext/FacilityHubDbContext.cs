@@ -15,6 +15,8 @@ public class FacilityHubDbContext(DbContextOptions<FacilityHubDbContext> options
 
     public DbSet<Issue> Issues => Set<Issue>();
 
+    public DbSet<IssueComment> IssueComments => Set<IssueComment>();
+
     public DbSet<Tenant> Tenants => Set<Tenant>();
 
     public DbSet<User> Users => Set<User>();
@@ -27,6 +29,7 @@ public class FacilityHubDbContext(DbContextOptions<FacilityHubDbContext> options
         modelBuilder.ApplyConfiguration(new FacilityEntityConfiguration());
         modelBuilder.ApplyConfiguration(new FacilityInvitationEntityConfiguration());
         modelBuilder.ApplyConfiguration(new IssueEntityConfiguration());
+        modelBuilder.ApplyConfiguration(new IssueCommentEntityConfiguration());
         modelBuilder.ApplyConfiguration(new TenantEntityConfiguration());
         modelBuilder.ApplyConfiguration(new UserEntityConfiguration());
 

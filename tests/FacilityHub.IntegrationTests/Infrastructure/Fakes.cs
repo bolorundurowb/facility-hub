@@ -7,9 +7,15 @@ namespace FacilityHub.IntegrationTests.Infrastructure;
 public sealed class FakeEmailService : IEmailService
 {
     private readonly ConcurrentQueue<(string Recipient, EmailMessage Message)> _sent = new();
+    private readonly ConcurrentDictionary<string, byte> _throwOnSend = new();
+
+    public void ThrowOnSendTo(string emailAddress) => _throwOnSend[emailAddress] = 0;
 
     public Task<bool> SendAsync(EmailRecipient recipient, EmailMessage emailMessage)
     {
+        if (_throwOnSend.ContainsKey(recipient.Email))
+            throw new InvalidOperationException($"Email send failed for {recipient.Email}.");
+
         _sent.Enqueue((recipient.Email, emailMessage));
         return Task.FromResult(true);
     }
@@ -23,6 +29,8 @@ public sealed class FakeMediaHandlerService : IMediaHandlerService
     public const string FileNameThatFailsToUpload = "upload-fails.pdf";
 
     private readonly ConcurrentDictionary<string, byte[]> _files = new();
+
+    public bool ServesThroughApplication => true;
 
     public async Task<IUploadResult?> UploadAsync(string fileName, Stream stream)
     {
@@ -41,6 +49,14 @@ public sealed class FakeMediaHandlerService : IMediaHandlerService
     {
         _files.TryRemove(id, out _);
         return Task.CompletedTask;
+    }
+
+    public Task<Stream?> OpenReadAsync(string id)
+    {
+        if (!_files.TryGetValue(id, out var content))
+            return Task.FromResult<Stream?>(null);
+
+        return Task.FromResult<Stream?>(new MemoryStream(content));
     }
 
     public byte[]? Find(string id) => _files.GetValueOrDefault(id);

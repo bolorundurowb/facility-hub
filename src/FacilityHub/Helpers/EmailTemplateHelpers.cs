@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Reflection;
 using dotenv.net.Utilities;
+using FacilityHub.Enums;
 using FacilityHub.Models.Email;
 using HandlebarsDotNet;
 
@@ -56,6 +57,30 @@ public static class EmailTemplateHelpers
         var html = await GetTemplateAsync(templateName, payload);
         return new EmailMessage("You have been invited to a facility", html);
     }
+
+    public static async Task<EmailMessage> GetIssueStatusChangedEmailAsync(string? firstName, string facilityName,
+        string issueCode, IssueStatus status, Guid issueId)
+    {
+        const string templateName = "IssueStatusChanged";
+        var statusLabel = DescribeIssueStatus(status);
+        var payload = new
+        {
+            FirstName = firstName ?? "There",
+            FacilityName = facilityName,
+            IssueCode = issueCode,
+            Status = statusLabel,
+            IssueUrl = $"{FrontendUrl}/dashboard/issues/{issueId:D}"
+        };
+
+        var html = await GetTemplateAsync(templateName, payload);
+        return new EmailMessage($"Issue {issueCode} is now {statusLabel}", html);
+    }
+
+    private static string DescribeIssueStatus(IssueStatus status) => status switch
+    {
+        IssueStatus.RepairScheduled => "Repair scheduled",
+        _ => status.ToString()
+    };
 
     private static async Task<string> GetTemplateAsync(string templateName, dynamic data)
     {

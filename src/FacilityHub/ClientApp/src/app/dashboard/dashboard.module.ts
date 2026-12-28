@@ -18,6 +18,10 @@ import {
   ColComponent,
   ColDirective,
   ContainerComponent,
+  DropdownComponent,
+  DropdownItemDirective,
+  DropdownMenuDirective,
+  DropdownToggleDirective,
   FormControlDirective,
   FormDirective,
   FormLabelDirective,
@@ -31,6 +35,7 @@ import {
   ModalHeaderComponent,
   ModalTitleDirective,
   NavItemComponent,
+  NavLinkDirective,
   PopoverDirective,
   RowComponent,
   SidebarBrandComponent,
@@ -57,6 +62,7 @@ import { IssuesComponent } from './issues/issues.component';
 import { WidgetComponent } from '../components';
 import { ProfileComponent } from './profile/profile.component';
 import { IssueDetailsComponent } from './issue-details/issue-details.component';
+import { FhDatePipe } from '../pipes/fh-date.pipe';
 
 @NgModule({
   declarations: [
@@ -68,6 +74,7 @@ import { IssueDetailsComponent } from './issue-details/issue-details.component';
     IssueDetailsComponent,
     ProfileComponent,
     WidgetComponent,
+    FhDatePipe,
   ],
   imports: [
     CommonModule,
@@ -78,6 +85,7 @@ import { IssueDetailsComponent } from './issue-details/issue-details.component';
     SidebarNavComponent,
     SidebarTogglerDirective,
     NavItemComponent,
+    NavLinkDirective,
     IconComponent,
     IconDirective,
     HeaderComponent,
@@ -119,7 +127,11 @@ import { IssueDetailsComponent } from './issue-details/issue-details.component';
     NavbarNavComponent,
     NavbarBrandDirective,
     NavbarTogglerDirective,
-    CollapseDirective
+    CollapseDirective,
+    DropdownComponent,
+    DropdownItemDirective,
+    DropdownMenuDirective,
+    DropdownToggleDirective
   ],
 })
 export class DashboardModule {

@@ -3,7 +3,9 @@ using FacilityHub.Enums;
 using FacilityHub.Extensions;
 using FacilityHub.Helpers;
 using FacilityHub.Models.Data;
+using FacilityHub.Models.DTOs;
 using FacilityHub.Models.Email;
+using FacilityHub.Models.Request;
 using FacilityHub.Services.Interfaces;
 using Microsoft.EntityFrameworkCore;
 
@@ -15,10 +17,10 @@ public class IssueService(
     IEmailService emailService,
     ILogger<IssueService> logger) : IIssueService
 {
-    public async Task<List<Issue>> GetAll(Guid userId)
+    public async Task<PagedResult<Issue>> GetAll(Guid userId, IssueListReq query)
     {
         var managedFacilityIds = await GetManagedFacilityIds(userId);
-        return await dbContext.Issues
+        var issues = dbContext.Issues
             .AsNoTracking()
             .Include(x => x.Facility)
             .Include(x => x.FiledBy)
@@ -30,8 +32,43 @@ public class IssueService(
                 || x.FiledBy!.User!.Id == userId
                 // or you manage the facility the report is on
                 || managedFacilityIds.Contains(x.Facility.Id)
-            )
+            );
+
+        if (query.Status is { } status)
+            issues = issues.Where(x => x.Status == status);
+
+        if (query.FacilityId is { } facilityId)
+            issues = issues.Where(x => x.Facility.Id == facilityId);
+
+        if (query.FiledFrom is { } filedFrom)
+        {
+            var start = new DateTimeOffset(filedFrom.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
+            issues = issues.Where(x => x.FiledAt >= start);
+        }
+
+        if (query.FiledTo is { } filedTo)
+        {
+            var endExclusive = new DateTimeOffset(filedTo.AddDays(1).ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
+            issues = issues.Where(x => x.FiledAt < endExclusive);
+        }
+
+        if (!string.IsNullOrWhiteSpace(query.Search))
+        {
+            var pattern = SearchPattern.Contains(query.Search);
+            issues = issues.Where(x =>
+                EF.Functions.ILike(x.Code, pattern, "\\")
+                || EF.Functions.ILike(x.Description, pattern, "\\"));
+        }
+
+        var totalCount = await issues.CountAsync();
+        var items = await issues
+            .OrderByDescending(x => x.FiledAt)
+            .ThenBy(x => x.Id)
+            .Skip((query.Page - 1) * query.PageSize)
+            .Take(query.PageSize)
             .ToListAsync();
+
+        return new PagedResult<Issue>(items, totalCount);
     }
 
     public async Task<List<Issue>> GetAllForFacility(Guid userId, Guid facilityId)

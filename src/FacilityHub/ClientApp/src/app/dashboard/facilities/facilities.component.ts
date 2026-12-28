@@ -4,6 +4,7 @@ import { Title } from '@angular/platform-browser';
 import { createMarker, getLayers } from '../../utils';
 import * as Leaflet from 'leaflet';
 import { cilPlus } from '@coreui/icons';
+import { FacilityRole, FacilitySummary } from '../../models';
 
 interface NewFacilityPayload {
   name?: string;
@@ -24,8 +25,14 @@ interface NewFacilityPayload {
 export class FacilitiesComponent implements OnInit {
   isLoading = true;
   loadError: string | undefined;
-  facilities: any[] = [];
+  facilities: FacilitySummary[] = [];
   icons = { cilPlus };
+
+  search = '';
+  role: FacilityRole | '' = '';
+  page = 1;
+  pageSize = 10;
+  totalCount = 0;
 
   isNewModalVisible = false;
   isCreatingFacility = false;
@@ -41,6 +48,14 @@ export class FacilitiesComponent implements OnInit {
     title.setTitle('Facilities | Facility Hub');
   }
 
+  get pageCount(): number {
+    return Math.max(1, Math.ceil(this.totalCount / this.pageSize));
+  }
+
+  get hasFilters(): boolean {
+    return !!this.search.trim() || !!this.role;
+  }
+
   async ngOnInit() {
     await this.load();
   }
@@ -50,33 +65,64 @@ export class FacilitiesComponent implements OnInit {
     this.loadError = undefined;
 
     try {
-      this.facilities = await this.facilitiesService.getAll();
+      const result = await this.facilitiesService.getAll({
+        page: this.page,
+        pageSize: this.pageSize,
+        search: this.search.trim() || undefined,
+        role: this.role || undefined
+      });
+
+      this.facilities = result.items;
+      this.totalCount = result.totalCount;
+      this.page = result.page;
     } catch (e: any) {
+      this.facilities = [];
       this.loadError = typeof e === 'string' ? e : 'Facilities could not be loaded.';
     } finally {
       this.isLoading = false;
     }
   }
 
-  getMapOptions(facility: any): Leaflet.MapOptions {
+  async applyFilters() {
+    this.page = 1;
+    await this.load();
+  }
+
+  async clearFilters() {
+    this.search = '';
+    this.role = '';
+    this.page = 1;
+    await this.load();
+  }
+
+  async goToPage(page: number) {
+    if (page < 1 || page > this.pageCount || page === this.page) {
+      return;
+    }
+
+    this.page = page;
+    await this.load();
+  }
+
+  getMapOptions(facility: FacilitySummary): Leaflet.MapOptions {
     return {
       layers: [
         ...getLayers(),
-        createMarker(facility.location.latitude, facility.location.longitude)
+        createMarker(facility.location!.latitude, facility.location!.longitude)
       ],
       zoom: 15,
-      center: new Leaflet.LatLng(facility.location.latitude, facility.location.longitude)
+      center: new Leaflet.LatLng(facility.location!.latitude, facility.location!.longitude)
     };
   }
 
-  onPreviewMapReady(map: Leaflet.Map, facility: any) {
+  onPreviewMapReady(map: Leaflet.Map, facility: FacilitySummary) {
     setTimeout(() => {
       if (!map.getContainer()?.isConnected) {
         return;
       }
 
       map.invalidateSize();
-      map.setView([ facility.location.latitude, facility.location.longitude ], 15);
+      map.setView([ facility.location!.latitude, facility.location!.longitude ], 15);
     });
   }
 
@@ -117,15 +163,16 @@ export class FacilitiesComponent implements OnInit {
     this.isCreatingFacility = true;
 
     try {
-      const response = await this.facilitiesService.create(this.newFacilityPayload);
-      this.facilities.push(response);
+      await this.facilitiesService.create(this.newFacilityPayload);
 
       this.isNewModalVisible = false;
       this.newFacilityPayload = {};
       this.newFacilityMarker = undefined;
       this.newFacilityMapLayers = [];
+      this.page = 1;
 
       this.notificationService.showSuccess('Facility created successfully');
+      await this.load();
     } catch (e: any) {
       this.errorMessage = e;
       this.hasError = true;

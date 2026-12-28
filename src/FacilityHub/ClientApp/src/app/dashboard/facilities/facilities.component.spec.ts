@@ -9,6 +9,8 @@ import { clickButtonLabelled, text, typeInto } from '../../../testing/dom';
 
 describe('FacilitiesComponent', () => {
   const facility = { id: 'f1', name: 'Block A', address: '1 Main St', location: { longitude: 5.55, latitude: 7.2 } };
+  const pageOf = (items: typeof facility[], totalCount = items.length) =>
+    ({ items, page: 1, pageSize: 10, totalCount });
   let harness: RouterTestingHarness;
   let component: FacilitiesComponent;
   let facilities: FacilitiesService;
@@ -16,7 +18,7 @@ describe('FacilitiesComponent', () => {
   beforeEach(async () => {
     TestBed.configureTestingModule({ providers: provideTestHttp() });
     facilities = TestBed.inject(FacilitiesService);
-    vi.spyOn(facilities, 'getAll').mockResolvedValue([ facility ]);
+    vi.spyOn(facilities, 'getAll').mockResolvedValue(pageOf([ facility ]));
 
     harness = await RouterTestingHarness.create();
     component = await harness.navigateByUrl('/dashboard/facilities', FacilitiesComponent);
@@ -51,6 +53,7 @@ describe('FacilitiesComponent', () => {
     it('adds the new facility to the list and closes the form', async () => {
       const created = { id: 'f2', name: 'Block B', address: '2 Main St', location: { longitude: 3.4, latitude: 6.5 } };
       const create = vi.spyOn(facilities, 'create').mockResolvedValue(created);
+      vi.spyOn(facilities, 'getAll').mockResolvedValue(pageOf([ facility, created ]));
       const showSuccess = vi.spyOn(TestBed.inject(NotificationService), 'showSuccess');
       await typeInto(harness.fixture, 'input[name="name"]', 'Block B');
       await typeInto(harness.fixture, 'input[name="address"]', '2 Main St');

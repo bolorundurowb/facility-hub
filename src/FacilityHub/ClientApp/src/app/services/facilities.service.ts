@@ -1,7 +1,8 @@
 import { Inject, Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { asPromise } from '../utils';
+import { asPromise, toHttpParams } from '../utils';
 import { Observable } from 'rxjs';
+import { FacilityListQuery, FacilitySummary, PagedRes } from '../models';
 
 @Injectable({
   providedIn: 'root'
@@ -13,8 +14,15 @@ export class FacilitiesService {
     this.apiBaseUrl = `${baseUrl}api/facilities`;
   }
 
-  getAll(): Promise<any[]> {
-    return asPromise(this.http.get<any[]>(this.apiBaseUrl));
+  getAll(query: FacilityListQuery = {}): Promise<PagedRes<FacilitySummary>> {
+    return asPromise(this.http.get<PagedRes<FacilitySummary>>(this.apiBaseUrl, {
+      params: toHttpParams({
+        page: query.page,
+        pageSize: query.pageSize,
+        search: query.search,
+        role: query.role
+      })
+    }));
   }
 
   getOne(facilityId: string): Promise<any> {

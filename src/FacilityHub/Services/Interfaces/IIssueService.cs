@@ -1,11 +1,13 @@
 ﻿using FacilityHub.Enums;
 using FacilityHub.Models.Data;
+using FacilityHub.Models.DTOs;
+using FacilityHub.Models.Request;
 
 namespace FacilityHub.Services.Interfaces;
 
 public interface IIssueService
 {
-    Task<List<Issue>> GetAll(Guid userId);
+    Task<PagedResult<Issue>> GetAll(Guid userId, IssueListReq query);
 
     Task<List<Issue>> GetAllForFacility(Guid userId, Guid facilityId);
 

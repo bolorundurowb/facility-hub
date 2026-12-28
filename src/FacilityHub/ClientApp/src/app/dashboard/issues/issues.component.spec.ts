@@ -2,7 +2,7 @@
 import { Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { IssuesComponent } from './issues.component';
-import { IssuesService } from '../../services';
+import { FacilitiesService, IssuesService } from '../../services';
 import { provideTestHttp } from '../../../testing/providers';
 import { anIssue } from '../../../testing/data';
 
@@ -11,10 +11,21 @@ describe('IssuesComponent', () => {
 
   beforeEach(async () => {
     TestBed.configureTestingModule({ providers: provideTestHttp() });
-    vi.spyOn(TestBed.inject(IssuesService), 'getAll').mockResolvedValue([
-      anIssue({ id: 'i1', facilityName: 'Block A' }),
-      anIssue({ id: 'i2', facilityName: 'Block B' }),
-    ]);
+    vi.spyOn(TestBed.inject(FacilitiesService), 'getAll').mockResolvedValue({
+      items: [],
+      page: 1,
+      pageSize: 100,
+      totalCount: 0
+    });
+    vi.spyOn(TestBed.inject(IssuesService), 'getAll').mockResolvedValue({
+      items: [
+        anIssue({ id: 'i1', facilityName: 'Block A' }),
+        anIssue({ id: 'i2', facilityName: 'Block B' }),
+      ],
+      page: 1,
+      pageSize: 10,
+      totalCount: 2
+    });
 
     harness = await RouterTestingHarness.create();
     await harness.navigateByUrl('/dashboard/issues', IssuesComponent);

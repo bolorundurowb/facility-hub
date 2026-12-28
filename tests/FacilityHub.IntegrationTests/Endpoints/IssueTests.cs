@@ -135,7 +135,7 @@ public class IssueTests(ApiFixture api) : IntegrationTest(api)
         reported.GetProperty("filerUserId").GetGuid().Must().Be(filer.Id);
         reported.GetProperty("filerTenantId").ValueKind.Must().Be(System.Text.Json.JsonValueKind.Null);
         await filer.GetAsync($"/api/issues/{issueId}").StatusAsync(200);
-        (await filer.GetAsync("/api/issues").JsonAsync(200)).Ids().Must().Contain(issueId);
+        (await filer.GetAsync("/api/issues").JsonAsync(200)).ItemIds().Must().Contain(issueId);
     }
 
     [Fact]
@@ -251,7 +251,7 @@ public class IssueTests(ApiFixture api) : IntegrationTest(api)
         await scenario[role].GetAsync($"/api/issues/{issueId}").StatusAsync(200);
         await scenario[role].GetAsync($"/api/issues/{issueId}/logs").StatusAsync(200);
         await scenario[role].GetAsync($"/api/issues/{issueId}/comments").StatusAsync(200);
-        (await scenario[role].GetAsync("/api/issues").JsonAsync(200)).Ids().Must().BeSequenceEqual([issueId]);
+        (await scenario[role].GetAsync("/api/issues").JsonAsync(200)).ItemIds().Must().BeSequenceEqual([issueId]);
     }
 
     [Fact]
@@ -262,7 +262,7 @@ public class IssueTests(ApiFixture api) : IntegrationTest(api)
         var path = $"/api/issues/{issueId}";
         await scenario.Tenant.UploadAsync($"{path}/documents", "leak.jpg").StatusAsync(201);
 
-        (await scenario.Stranger.GetAsync("/api/issues").JsonAsync(200)).Ids().Must().BeEmpty();
+        (await scenario.Stranger.GetAsync("/api/issues").JsonAsync(200)).ItemIds().Must().BeEmpty();
         (await scenario.Stranger.GetAsync($"{path}/documents").JsonAsync(200)).Ids().Must().BeEmpty();
         await scenario.Stranger.GetAsync(path).MessageAsync(404, "Issue not found");
         await scenario.Stranger.GetAsync($"{path}/logs").StatusAsync(404);
@@ -326,7 +326,7 @@ public class IssueTests(ApiFixture api) : IntegrationTest(api)
 
         reported.Text("filerName").Must().Be("Mary Manager");
         await scenario.Tenant.GetAsync(path).StatusAsync(200);
-        (await scenario.Tenant.GetAsync("/api/issues").JsonAsync(200)).Ids().Must().Contain(issueId);
+        (await scenario.Tenant.GetAsync("/api/issues").JsonAsync(200)).ItemIds().Must().Contain(issueId);
 
         await scenario.Manager.PatchAsync($"{path}/validate", new { }).StatusAsync(200);
         await scenario.Manager.PatchAsync($"{path}/schedule-repair", new { }).StatusAsync(200);

@@ -88,4 +88,6 @@ public static class HttpExtensions
     public static Guid Id(this JsonElement element) => element.GetProperty("id").GetGuid();
 
     public static Guid[] Ids(this JsonElement array) => array.EnumerateArray().Select(x => x.Id()).ToArray();
+
+    public static Guid[] ItemIds(this JsonElement page) => page.GetProperty("items").Ids();
 }

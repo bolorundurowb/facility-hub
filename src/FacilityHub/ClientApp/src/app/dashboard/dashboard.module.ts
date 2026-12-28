@@ -50,7 +50,8 @@ import { FacilityDetailsComponent } from './facility-details/facility-details.co
 import { NgxFilesizeModule } from 'ngx-filesize';
 import { TruncateModule } from '@yellowspot/ng-truncate';
 import { IssuesComponent } from './issues/issues.component';
-import { SharedModule, WidgetComponent } from '../components';
+import { WidgetComponent } from '../components';
+import { SharedModule } from '../components/shared.module';
 import { ProfileComponent } from './profile/profile.component';
 import { IssueDetailsComponent } from './issue-details/issue-details.component';
 import { FhDatePipe } from '../pipes/fh-date.pipe';

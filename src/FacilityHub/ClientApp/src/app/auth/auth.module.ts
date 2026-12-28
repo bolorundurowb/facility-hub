@@ -14,7 +14,7 @@ import {
 import { AuthComponent } from './auth.component';
 import { ForgotPasswordComponent } from './forgot-password/forgot-password.component';
 import { ResetPasswordComponent } from './reset-password/reset-password.component';
-import { SharedModule } from '../components';
+import { SharedModule } from '../components/shared.module';
 import { RouterLink } from '@angular/router';
 
 @NgModule({

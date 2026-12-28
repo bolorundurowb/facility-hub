@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, Input } from '@angular/core';
-import { ThemeMode, ThemeService } from '../services';
+import { ThemeMode, ThemeService } from '../services/theme.service';
 import { FhIconName } from './icon.component';
 
 interface ThemeOption {

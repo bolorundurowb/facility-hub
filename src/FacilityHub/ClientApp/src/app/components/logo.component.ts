@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, Input } from '@angular/core';
-import { ThemeService } from '../services';
+import { ThemeService } from '../services/theme.service';
 
 @Component({
   selector: 'fh-logo',

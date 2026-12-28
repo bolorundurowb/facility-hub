@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component } from '@angular/core';
 import { Router } from '@angular/router';
 import { AuthService } from '../services';
 import { getUserDisplayName } from '../utils';
-import { FhIconName } from '../components';
+import { FhIconName } from '../components/icon.component';
 
 interface NavLink {
   name: string;

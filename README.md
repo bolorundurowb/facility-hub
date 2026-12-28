@@ -124,6 +124,10 @@ Then open `http://localhost:8080`. Inside a container, `localhost` means the con
 
 Use HTTPS in front of the container for any public deployment.
 
+## Heroku buildpacks
+
+Run the Node.js buildpack before the .NET buildpack. The root `package.json` selects Node.js 24 for the build. Keep Angular dependencies in `src/FacilityHub/ClientApp`. Publishing `src/FacilityHub/facilityhub.csproj` installs the client build tools and builds the production client.
+
 ## Project structure
 
 ```text

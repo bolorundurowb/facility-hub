@@ -13,6 +13,8 @@ This guideline keeps Facility Hub screens consistent. Use it when you add or cha
 
 Build on the logo colours: indigo `#2C228C` and teal `#1FA79A`. Name colours by purpose.
 
+The client has a light and a dark theme. People choose Light, Dark or System with the theme switcher in the sidebar, the phone header and the sign-in pages, and the choice is remembered on that device. Each token in `_tokens.scss` has a light value on `:root` and a dark value under `[data-fh-theme='dark']`, so a component that uses tokens works in both themes without extra rules. Check every new screen in both themes.
+
 | Token | Use |
 | --- | --- |
 | Primary | Main actions, links and the current navigation item |
@@ -28,11 +30,28 @@ Do not put raw colour codes in components. Keep red for destructive actions. Tex
 
 ## Typography
 
-Keep Quicksand. Use the shared sizes for page titles, section titles, body text and help text. Write headings, labels and buttons in sentence case.
+Use Space Grotesk for headings, figures and the product name, and Inter for everything else. The public landing page uses Plus Jakarta Sans. Use the shared sizes for page titles, section titles, body text and help text. Write headings, labels and buttons in sentence case.
 
 ## Spacing
 
-Use the 4px scale: 4, 8, 16, 24 and 32. Use one corner radius for controls and one for cards.
+Use the 4px scale: 4, 8, 16, 24 and 32. Use one corner radius for controls (6px) and one for cards and dialogs (12px). Buttons, fields and icon buttons are at least 44px tall, so they are easy to tap.
+
+## Shared building blocks
+
+Global classes in `src/styles/_components.scss` cover the common parts of a screen. Use them before writing component styles.
+
+| Class | Use |
+| --- | --- |
+| `fh-page`, `fh-page-header`, `fh-back-link` | Page width, title row with its actions, and the link back to a parent page |
+| `fh-card`, `fh-card-header`, `fh-card-body` | Sections of a page |
+| `fh-table`, `fh-list-item` | Tables on wide screens and list rows on phones |
+| `fh-btn` with `fh-btn-primary`, `fh-btn-danger` or `fh-btn-text`; `fh-icon-btn` | Buttons |
+| `fh-field`, `fh-label`, `fh-input`, `fh-field-error` | Form fields |
+| `fh-alert` with `fh-alert-danger`, `fh-alert-success` or `fh-alert-warning` | Messages within a page or form |
+| `fh-state` | Loading, empty and error states |
+| `status-badge` with a status class | Issue statuses |
+
+Use `<fh-icon>` for icons and `<fh-logo>` for the logo. Both are in `SharedModule`.
 
 ## Buttons
 
@@ -55,7 +74,7 @@ In a dialog, put Cancel first and the main action last. Name the action, for exa
 
 ## Status badges
 
-Always show the status as text. Use one colour for each issue status:
+Always show the status as text, in a tinted pill with a dot. Use one colour for each issue status:
 
 | Status | Colour token |
 | --- | --- |

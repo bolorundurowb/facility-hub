@@ -14,6 +14,8 @@ import {
 import { AuthComponent } from './auth.component';
 import { ForgotPasswordComponent } from './forgot-password/forgot-password.component';
 import { ResetPasswordComponent } from './reset-password/reset-password.component';
+import { SharedModule } from '../components';
+import { RouterLink } from '@angular/router';
 
 @NgModule({
   declarations: [
@@ -25,6 +27,8 @@ import { ResetPasswordComponent } from './reset-password/reset-password.componen
   ],
   imports: [
     AuthRoutingModule,
+    SharedModule,
+    RouterLink,
     ButtonDirective,
     FormsModule,
     FormControlDirective,

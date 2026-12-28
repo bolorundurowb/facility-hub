@@ -1,39 +1,64 @@
 @import "styles/tokens";
 @import "@coreui/coreui/scss/coreui";
+@import "styles/components";
 
-:root {
-  --cui-primary: var(--fh-colour-primary);
+:root,
+[data-fh-theme='dark'] {
+  --cui-primary: var(--fh-primary);
   --cui-primary-rgb: 44, 34, 140;
-  --cui-link-color: var(--fh-colour-primary);
-  --cui-link-hover-color: var(--fh-colour-primary-hover);
-  --cui-success: var(--fh-colour-success);
-  --cui-danger: var(--fh-colour-danger);
-  --cui-warning: var(--fh-colour-warning);
-  --cui-info: var(--fh-colour-info);
-  --cui-body-color: var(--fh-colour-text);
-  --cui-secondary-color: var(--fh-colour-text-muted);
-  --cui-border-color: var(--fh-colour-border);
+  --cui-link-color: var(--fh-accent);
+  --cui-link-hover-color: var(--fh-accent-hover);
+  --cui-success: var(--fh-ok);
+  --cui-danger: var(--fh-danger);
+  --cui-warning: var(--fh-warn);
+  --cui-info: var(--fh-info);
+  --cui-body-bg: var(--fh-bg);
+  --cui-body-color: var(--fh-text);
+  --cui-emphasis-color: var(--fh-text);
+  --cui-secondary-color: var(--fh-muted);
+  --cui-tertiary-bg: var(--fh-raised);
+  --cui-border-color: var(--fh-border-strong);
   --cui-border-radius: var(--fh-radius-control);
   --cui-focus-ring-color: rgba(44, 34, 140, 0.35);
+  --cui-modal-bg: var(--fh-surface);
+  --cui-dropdown-bg: var(--fh-surface);
+  --cui-dropdown-link-color: var(--fh-text);
+  --cui-dropdown-link-hover-bg: var(--fh-raised);
+  --cui-card-bg: var(--fh-surface);
+  --cui-table-bg: var(--fh-surface);
+  --cui-table-color: var(--fh-text);
+  --cui-body-font-family: var(--fh-font-family);
 }
 
 body {
+  margin: 0;
   font-family: var(--fh-font-family);
   font-size: var(--fh-font-size-body);
   line-height: var(--fh-line-height-body);
-  color: var(--fh-colour-text);
-  background-color: var(--fh-colour-surface-muted);
+  color: var(--fh-text);
+  background-color: var(--fh-bg);
+}
+
+a {
+  color: var(--fh-accent);
+}
+
+a:hover {
+  color: var(--fh-accent-hover);
 }
 
 h1, h2, h3, h4, h5, h6,
 .page-title,
 .section-title {
+  font-family: var(--fh-font-family-heading);
   font-weight: var(--fh-font-weight-heading);
-  color: var(--fh-colour-text);
+  color: var(--fh-text);
 }
 
 .page-title {
   font-size: var(--fh-font-size-page-title);
+  line-height: 1.2;
+  letter-spacing: -0.01em;
   margin: 0;
 }
 
@@ -42,14 +67,15 @@ h1, h2, h3, h4, h5, h6,
 }
 
 .form-label {
-  font-size: var(--fh-font-size-help);
-  margin-bottom: var(--fh-space-1);
+  font-size: var(--fh-font-size-control);
+  font-weight: 600;
+  margin-bottom: 6px;
 }
 
 .form-text,
 .help-text {
   font-size: var(--fh-font-size-help);
-  color: var(--fh-colour-text-muted);
+  color: var(--fh-muted);
 }
 
 .brand-logo {
@@ -159,21 +185,37 @@ h1, h2, h3, h4, h5, h6,
 }
 
 .status-badge {
-  display: inline-block;
-  padding: 0.2rem 0.55rem;
-  border-radius: 999px;
-  font-size: var(--fh-font-size-help);
-  font-weight: 700;
-  color: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: var(--fh-radius-pill);
+  font-size: var(--fh-font-size-label);
+  font-weight: 600;
   line-height: 1.3;
+  white-space: nowrap;
+  color: var(--fh-badge-colour, var(--fh-muted));
+  background-color: var(--fh-badge-bg, var(--fh-border-subtle));
+
+  &::before {
+    content: '';
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background-color: currentColor;
+  }
 }
 
-.status-badge-filed { background-color: var(--fh-status-filed); }
-.status-badge-validated { background-color: var(--fh-status-validated); }
-.status-badge-repair-scheduled { background-color: var(--fh-status-repair-scheduled); }
-.status-badge-repaired { background-color: var(--fh-status-repaired); }
-.status-badge-closed { background-color: var(--fh-status-closed); }
-.status-badge-duplicate { background-color: var(--fh-status-duplicate); }
+.status-badge-plain::before {
+  display: none;
+}
+
+.status-badge-filed { --fh-badge-colour: var(--fh-status-filed); --fh-badge-bg: var(--fh-status-filed-bg); }
+.status-badge-validated { --fh-badge-colour: var(--fh-status-validated); --fh-badge-bg: var(--fh-status-validated-bg); }
+.status-badge-repair-scheduled { --fh-badge-colour: var(--fh-status-repair-scheduled); --fh-badge-bg: var(--fh-status-repair-scheduled-bg); }
+.status-badge-repaired { --fh-badge-colour: var(--fh-status-repaired); --fh-badge-bg: var(--fh-status-repaired-bg); }
+.status-badge-closed { --fh-badge-colour: var(--fh-status-closed); --fh-badge-bg: var(--fh-status-closed-bg); }
+.status-badge-duplicate { --fh-badge-colour: var(--fh-status-duplicate); --fh-badge-bg: var(--fh-status-duplicate-bg); }
 
 .btn-primary,
 .btn-success {
@@ -200,9 +242,8 @@ input:focus-visible,
 select:focus-visible,
 textarea:focus-visible,
 .btn:focus-visible {
-  outline: 2px solid var(--fh-colour-focus);
+  outline: 2px solid var(--fh-accent);
   outline-offset: 2px;
-  box-shadow: var(--fh-focus-ring);
 }
 
 @media (max-width: 767.98px) {

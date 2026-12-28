@@ -38,17 +38,8 @@ import {
   NavLinkDirective,
   PopoverDirective,
   RowComponent,
-  SidebarBrandComponent,
-  SidebarComponent,
-  SidebarNavComponent,
-  SidebarTogglerDirective,
   SpinnerComponent,
   TableDirective,
-  NavbarComponent,
-  NavbarNavComponent,
-  NavbarBrandDirective,
-  NavbarTogglerDirective,
-  CollapseDirective
 } from '@coreui/angular';
 import { CommonModule } from '@angular/common';
 import { IconComponent, IconDirective } from '@coreui/icons-angular';
@@ -60,6 +51,7 @@ import { NgxFilesizeModule } from 'ngx-filesize';
 import { TruncateModule } from '@yellowspot/ng-truncate';
 import { IssuesComponent } from './issues/issues.component';
 import { WidgetComponent } from '../components';
+import { SharedModule } from '../components/shared.module';
 import { ProfileComponent } from './profile/profile.component';
 import { IssueDetailsComponent } from './issue-details/issue-details.component';
 import { FhDatePipe } from '../pipes/fh-date.pipe';
@@ -78,12 +70,9 @@ import { FhDatePipe } from '../pipes/fh-date.pipe';
   ],
   imports: [
     CommonModule,
+    SharedModule,
     LeafletModule,
     DashboardRoutingModule,
-    SidebarComponent,
-    SidebarBrandComponent,
-    SidebarNavComponent,
-    SidebarTogglerDirective,
     NavItemComponent,
     NavLinkDirective,
     IconComponent,
@@ -123,11 +112,6 @@ import { FhDatePipe } from '../pipes/fh-date.pipe';
     TruncateModule,
     FormSelectDirective,
     InputGroupComponent,
-    NavbarComponent,
-    NavbarNavComponent,
-    NavbarBrandDirective,
-    NavbarTogglerDirective,
-    CollapseDirective,
     DropdownComponent,
     DropdownItemDirective,
     DropdownMenuDirective,

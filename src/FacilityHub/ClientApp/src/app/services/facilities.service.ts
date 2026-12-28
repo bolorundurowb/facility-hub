@@ -2,7 +2,7 @@ import { Inject, Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { asPromise, toHttpParams } from '../utils';
 import { Observable } from 'rxjs';
-import { FacilityListQuery, FacilitySummary, PagedRes, RenewTenancyPayload, RentPaymentPayload, SetRentPayload } from '../models';
+import { FacilityListQuery, FacilityPortfolioEntry, FacilitySummary, PagedRes, RenewTenancyPayload, RentPaymentPayload, SetRentPayload } from '../models';
 
 @Injectable({
   providedIn: 'root'
@@ -27,6 +27,10 @@ export class FacilitiesService {
 
   getOne(facilityId: string): Promise<any> {
     return asPromise(this.http.get<any>(`${this.apiBaseUrl}/${facilityId}`));
+  }
+
+  getPortfolio(): Promise<FacilityPortfolioEntry[]> {
+    return asPromise(this.http.get<FacilityPortfolioEntry[]>(`${this.apiBaseUrl}/portfolio`));
   }
 
   getOneDocuments(facilityId: string): Promise<any[]> {

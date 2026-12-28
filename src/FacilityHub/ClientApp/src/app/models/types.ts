@@ -108,6 +108,11 @@ export interface FacilitySummary {
   location?: LocationRes;
 }
 
+export interface FacilityPortfolioEntry extends FacilitySummary {
+  openIssueCount: number;
+  canEditLocation: boolean;
+}
+
 export type FacilityRole = 'rented' | 'owned' | 'managed';
 
 export interface FacilityListQuery {

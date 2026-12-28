@@ -6,3 +6,4 @@ export * from './issues.service';
 export * from './notification.service';
 export * from './statistics.service';
 export * from './users.service';
+export * from './theme.service';

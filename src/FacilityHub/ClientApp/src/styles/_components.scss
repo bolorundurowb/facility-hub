@@ -1,0 +1,411 @@
+// Shared building blocks from the redesign. Screens combine these classes
+// instead of restyling buttons, fields, cards and tables one by one.
+
+.fh-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--fh-space-2);
+  min-height: var(--fh-control-height);
+  padding: 0 var(--fh-space-3);
+  border-radius: var(--fh-radius-control);
+  border: 1px solid var(--fh-border-strong);
+  background: var(--fh-btn-bg);
+  color: var(--fh-text);
+  font: 600 var(--fh-font-size-control) var(--fh-font-family);
+  text-decoration: none;
+  cursor: pointer;
+  white-space: nowrap;
+
+  &:hover {
+    color: var(--fh-text);
+    filter: brightness(0.95);
+  }
+
+  &:disabled,
+  &[aria-disabled='true'] {
+    opacity: 0.6;
+    cursor: not-allowed;
+    filter: none;
+  }
+}
+
+.fh-btn-primary {
+  background: var(--fh-primary);
+  border-color: var(--fh-primary);
+  color: var(--fh-primary-contrast);
+
+  &:hover {
+    filter: none;
+    color: var(--fh-primary-contrast);
+    background: var(--fh-primary-hover);
+    border-color: var(--fh-primary-hover);
+  }
+}
+
+.fh-btn-danger {
+  background: var(--fh-danger-solid);
+  border-color: var(--fh-danger-solid);
+  color: #ffffff;
+
+  &:hover {
+    color: #ffffff;
+  }
+}
+
+.fh-btn-text {
+  background: transparent;
+  border-color: transparent;
+  color: var(--fh-accent);
+  padding: 0 var(--fh-space-2);
+}
+
+.fh-btn-block {
+  width: 100%;
+}
+
+.fh-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--fh-control-height);
+  height: var(--fh-control-height);
+  padding: 0;
+  border: 0;
+  border-radius: var(--fh-radius-control);
+  background: transparent;
+  color: var(--fh-muted);
+  cursor: pointer;
+
+  &:hover {
+    background: var(--fh-raised);
+  }
+
+  &.fh-icon-btn-danger {
+    color: var(--fh-danger);
+  }
+}
+
+[data-fh-theme='dark'] .fh-btn:not(.fh-btn-primary):not(.fh-btn-danger):hover {
+  filter: brightness(1.1);
+}
+
+.fh-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.fh-label {
+  font-size: var(--fh-font-size-control);
+  font-weight: 600;
+  color: var(--fh-text);
+
+  .fh-optional {
+    font-weight: 400;
+    color: var(--fh-muted);
+  }
+}
+
+.fh-input {
+  width: 100%;
+  box-sizing: border-box;
+  min-height: var(--fh-control-height);
+  padding: 10px 12px;
+  border: 1px solid var(--fh-border-strong);
+  border-radius: var(--fh-radius-control);
+  background: var(--fh-field);
+  color: var(--fh-text);
+  font: 400 var(--fh-font-size-body) var(--fh-font-family);
+
+  &::placeholder {
+    color: var(--fh-placeholder);
+  }
+
+  &:disabled,
+  &[readonly] {
+    background: var(--fh-raised);
+  }
+
+  &.is-invalid {
+    border-color: var(--fh-danger);
+  }
+}
+
+textarea.fh-input {
+  resize: vertical;
+}
+
+input[type='file'].fh-input {
+  padding: 18px 12px;
+  border-style: dashed;
+  border-color: var(--fh-border-dash);
+  background: var(--fh-raised);
+  font-size: var(--fh-font-size-control);
+}
+
+.fh-field-error {
+  font-size: var(--fh-font-size-help);
+  color: var(--fh-danger);
+}
+
+.fh-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.fh-page {
+  max-width: var(--fh-content-width);
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+}
+
+.fh-page-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--fh-space-3);
+
+  .fh-page-header-text {
+    display: flex;
+    flex-direction: column;
+    gap: var(--fh-space-1);
+    min-width: 0;
+  }
+
+  .fh-page-subtitle {
+    margin: 0;
+    font-size: var(--fh-font-size-body);
+    color: var(--fh-muted);
+  }
+
+  .fh-page-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+}
+
+@media (max-width: 991.98px) {
+  .fh-page {
+    gap: 20px;
+  }
+}
+
+.fh-back-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: var(--fh-control-height);
+  font-size: var(--fh-font-size-control);
+  font-weight: 500;
+  color: var(--fh-muted);
+  text-decoration: none;
+
+  &:hover {
+    color: var(--fh-accent);
+  }
+}
+
+.fh-section-label {
+  margin: 0;
+  font-family: var(--fh-font-family);
+  font-size: 13px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--fh-muted);
+}
+
+.fh-card {
+  background: var(--fh-surface);
+  border: 1px solid var(--fh-border);
+  border-radius: var(--fh-radius-card);
+  overflow: clip;
+}
+
+.fh-card-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--fh-border);
+
+  h2,
+  h3 {
+    margin: 0;
+    font-size: var(--fh-font-size-section-title);
+  }
+}
+
+.fh-card-body {
+  padding: 20px;
+}
+
+.fh-table-wrap {
+  overflow-x: auto;
+}
+
+.fh-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: var(--fh-font-size-control);
+  color: var(--fh-text);
+
+  th,
+  td {
+    text-align: left;
+    padding: 14px 16px;
+    border-bottom: 1px solid var(--fh-border);
+    vertical-align: middle;
+  }
+
+  thead th {
+    font-size: var(--fh-font-size-label);
+    font-weight: 600;
+    color: var(--fh-muted);
+    background: var(--fh-raised);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    white-space: nowrap;
+  }
+
+  tbody tr:last-child th,
+  tbody tr:last-child td {
+    border-bottom: 0;
+  }
+
+  tbody tr:hover td,
+  tbody tr:hover th {
+    background: var(--fh-raised);
+  }
+
+  .fh-code-link {
+    font-weight: 600;
+    color: var(--fh-accent);
+    text-decoration: none;
+  }
+}
+
+.fh-list-item {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--fh-border-subtle);
+  text-decoration: none;
+  color: var(--fh-text);
+
+  &:last-child {
+    border-bottom: 0;
+  }
+
+  &:hover {
+    background: var(--fh-raised);
+    color: var(--fh-text);
+  }
+}
+
+.fh-alert {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: var(--fh-radius-control);
+  font-size: var(--fh-font-size-control);
+  background: var(--fh-info-bg);
+  color: var(--fh-info);
+}
+
+.fh-alert-danger {
+  background: var(--fh-danger-bg);
+  color: var(--fh-danger);
+}
+
+.fh-alert-success {
+  background: var(--fh-ok-bg);
+  color: var(--fh-ok);
+}
+
+.fh-alert-warning {
+  background: var(--fh-warn-bg);
+  color: var(--fh-warn);
+}
+
+.fh-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 40px 20px;
+  text-align: center;
+  color: var(--fh-muted);
+
+  p {
+    margin: 0;
+  }
+}
+
+.fh-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: var(--fh-radius-pill);
+  font-size: var(--fh-font-size-label);
+  font-weight: 600;
+  background: var(--fh-tint);
+  color: var(--fh-accent-strong);
+}
+
+.fh-avatar {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--fh-tint);
+  color: var(--fh-accent);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 600;
+  font-size: var(--fh-font-size-control);
+}
+
+// CoreUI modals keep their behaviour but take the redesign's dialog look.
+.modal {
+  --cui-modal-bg: var(--fh-surface);
+  --cui-modal-color: var(--fh-text);
+  --cui-modal-border-color: transparent;
+  --cui-modal-border-radius: var(--fh-radius-card);
+  --cui-modal-box-shadow: 0 24px 60px var(--fh-shadow);
+  --cui-modal-header-border-color: transparent;
+  --cui-modal-footer-border-color: transparent;
+  --cui-modal-header-padding: 20px 24px 0;
+  --cui-modal-padding: 20px 24px;
+}
+
+.modal-title {
+  font-family: var(--fh-font-family-heading);
+  font-size: var(--fh-font-size-dialog-title);
+  font-weight: var(--fh-font-weight-heading);
+}
+
+.modal-footer {
+  padding: 0 24px 20px;
+  gap: 10px;
+}
+
+.modal-backdrop {
+  --cui-backdrop-bg: var(--fh-scrim);
+  --cui-backdrop-opacity: 1;
+}

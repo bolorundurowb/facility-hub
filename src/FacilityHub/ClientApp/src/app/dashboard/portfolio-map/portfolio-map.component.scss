@@ -1,0 +1,94 @@
+fh-portfolio-map {
+  display: block;
+
+  .portfolio-map-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+    gap: var(--fh-space-3);
+  }
+
+  .portfolio-map-canvas {
+    height: 380px;
+    border: 1px solid var(--fh-colour-border);
+    border-radius: var(--fh-radius-card);
+  }
+
+  .portfolio-summary, .portfolio-list li {
+    padding: var(--fh-space-3);
+    background: var(--fh-colour-surface);
+    border: 1px solid var(--fh-colour-border);
+    border-radius: var(--fh-radius-card);
+  }
+
+  .portfolio-pin {
+    display: grid;
+    place-content: center;
+    border: 2px solid var(--fh-colour-surface);
+    border-radius: 50%;
+    font-family: var(--fh-font-family);
+    font-size: var(--fh-font-size-body);
+    font-weight: var(--fh-font-weight-heading);
+
+    &:focus-visible {
+      outline: 2px solid var(--fh-colour-focus);
+    }
+  }
+
+  .portfolio-pin-clear {
+    background: var(--fh-colour-primary);
+    color: var(--fh-colour-primary-contrast);
+  }
+
+  .portfolio-pin-open {
+    background: var(--fh-colour-warning);
+    color: var(--fh-colour-warning-contrast);
+  }
+
+  .portfolio-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--fh-space-3);
+    margin-block: var(--fh-space-3) var(--fh-space-4);
+  }
+
+  .portfolio-legend-dot {
+    display: inline-block;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    margin-inline-end: var(--fh-space-1);
+  }
+
+  .portfolio-list {
+    display: grid;
+    gap: var(--fh-space-2);
+    list-style: none;
+    padding: 0;
+
+    li {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto auto;
+      align-items: center;
+      gap: var(--fh-space-3);
+    }
+
+    p {
+      margin-bottom: 0;
+      overflow-wrap: anywhere;
+    }
+  }
+
+  .portfolio-missing {
+    margin-top: var(--fh-space-5);
+  }
+
+  @media (max-width: 767px) {
+    .portfolio-map-layout, .portfolio-list li {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .portfolio-map-canvas {
+      height: 320px;
+    }
+  }
+}

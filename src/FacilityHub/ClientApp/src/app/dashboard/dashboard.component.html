@@ -1,57 +1,56 @@
-<c-navbar colorScheme="dark" expand="lg" class="bg-dark text-light mobile-nav">
-  <c-container fluid>
-    <c-navbar-brand routerLink="/">
-      <img class="brand-logo" src="/assets/logo/white-transparent.svg" alt="Facility Hub"/>
-      <span class="align-middle ms-2">Facility Hub</span>
-    </c-navbar-brand>
-    <button [cNavbarToggler]="collapseRef" aria-label="Open navigation"></button>
-    <div #collapseRef="cCollapse" navbar cCollapse>
-      <c-navbar-nav class="me-auto mb-2 mb-lg-0">
-        @for (r of sidebarLinks; track r) {
-          <c-nav-item class="nav-item">
-            <a cNavLink [routerLink]="r.url" routerLinkActive="active">
-              <svg cIcon [name]="r.iconComponent.name" size="lg" aria-hidden="true"></svg>
-              <span class="mx-2">{{ r.name }}</span>
-            </a>
-          </c-nav-item>
-        }
-        <c-nav-item class="nav-item">
-          <button type="button" class="nav-sign-out" (click)="signOut()">Sign out</button>
-        </c-nav-item>
-      </c-navbar-nav>
-    </div>
-  </c-container>
-</c-navbar>
+<a class="skip-link" href="#main-content">Skip to content</a>
 
-<c-sidebar #sidebar visible id="sidebar">
-  <c-sidebar-brand routerLink="/">
-    <img class="brand-logo sidebar-logo" src="/assets/logo/white-transparent.svg" alt="Facility Hub"/>
-    <span class="align-middle ms-2">Facility Hub</span>
-  </c-sidebar-brand>
-  <c-sidebar-nav [navItems]="sidebarLinks" dropdownMode="close"></c-sidebar-nav>
-</c-sidebar>
-
-<div class="sidebar-content">
-  <div class="desktop-account-bar">
-    <c-dropdown alignment="end" [popper]="false">
-      <button cButton color="secondary" variant="ghost" cDropdownToggle>
-        {{ displayName }}
-      </button>
-      <ul cDropdownMenu>
-        <li>
-          <button cDropdownItem type="button" (click)="goToProfile()">
-            <svg [cIcon]="icons.cilUser" size="sm" aria-hidden="true"></svg>
-            Profile
-          </button>
-        </li>
-        <li>
-          <button cDropdownItem type="button" (click)="signOut()">
-            <svg [cIcon]="icons.cilExitToApp" size="sm" aria-hidden="true"></svg>
-            Sign out
-          </button>
-        </li>
-      </ul>
-    </c-dropdown>
+<header class="mobile-bar">
+  <a class="brand" routerLink="/">
+    <fh-logo [size]="28" [textSize]="17"></fh-logo>
+  </a>
+  <div class="mobile-bar-actions">
+    <fh-theme-switcher [compact]="true"></fh-theme-switcher>
+    <button class="fh-icon-btn" type="button" aria-label="Sign out" (click)="signOut()">
+      <fh-icon name="sign-out"></fh-icon>
+    </button>
   </div>
+</header>
+
+<nav class="app-sidebar" aria-label="Main">
+  <a class="brand" routerLink="/">
+    <fh-logo></fh-logo>
+  </a>
+  <div class="nav-links">
+    @for (link of links; track link.url) {
+      <a class="side-link" [routerLink]="link.url" routerLinkActive="active" ariaCurrentWhenActive="page">
+        <fh-icon [name]="link.icon"></fh-icon>
+        {{ link.name }}
+      </a>
+    }
+  </div>
+  <div class="theme-row">
+    <span>Theme</span>
+    <fh-theme-switcher></fh-theme-switcher>
+  </div>
+  <div class="account">
+    <div class="fh-avatar" aria-hidden="true">{{ initials }}</div>
+    <div class="account-text">
+      <div class="account-name">{{ displayName }}</div>
+      @if (emailAddress && emailAddress !== displayName) {
+        <div class="account-email">{{ emailAddress }}</div>
+      }
+    </div>
+    <button class="fh-icon-btn" type="button" aria-label="Sign out" title="Sign out" (click)="signOut()">
+      <fh-icon name="sign-out"></fh-icon>
+    </button>
+  </div>
+</nav>
+
+<main id="main-content" class="content" tabindex="-1">
   <router-outlet></router-outlet>
-</div>
+</main>
+
+<nav class="tab-bar" aria-label="Main">
+  @for (link of links; track link.url) {
+    <a class="tab" [routerLink]="link.url" routerLinkActive="active" ariaCurrentWhenActive="page">
+      <fh-icon [name]="link.icon" [size]="22"></fh-icon>
+      {{ link.name }}
+    </a>
+  }
+</nav>

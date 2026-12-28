@@ -13,14 +13,7 @@ public class FacilityService(FacilityHubDbContext dbContext, IMediaHandlerServic
 {
     public async Task<PagedResult<Facility>> GetAll(Guid userId, FacilityListReq query)
     {
-        var facilities = dbContext.Facilities
-            .AsNoTracking()
-            .Where(x => !x.IsArchived)
-            .Where(x =>
-                x.Tenant!.User!.Id == userId
-                || x.Owners.Any(y => y.Id == userId)
-                || x.Managers.Any(y => y.Id == userId)
-            );
+        var facilities = GetVisibleFacilities(userId);
 
         facilities = query.Role switch
         {
@@ -48,6 +41,36 @@ public class FacilityService(FacilityHubDbContext dbContext, IMediaHandlerServic
 
         return new PagedResult<Facility>(items, totalCount);
     }
+
+    public Task<List<FacilityPortfolioDto>> GetPortfolio(Guid userId)
+    {
+        var visibleIssues = dbContext.Issues.VisibleTo(userId)
+            .Where(x => x.Status != IssueStatus.Closed && x.Status != IssueStatus.Duplicate);
+
+        return GetVisibleFacilities(userId)
+            .OrderBy(x => x.Name)
+            .ThenBy(x => x.Id)
+            .Select(x => new FacilityPortfolioDto(
+                x.Id,
+                x.Name,
+                x.Address,
+                x.Location == null ? null : new LocationDto
+                {
+                    Longitude = x.Location.X,
+                    Latitude = x.Location.Y
+                },
+                visibleIssues.Count(issue => issue.Facility.Id == x.Id),
+                x.Owners.Any(y => y.Id == userId) || x.Managers.Any(y => y.Id == userId)))
+            .ToListAsync();
+    }
+
+    private IQueryable<Facility> GetVisibleFacilities(Guid userId) => dbContext.Facilities
+        .AsNoTracking()
+        .Where(x => !x.IsArchived)
+        .Where(x =>
+            x.Tenant!.User!.Id == userId
+            || x.Owners.Any(y => y.Id == userId)
+            || x.Managers.Any(y => y.Id == userId));
 
     public Task<Facility?> FindById(Guid userId, Guid facilityId)
     {

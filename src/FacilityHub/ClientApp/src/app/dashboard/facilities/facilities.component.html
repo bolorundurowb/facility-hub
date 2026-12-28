@@ -19,6 +19,7 @@
 
     @if (!isLoading && !loadError) {
       <div class="action-row">
+        <a cButton color="secondary" variant="outline" routerLink="/dashboard/facilities/map">Portfolio map</a>
         <button cButton color="primary" (click)="showNewFacilityModal()">
           <svg [cIcon]="icons.cilPlus" aria-hidden="true"></svg>
           New facility

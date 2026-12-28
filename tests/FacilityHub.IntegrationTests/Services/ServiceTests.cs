@@ -105,10 +105,10 @@ public class ServiceTests(ApiFixture api) : IntegrationTest(api)
         var scenario = await CreateScenarioAsync();
         await scenario.Owner.PostAsync($"/api/facilities/{scenario.FacilityId}/archive").StatusAsync(200);
 
-        var listed = await WithService((IFacilityService x) => x.GetAll(scenario.Owner.Id));
+        var listed = await WithService((IFacilityService x) => x.GetAll(scenario.Owner.Id, new FacilityListReq()));
         var found = await WithService((IFacilityService x) => x.FindById(scenario.Owner.Id, scenario.FacilityId));
 
-        listed.Must().BeEmpty();
+        listed.Items.Must().BeEmpty();
         found.VerifyNullable().NotBeNull();
         found!.IsArchived.Must().BeTrue();
     }

@@ -20,7 +20,10 @@ import {
 } from '../../utils';
 import { Location } from '@angular/common';
 import { cilArrowLeft, cilBan, cilCloudDownload, cilCloudUpload, cilNoteAdd, cilPencil, cilTrash, cilUserPlus } from '@coreui/icons';
-import { DocumentRes, DocumentType, IssueCategory, IssuePriority, IssueRes, LocationRes, TenantRes } from '../../models';
+import {
+  DocumentRes, DocumentType, IssueCategory, IssuePriority, IssueRes, LocationRes,
+  RenewTenancyPayload, RentDuePattern, RentPaymentPayload, SetRentPayload, TenancyPeriodRes, TenantRes
+} from '../../models';
 import { HttpEventType } from '@angular/common/http';
 
 interface FacilityPersonDto {
@@ -40,6 +43,7 @@ interface FacilityDetailsDto {
   isArchived: boolean;
   location?: LocationRes;
   tenant?: TenantRes;
+  previousTenancies?: TenantRes[];
   owners: FacilityPersonDto[];
   managers: FacilityPersonDto[];
 }
@@ -66,6 +70,8 @@ interface FacilityTenantPayload {
   endsAt?: Date;
   paidAt?: Date;
 }
+
+type TenancyAction = 'renew' | 'rent' | 'payment' | 'end';
 
 interface FacilityIssuePayload {
   facilityId?: string;
@@ -104,6 +110,14 @@ export class FacilityDetailsComponent implements OnInit {
   isNewTenantModalVisible = false;
   isCreatingTenant = false;
   newTenantPayload: FacilityTenantPayload = {};
+
+  isTenancyModalVisible = false;
+  isSavingTenancy = false;
+  tenancyAction: TenancyAction = 'renew';
+  renewalPayload: RenewTenancyPayload = {};
+  rentPayload: SetRentPayload = { duePattern: 'Upfront' };
+  paymentPayload: RentPaymentPayload = {};
+  readonly duePatterns: RentDuePattern[] = ['Upfront', 'Monthly', 'Quarterly', 'Annually'];
 
   isReportModalVisible = false;
   isFilingReport = false;
@@ -394,6 +408,87 @@ export class FacilityDetailsComponent implements OnInit {
       this.notificationService.showSuccess(response.message);
     } catch (e) {
       this.notificationService.showError(e as string);
+    }
+  }
+
+  get currentPeriod(): TenancyPeriodRes | undefined {
+    return this.facility?.tenant?.periods?.[0];
+  }
+
+  get tenancyActionTitle() {
+    return {
+      renew: 'Renew tenancy',
+      rent: 'Set rent terms',
+      payment: 'Record rent payment',
+      end: 'End tenancy'
+    }[this.tenancyAction];
+  }
+
+  totalPaid(period: TenancyPeriodRes) {
+    return period.payments.reduce((total, payment) => total + payment.amount, 0);
+  }
+
+  paymentStatus(period: TenancyPeriodRes) {
+    if (period.rentAmount == null) {
+      return 'Rent terms not recorded';
+    }
+    if (!period.payments.length && period.paidAt) {
+      return 'Legacy payment amount not recorded';
+    }
+    const paid = this.totalPaid(period);
+    if (paid >= period.rentAmount) {
+      return 'Paid in full';
+    }
+    return paid > 0 ? 'Partially paid' : 'Unpaid';
+  }
+
+  showTenancyModal(action: TenancyAction) {
+    this.tenancyAction = action;
+    this.hasError = false;
+    this.errorMessage = undefined;
+    this.renewalPayload = {};
+    this.rentPayload = {
+      amount: this.currentPeriod?.rentAmount ?? undefined,
+      currency: this.currentPeriod?.currency ?? 'NGN',
+      duePattern: this.currentPeriod?.duePattern ?? 'Upfront'
+    };
+    this.paymentPayload = {};
+    this.isTenancyModalVisible = true;
+  }
+
+  dismissTenancyModal() {
+    if (!this.isSavingTenancy) {
+      this.isTenancyModalVisible = false;
+    }
+  }
+
+  async saveTenancy() {
+    this.isSavingTenancy = true;
+    this.hasError = false;
+
+    try {
+      const id = this.facilityId!;
+      switch (this.tenancyAction) {
+        case 'renew':
+          this.facility = await this.facilityService.renewTenancy(id, this.renewalPayload);
+          break;
+        case 'rent':
+          this.facility = await this.facilityService.setRent(id, this.rentPayload);
+          break;
+        case 'payment':
+          this.facility = await this.facilityService.recordRentPayment(id, this.paymentPayload);
+          break;
+        case 'end':
+          this.facility = await this.facilityService.endTenancy(id);
+          break;
+      }
+      this.isTenancyModalVisible = false;
+      this.notificationService.showSuccess('Tenancy updated successfully');
+    } catch (e) {
+      this.errorMessage = e as string;
+      this.hasError = true;
+    } finally {
+      this.isSavingTenancy = false;
     }
   }
 

@@ -64,7 +64,7 @@ Business logic lives behind interfaces in `Services/Interfaces/` with implementa
 `FacilityHubDbContext` configures seven main tables (`Users`, `Facilities`, `FacilityInvitations`, `Tenants`, `Issues`, `IssueComments`, `Documents`), using `uuid-ossp` for UUID primary keys and `DateTimeOffsetConverter` to store timestamps consistently.
 
 - **User and Facility:** a user can own many facilities (`Owned`) and manage many facilities (`Managed`) through many-to-many relationships. Facilities store geographic coordinates using PostGIS / NetTopologySuite.
-- **Tenant and TenancyHistory:** a facility can have an active `Tenant` (linked to a `User` once an invitation is accepted) along with tenancy start/end dates and historical records.
+- **Tenant and TenancyHistory:** a facility can have an active `Tenant` (linked to a `User` once an invitation is accepted). Renewals append periods to the tenant's JSON history, including the period's total rent, currency, payment schedule and payment records. Ending or replacing a tenancy moves it into the facility's previous tenancies, preserving its history and the issues it was filed against.
 - **Document:** metadata and storage references attached to facilities or issues.
 - **Issue:** each issue has a short 8-character `Code`, description, location, optional remedial action, priority, category, attached `Documents`, optional `Repairer` contact details, an optional scheduled repair window (date, and optionally start and end times), an append-only `Log` (`IssueLogEntry`) recording every status change, and `IssueComment` entries for conversation that does not change the status.
 
@@ -86,10 +86,10 @@ Validated ──► RepairScheduled ──► Repaired ──► Closed
 - Once an issue is marked repaired, the tenant it was filed against can close it. If the facility had no tenant when the issue was filed, an owner or manager can close it.
 - The tenant who filed the issue can instead reopen a repaired issue. The issue returns to `Filed`, the tenant's reason is recorded in the log, and managers can validate and schedule it again.
 - Status-change emails name the facility and issue code, state the new status and link to the issue. Filing notifies managers and owners. Validation, repair scheduling and marking as repaired notify the user who filed the issue and the tenant it was filed against. Closing confirms to those people and notifies managers and owners. The person who made the change is not emailed, except for the close confirmation. A failed email does not undo the status change.
-- Managers and owners invite contributors, set or replace the tenant, manage facility documents, edit facility details and remove managers. A tenant cannot do those things.
+- Managers and owners invite contributors, set, renew, replace and end tenancies, record and read rent terms and payments, manage facility documents, edit facility details and remove managers. Tenants can see the dates of their current period.
 - Only an owner can archive a facility, remove an owner or demote an owner to manager. Those actions fail if the facility has no owner, and they cannot leave a facility without an owner.
 - Archived facilities keep their issues and documents, but they are omitted from the default facility lists and dashboard counts.
-- An invitation can be claimed only by an account whose email address matches the invited address. Replacing a tenant expires any unclaimed tenant invitation for the previous address.
+- An invitation can be claimed only by an account whose email address matches the invited address. Ending or replacing a tenancy expires its unclaimed tenant invitations.
 - Invitation emails include the invitation ID, claim token, expiry time and instructions for claiming. A tenant without an account is sent that email when they are set on a facility. Re-inviting an address that has already claimed the invitation is rejected.
 
 ## Frontend (`src/FacilityHub/ClientApp/`)

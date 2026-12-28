@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using FacilityHub.Enums;
 
 namespace FacilityHub.Models.Data;
 
@@ -19,6 +20,8 @@ public class Tenant : Entity
 
     public List<TenancyHistory> History { get; private set; }
 
+    public DateTimeOffset? EndedAt { get; private set; }
+
     public User CreatedBy { get; private set; }
 
     public DateTimeOffset CreatedAt { get; private set; }
@@ -34,7 +37,7 @@ public class Tenant : Entity
         User = user;
         Name = name;
         PhoneNumber = phoneNumber;
-        EmailAddress = emailAddress;
+        EmailAddress = emailAddress.Trim().ToLowerInvariant();
         History = [new(periodStart, periodEnd, paidAt)];
 
         CreatedBy = creator;
@@ -42,4 +45,22 @@ public class Tenant : Entity
     }
 
     public void SetUser(User user) => User = user;
+
+    public TenancyHistory CurrentPeriod() => History.MaxBy(x => x.CreatedAt)!;
+
+    public void Renew(DateOnly startsAt, DateOnly endsAt)
+    {
+        if (startsAt <= CurrentPeriod().PeriodEnd)
+            throw new InvalidOperationException("The new period must start after the current period ends");
+
+        History = [.. History, new TenancyHistory(startsAt, endsAt, null)];
+    }
+
+    public void SetRent(decimal amount, string currency, RentDuePattern duePattern) =>
+        CurrentPeriod().SetRent(amount, currency, duePattern);
+
+    public void RecordPayment(DateOnly paidAt, decimal amount) =>
+        CurrentPeriod().RecordPayment(paidAt, amount);
+
+    public void End() => EndedAt = DateTimeOffset.UtcNow;
 }

@@ -82,6 +82,24 @@
   margin-top: var(--fh-space-4);
 }
 
+.tenancy-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--fh-space-2);
+  margin-top: var(--fh-space-3);
+  margin-bottom: var(--fh-space-3);
+}
+
+.tenancy-history {
+  margin-bottom: var(--fh-space-3);
+
+  summary {
+    cursor: pointer;
+    font-weight: bold;
+    margin-bottom: var(--fh-space-2);
+  }
+}
+
 .popover-actions {
   display: flex;
   justify-content: flex-end;

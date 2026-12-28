@@ -9,6 +9,7 @@ using FacilityHub.Services.Interfaces;
 using MapsterMapper;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 
 namespace FacilityHub.Controllers;
 
@@ -55,14 +56,26 @@ public class InvitationsController(
         if (!await facilityService.IsOwnerOrManager(userId, facility.Id))
             return Forbidden("You cannot set the tenant of this facility");
 
+        if (facility.IsArchived)
+            return BadRequest("This facility is archived");
+
         var user = await userService.FindByEmail(req.EmailAddress);
-        var (tenant, invitation) = await facilityService.SetTenant(facility, inviter, user, req.Name, req.EmailAddress,
-            req.PhoneNumber, req.StartsAt, req.EndsAt, req.PaidAt);
+        try
+        {
+            var (tenant, invitation) = await facilityService.SetTenant(facility, inviter, user, req.Name,
+                req.EmailAddress, req.PhoneNumber, req.StartsAt, req.EndsAt, req.PaidAt);
 
-        if (invitation != null)
-            await SendInvitationEmailAsync(req.EmailAddress, inviter, facility, invitation);
+            if (invitation != null)
+                await SendInvitationEmailAsync(req.EmailAddress, inviter, facility, invitation);
 
-        return Created(Mapper.Map<TenantRes>(tenant));
+            var response = Mapper.Map<TenantRes>(tenant);
+            response.Periods = Mapper.Map<List<TenancyPeriodRes>>(tenant.History);
+            return Created(response);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return Conflict("The tenancy has changed. Reload the facility and try again.");
+        }
     }
 
     [AllowAnonymous]
@@ -104,7 +117,14 @@ public class InvitationsController(
              !invitation.Facility.Tenant.EmailAddress.EmailEquals(invitation.EmailAddress)))
             return BadRequest("Invalid invitation");
 
-        await facilityService.ClaimInvitation(invitation, user);
+        try
+        {
+            await facilityService.ClaimInvitation(invitation, user);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return Conflict("The invitation has changed. Try again.");
+        }
 
         return NoContent();
     }

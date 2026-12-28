@@ -22,6 +22,8 @@ Facility Hub is a free and open-source web application for managing facilities. 
 - **Documents:** attach files such as tenancy agreements and evidence of an issue.
 - **Dashboard:** see totals for the facilities and issues linked to your account.
 
+On the facility details page, owners and managers can renew or end tenancies, set rent terms, record payments and review previous periods and ended tenancies.
+
 ## Technology
 
 | Part | Built with |

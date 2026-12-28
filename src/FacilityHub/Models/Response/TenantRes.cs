@@ -13,4 +13,8 @@ public class TenantRes
     public DateOnly StartsAt { get; set; }
 
     public DateOnly EndsAt { get; set; }
+
+    public DateTimeOffset? EndedAt { get; set; }
+
+    public List<TenancyPeriodRes>? Periods { get; set; }
 }

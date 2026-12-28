@@ -21,6 +21,8 @@ public class Facility : Entity
 
     public Tenant? Tenant { get; private set; }
 
+    public List<Tenant> PreviousTenants { get; private set; } = [];
+
     public List<Document> Documents { get; private set; } = [];
 
     public List<Issue> Issues { get; private set; } = [];
@@ -105,8 +107,23 @@ public class Facility : Entity
 
     public Tenant SetTenant(User inviter, User? user, string name, string emailAddress, string? phoneNumber,
         DateOnly startsAt,
-        DateOnly endsAt, DateOnly paidAt) =>
-        Tenant = new Tenant(inviter, name, emailAddress, phoneNumber, startsAt, endsAt, paidAt, user);
+        DateOnly endsAt, DateOnly paidAt)
+    {
+        if (Tenant != null)
+            EndTenancy();
+
+        return Tenant = new Tenant(inviter, name, emailAddress, phoneNumber, startsAt, endsAt, paidAt, user);
+    }
+
+    public void EndTenancy()
+    {
+        if (Tenant == null)
+            throw new InvalidOperationException("There is no current tenancy");
+
+        Tenant.End();
+        PreviousTenants.Add(Tenant);
+        Tenant = null;
+    }
 
     public void AddDocument(Document document) => Documents.Add(document);
 

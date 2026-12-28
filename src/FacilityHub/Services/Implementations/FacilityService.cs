@@ -54,6 +54,7 @@ public class FacilityService(FacilityHubDbContext dbContext, IMediaHandlerServic
         return dbContext.Facilities
             .Include(x => x.Tenant)
             .Include(x => x.Tenant!.User)
+            .Include(x => x.PreviousTenants).ThenInclude(x => x.User)
             .Include(x => x.Managers)
             .Include(x => x.Owners)
             .Where(x =>
@@ -201,6 +202,38 @@ public class FacilityService(FacilityHubDbContext dbContext, IMediaHandlerServic
             invitation = await InviteContributor(facility, inviter, FacilityInvitationType.FacilityTenant, emailAddress);
 
         return (tenant, invitation);
+    }
+
+    public async Task RenewTenancy(Facility facility, RenewTenancyReq request)
+    {
+        facility.Tenant!.Renew(request.StartsAt, request.EndsAt);
+        await SaveTenancyHistory(facility.Tenant);
+    }
+
+    public async Task SetRent(Facility facility, SetRentReq request)
+    {
+        facility.Tenant!.SetRent(request.Amount, request.Currency, request.DuePattern);
+        await SaveTenancyHistory(facility.Tenant);
+    }
+
+    public async Task RecordRentPayment(Facility facility, RecordRentPaymentReq request)
+    {
+        facility.Tenant!.RecordPayment(request.Date, request.Amount);
+        await SaveTenancyHistory(facility.Tenant);
+    }
+
+    public async Task EndTenancy(Facility facility)
+    {
+        facility.EndTenancy();
+        await ExpireOutstandingTenantInvitations(facility.Id);
+        await dbContext.SaveChangesAsync();
+    }
+
+    private async Task SaveTenancyHistory(Tenant tenant)
+    {
+        // The dynamic JSON mapping does not track mutations to individual periods.
+        dbContext.Entry(tenant).Property(x => x.History).IsModified = true;
+        await dbContext.SaveChangesAsync();
     }
 
     public async Task<FacilityInvitation?> InviteContributor(Facility facility, User user,

@@ -11,12 +11,43 @@ export interface DocumentRes {
   createdAt: string;
 }
 
+export type RentDuePattern = 'Upfront' | 'Monthly' | 'Quarterly' | 'Annually';
+
+export interface TenancyPeriodRes {
+  periodStart: string;
+  periodEnd: string;
+  paidAt?: string;
+  rentAmount?: number;
+  currency?: string;
+  duePattern?: RentDuePattern;
+  payments: { date: string; amount: number }[];
+}
+
+export interface RenewTenancyPayload {
+  startsAt?: string;
+  endsAt?: string;
+}
+
+export interface SetRentPayload {
+  amount?: number;
+  currency?: string;
+  duePattern: RentDuePattern;
+}
+
+export interface RentPaymentPayload {
+  date?: string;
+  amount?: number;
+}
+
 export interface TenantRes {
+  id?: string;
   name?: string;
   emailAddress?: string;
   phoneNumber?: string;
   startsAt?: string;
   endsAt?: string;
+  endedAt?: string;
+  periods?: TenancyPeriodRes[];
 }
 
 export interface LocationRes {

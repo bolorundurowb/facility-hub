@@ -98,6 +98,74 @@ describe('FacilityDetailsComponent', () => {
     });
   });
 
+  describe('tenancy lifecycle', () => {
+    const tenant = {
+      name: 'Ada Lovelace',
+      startsAt: '2025-01-01',
+      endsAt: '2025-12-31',
+      periods: [{
+        periodStart: '2025-01-01',
+        periodEnd: '2025-12-31',
+        rentAmount: 100000,
+        currency: 'NGN',
+        duePattern: 'Monthly',
+        payments: [{ date: '2025-01-01', amount: 20000 }]
+      }]
+    };
+
+    it('shows the current rent status and management actions to a manager', async () => {
+      await open({ tenant });
+
+      expect(page()).toContain('Partially paid');
+      expect(page()).toContain('NGN');
+      expect(buttonTexts(harness.fixture)).toContain('Renew tenancy');
+      expect(buttonTexts(harness.fixture)).toContain('Record rent payment');
+      expect(buttonTexts(harness.fixture)).toContain('End tenancy');
+    });
+
+    it('hides tenancy actions from a tenant', async () => {
+      await open({ isManager: false, isTenant: true, tenant: { name: 'Ada Lovelace' } });
+
+      expect(buttonTexts(harness.fixture)).not.toContain('Renew tenancy');
+      expect(buttonTexts(harness.fixture)).not.toContain('Set rent terms');
+      expect(buttonTexts(harness.fixture)).not.toContain('End tenancy');
+    });
+
+    it('saves a payment and renders the returned tenancy balance', async () => {
+      const updated = {
+        ...tenant,
+        periods: [{ ...tenant.periods[0], payments: [{ date: '2025-01-01', amount: 100000 }] }]
+      };
+      const record = vi.spyOn(facilities, 'recordRentPayment')
+        .mockResolvedValue({ ...facility, tenant: updated });
+      const component = await open({ tenant });
+      component.showTenancyModal('payment');
+      component.paymentPayload = { date: '2025-01-01', amount: 80000 };
+
+      await component.saveTenancy();
+      harness.detectChanges();
+
+      expect(record).toHaveBeenCalledWith('f1', { date: '2025-01-01', amount: 80000 });
+      expect(page()).toContain('Paid in full');
+      expect(component.isTenancyModalVisible).toBe(false);
+    });
+
+    it('ends a tenancy after confirmation and shows its history', async () => {
+      const end = vi.spyOn(facilities, 'endTenancy')
+        .mockResolvedValue({ ...facility, previousTenancies: [tenant] });
+      const component = await open({ tenant });
+      component.showTenancyModal('end');
+
+      expect(end).not.toHaveBeenCalled();
+      await component.saveTenancy();
+      harness.detectChanges();
+
+      expect(end).toHaveBeenCalledWith('f1');
+      expect(page()).toContain('Ended tenancies');
+      expect(buttonTexts(harness.fixture)).toContain('Add tenant details');
+    });
+  });
+
   it('opens an issue from its code link', async () => {
     await open();
 

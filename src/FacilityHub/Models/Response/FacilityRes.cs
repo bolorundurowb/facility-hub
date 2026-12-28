@@ -12,6 +12,8 @@ public class FacilityRes
 
     public TenantRes? Tenant { get; set; }
 
+    public List<TenantRes>? PreviousTenancies { get; set; }
+
     public LocationDto? Location { get; set; }
 
     public bool IsTenant { get; set; }

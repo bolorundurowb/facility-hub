@@ -39,6 +39,14 @@ public interface IFacilityService
     Task<(Tenant Tenant, FacilityInvitation? Invitation)> SetTenant(Facility facility, User inviter, User? user,
         string name, string emailAddress, string? phoneNumber, DateOnly startsAt, DateOnly endsAt, DateOnly paidAt);
 
+    Task RenewTenancy(Facility facility, RenewTenancyReq request);
+
+    Task SetRent(Facility facility, SetRentReq request);
+
+    Task RecordRentPayment(Facility facility, RecordRentPaymentReq request);
+
+    Task EndTenancy(Facility facility);
+
     Task<FacilityInvitation?> InviteContributor(Facility facility, User user, FacilityInvitationType invitationType,
         string emailAddress);
 

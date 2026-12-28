@@ -6,6 +6,7 @@ using FacilityHub.Models.Response;
 using FacilityHub.Services.Interfaces;
 using MapsterMapper;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 
 namespace FacilityHub.Controllers;
 
@@ -198,6 +199,59 @@ public class FacilitiesController(
         return Ok(ToFacilityResponse(facility, userId));
     }
 
+    [HttpPost("{facilityId:guid}/tenancy/renew")]
+    [ProducesResponseType(typeof(FacilityRes), 200)]
+    public Task<IActionResult> RenewTenancy(Guid facilityId, [FromBody] RenewTenancyReq req) =>
+        ChangeTenancy(facilityId, facility => facilityService.RenewTenancy(facility, req));
+
+    [HttpPut("{facilityId:guid}/tenancy/rent")]
+    [ProducesResponseType(typeof(FacilityRes), 200)]
+    public Task<IActionResult> SetRent(Guid facilityId, [FromBody] SetRentReq req) =>
+        ChangeTenancy(facilityId, facility => facilityService.SetRent(facility, req));
+
+    [HttpPost("{facilityId:guid}/tenancy/payments")]
+    [ProducesResponseType(typeof(FacilityRes), 200)]
+    public Task<IActionResult> RecordRentPayment(Guid facilityId, [FromBody] RecordRentPaymentReq req) =>
+        ChangeTenancy(facilityId, facility => facilityService.RecordRentPayment(facility, req));
+
+    [HttpDelete("{facilityId:guid}/tenancy")]
+    [ProducesResponseType(typeof(FacilityRes), 200)]
+    public Task<IActionResult> EndTenancy(Guid facilityId) =>
+        ChangeTenancy(facilityId, facilityService.EndTenancy);
+
+    private async Task<IActionResult> ChangeTenancy(Guid facilityId, Func<Facility, Task> change)
+    {
+        var userId = User.GetCallerId();
+        var facility = await facilityService.FindById(userId, facilityId);
+
+        if (facility == null)
+            return NotFound("Facility not found");
+
+        if (!await facilityService.IsOwnerOrManager(userId, facility.Id))
+            return Forbidden("You cannot manage this tenancy");
+
+        if (facility.IsArchived)
+            return BadRequest("This facility is archived");
+
+        if (facility.Tenant == null)
+            return BadRequest("There is no current tenancy");
+
+        try
+        {
+            await change(facility);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return Conflict("The tenancy has changed. Reload the facility and try again.");
+        }
+        catch (InvalidOperationException ex)
+        {
+            return BadRequest(ex.Message);
+        }
+
+        return Ok(ToFacilityResponse(facility, userId));
+    }
+
     [HttpGet("{facilityId:guid}/documents")]
     [ProducesResponseType(typeof(List<DocumentRes>), 200)]
     [ProducesResponseType(typeof(GenericRes), 403)]
@@ -295,8 +349,27 @@ public class FacilitiesController(
         response.IsOwner = facility.Owners.Any(x => x.Id == userId);
         response.IsManager = facility.Managers.Any(x => x.Id == userId);
 
+        if (response.IsOwner || response.IsManager)
+        {
+            if (facility.Tenant != null)
+                response.Tenant!.Periods = MapPeriods(facility.Tenant);
+
+            response.PreviousTenancies = facility.PreviousTenants
+                .OrderByDescending(x => x.EndedAt)
+                .Select(tenant =>
+                {
+                    var tenancy = Mapper.Map<TenantRes>(tenant);
+                    tenancy.Periods = MapPeriods(tenant);
+                    return tenancy;
+                })
+                .ToList();
+        }
+
         return response;
     }
+
+    private List<TenancyPeriodRes> MapPeriods(Tenant tenant) =>
+        Mapper.Map<List<TenancyPeriodRes>>(tenant.History.OrderByDescending(x => x.CreatedAt).ToList());
 
     private async Task<IActionResult?> RejectUnlessOwner(Guid userId, Facility facility, string action)
     {

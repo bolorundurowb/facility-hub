@@ -255,9 +255,9 @@ public class FacilityTests(ApiFixture api) : IntegrationTest(api)
         var archived = await scenario.Owner.PostAsync($"/api/facilities/{scenario.FacilityId}/archive").JsonAsync(200);
 
         archived.GetProperty("isArchived").GetBoolean().Must().BeTrue();
-        (await scenario.Owner.GetAsync("/api/facilities").JsonAsync(200)).Ids().Must().BeEmpty();
-        (await scenario.Manager.GetAsync("/api/facilities").JsonAsync(200)).Ids().Must().BeEmpty();
-        (await scenario.Tenant.GetAsync("/api/facilities").JsonAsync(200)).Ids().Must().BeEmpty();
+        (await scenario.Owner.GetAsync("/api/facilities").JsonAsync(200)).ItemIds().Must().BeEmpty();
+        (await scenario.Manager.GetAsync("/api/facilities").JsonAsync(200)).ItemIds().Must().BeEmpty();
+        (await scenario.Tenant.GetAsync("/api/facilities").JsonAsync(200)).ItemIds().Must().BeEmpty();
         (await scenario.Owner.GetAsync($"/api/facilities/{scenario.FacilityId}").JsonAsync(200))
             .GetProperty("isArchived").GetBoolean().Must().BeTrue();
         (await scenario.Manager.GetAsync($"/api/facilities/{scenario.FacilityId}/documents").JsonAsync(200)).Ids()
@@ -284,7 +284,7 @@ public class FacilityTests(ApiFixture api) : IntegrationTest(api)
         await scenario.Manager.PostAsync($"/api/facilities/{scenario.FacilityId}/archive")
             .MessageAsync(403, "You cannot archive this facility");
 
-        (await scenario.Owner.GetAsync("/api/facilities").JsonAsync(200)).Ids()
+        (await scenario.Owner.GetAsync("/api/facilities").JsonAsync(200)).ItemIds()
             .Must().BeSequenceEqual([scenario.FacilityId]);
     }
 
@@ -297,7 +297,7 @@ public class FacilityTests(ApiFixture api) : IntegrationTest(api)
         await manager.PostAsync($"/api/facilities/{facilityId}/archive").MessageAsync(403,
             "This facility has no owner. Invite an owner before you can archive this facility.");
 
-        (await manager.GetAsync("/api/facilities").JsonAsync(200)).Ids().Must().BeSequenceEqual([facilityId]);
+        (await manager.GetAsync("/api/facilities").JsonAsync(200)).ItemIds().Must().BeSequenceEqual([facilityId]);
     }
 
     [Theory]
@@ -310,7 +310,7 @@ public class FacilityTests(ApiFixture api) : IntegrationTest(api)
         await scenario[role].PostAsync($"/api/facilities/{scenario.FacilityId}/archive")
             .MessageAsync(status, message);
 
-        (await scenario.Owner.GetAsync("/api/facilities").JsonAsync(200)).Ids()
+        (await scenario.Owner.GetAsync("/api/facilities").JsonAsync(200)).ItemIds()
             .Must().BeSequenceEqual([scenario.FacilityId]);
     }
 

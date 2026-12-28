@@ -1,4 +1,5 @@
 ﻿using System.ComponentModel.DataAnnotations;
+using System.Text.Json.Serialization;
 using FacilityHub.Enums;
 
 namespace FacilityHub.Models.Data;
@@ -12,6 +13,7 @@ public class IssueLogEntry
     [StringLength(1024)]
     public string? Notes { get; private set; }
 
+    [JsonInclude]
     public DateTimeOffset LoggedAt { get; private set; }
 
 #pragma warning disable CS8618

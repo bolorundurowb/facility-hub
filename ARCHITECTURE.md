@@ -49,7 +49,7 @@ All API controllers inherit from `ApiController` and map cleanly to the main dom
 | `FacilitiesController` | Creating, viewing, editing and archiving facilities, managing owners and managers, tenants, documents and facility-scoped issues |
 | `InvitationsController` | Sending and responding to owner, manager and tenant invitations |
 | `IssuesController` | Viewing issues, transitioning issue status, and listing or adding comments |
-| `StatisticsController` | Dashboard summary counts for the signed-in user |
+| `StatisticsController` | Dashboard summary counts and insights for the signed-in user |
 
 ### Services
 
@@ -89,6 +89,7 @@ Validated ──► RepairScheduled ──► Repaired ──► Closed
 - Managers and owners invite contributors, set, renew, replace and end tenancies, record and read rent terms and payments, manage facility documents, edit facility details and remove managers. Tenants can see the dates of their current period.
 - Only an owner can archive a facility, remove an owner or demote an owner to manager. Those actions fail if the facility has no owner, and they cannot leave a facility without an owner.
 - Archived facilities keep their issues and documents, but they are omitted from the default facility lists and dashboard counts.
+- Dashboard insights are computed by the statistics service for non-archived facilities connected to the signed-in user. Issue details follow the same issue access rules as the issues list. Insights include current tenancies expiring within the next 60 days, open issues grouped by status, and the average time between filing and closure for issues closed within the last 90 days. Filed and validated issues are overdue after seven full days in the current status. Duplicate issues are excluded from resolution-time measurements.
 - An invitation can be claimed only by an account whose email address matches the invited address. Ending or replacing a tenancy expires its unclaimed tenant invitations.
 - Invitation emails include the invitation ID, claim token, expiry time and instructions for claiming. A tenant without an account is sent that email when they are set on a facility. Re-inviting an address that has already claimed the invitation is rejected.
 

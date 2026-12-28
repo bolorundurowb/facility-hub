@@ -33,6 +33,14 @@ public class FacilitiesController(
             facilities.TotalCount));
     }
 
+    [HttpGet("portfolio")]
+    [ProducesResponseType(typeof(List<FacilityPortfolioDto>), 200)]
+    public async Task<IActionResult> GetPortfolio()
+    {
+        var userId = User.GetCallerId();
+        return Ok(await facilityService.GetPortfolio(userId));
+    }
+
     [HttpPost("")]
     [ProducesResponseType(typeof(FacilityRes), 201)]
     [ProducesResponseType(typeof(GenericRes), 403)]

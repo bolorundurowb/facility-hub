@@ -8,6 +8,7 @@ namespace FacilityHub.Services.Interfaces;
 public interface IFacilityService
 {
     Task<PagedResult<Facility>> GetAll(Guid userId, FacilityListReq query);
+    Task<List<FacilityPortfolioDto>> GetPortfolio(Guid userId);
 
     Task<Facility?> FindById(Guid userId, Guid facilityId);
 

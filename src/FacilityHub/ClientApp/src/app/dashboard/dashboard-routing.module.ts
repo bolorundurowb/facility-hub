@@ -18,6 +18,10 @@ const routes: Routes = [
     component: FacilitiesComponent,
   },
   {
+    path: 'facilities/map',
+    loadComponent: () => import('./portfolio-map/portfolio-map.component').then(m => m.PortfolioMapComponent)
+  },
+  {
     path: 'facilities/:facilityId',
     component: FacilityDetailsComponent,
   },

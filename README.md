@@ -15,10 +15,10 @@ Facility Hub is a free and open-source web application for managing facilities. 
 
 ## Features
 
-- **Facilities:** record the name, address and map location of each facility, and find them by name, address or role.
-- **People:** invite owners, managers and tenants by email address.
+- **Facilities:** record the name, address and map location of each facility, correct those details later, and archive a facility that is no longer in use. You can search by name, address or role. Archived facilities keep their issues and documents, but they no longer appear in the default lists.
+- **People:** invite owners, managers and tenants by email address. Owners can remove an owner or demote an owner to manager, and owners and managers can remove managers. A facility cannot be left without an owner.
 - **Tenancies:** keep tenant contact details, tenancy periods and payment dates.
-- **Issues:** let tenants, owners and managers report problems with a priority and category, including on vacant facilities, then follow each one through validation, repair and closure, with a log of every change and a comment thread for the tenant, owners and managers. Lists can be searched and filtered by status, facility and filed date. Emails tell the right people when an issue changes status.
+- **Issues:** let tenants, owners and managers report problems with a priority and category, including on vacant facilities, then follow each one through validation, repair, reopening and closure, with a log of every change and a comment thread for the tenant, owners and managers. Lists can be searched and filtered by status, facility and filed date. Emails tell the right people when an issue changes status.
 - **Documents:** attach files such as tenancy agreements and evidence of an issue.
 - **Dashboard:** see totals for the facilities and issues linked to your account.
 
@@ -133,6 +133,10 @@ docker run --env-file src/FacilityHub/.env -p 8080:80 facility-hub
 Then open `http://localhost:8080`. Inside a container, `localhost` means the container itself. If the database runs on your computer, use `host.docker.internal` as the host name in `DATABASE_URL` with Docker Desktop.
 
 Use HTTPS in front of the container for any public deployment.
+
+## Heroku buildpacks
+
+Run the Node.js buildpack before the .NET buildpack. The root `package.json` selects Node.js 24 for the build. Keep Angular dependencies in `src/FacilityHub/ClientApp`. Publishing `src/FacilityHub/facilityhub.csproj` installs the client build tools and builds the production client.
 
 ## Project structure
 

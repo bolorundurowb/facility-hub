@@ -63,6 +63,14 @@
                 Confirm issue resolved
               </button>
             }
+            @if (canClose && isTenant) {
+              <button cButton
+                color="danger"
+                (click)="showReopenModal()">
+                <svg [cIcon]="icons.cilChevronDoubleLeft" aria-hidden="true"></svg>
+                Reopen issue
+              </button>
+            }
           </div>
         }
         <div class="issue">
@@ -528,3 +536,51 @@
     </button>
   </c-modal-footer>
 </c-modal>
+
+<c-modal backdrop="static" [(visible)]="isReopenModalVisible">
+  <c-modal-header>
+    <h5 cModalTitle>Reopen issue</h5>
+  </c-modal-header>
+
+  <c-modal-body>
+    <form cForm>
+      <c-alert
+        fade
+        dismissible
+        color="danger"
+        [(visible)]="hasError">
+        {{ errorMessage }}
+      </c-alert>
+
+      <div class="mb-3">
+        You are reopening this issue because the repair did not resolve the problem.
+      </div>
+      <div class="mb-3">
+        <label cLabel for="issue-reopen-reason">Reason</label>
+        <textarea cFormControl
+          id="issue-reopen-reason"
+          rows="4"
+          name="issue-reopen-reason"
+          [(ngModel)]="reopenReason"></textarea>
+        <div cFormText>
+          Explain why the issue is not resolved.
+        </div>
+      </div>
+    </form>
+  </c-modal-body>
+
+  <c-modal-footer>
+    <button cButton
+      color="secondary"
+      [disabled]="isTransitioning"
+      (click)="dismissReopenModal()">
+      Cancel
+    </button>
+    <button cButton color="danger"
+      [disabled]="isTransitioning"
+      (click)="reopenIssue()">
+      Reopen issue
+    </button>
+  </c-modal-footer>
+</c-modal>
+

@@ -6,6 +6,7 @@ import { Location } from '@angular/common';
 import { FileDownloadService, IssuesService, NotificationService } from '../../services';
 import {
   cilArrowLeft, cilCheck,
+  cilChevronDoubleLeft,
   cilChevronDoubleRight,
   cilCloudDownload,
   cilCloudUpload,
@@ -57,6 +58,7 @@ export class IssueDetailsComponent implements OnInit {
     cilArrowLeft,
     cilUserPlus,
     cilCheck,
+    cilChevronDoubleLeft,
     cilChevronDoubleRight,
     cilObjectUngroup
   };
@@ -85,6 +87,8 @@ export class IssueDetailsComponent implements OnInit {
 
   isDuplicateModalVisible = false;
   isCloseModalVisible = false;
+  isReopenModalVisible = false;
+  reopenReason = '';
 
   isPriorityModalVisible = false;
   isUpdatingPriority = false;
@@ -339,6 +343,42 @@ export class IssueDetailsComponent implements OnInit {
 
       this.issue = response;
       this.applyIssuePermissions();
+    } catch (e) {
+      this.errorMessage = e as string;
+      this.hasError = true;
+    } finally {
+      this.isTransitioning = false;
+    }
+  }
+
+  showReopenModal() {
+    this.hasError = false;
+    this.errorMessage = undefined;
+    this.reopenReason = '';
+    this.isReopenModalVisible = true;
+  }
+
+  dismissReopenModal() {
+    this.isReopenModalVisible = false;
+    this.reopenReason = '';
+    this.hasError = false;
+    this.errorMessage = undefined;
+  }
+
+  async reopenIssue() {
+    this.isTransitioning = true;
+
+    try {
+      const response = await this.issueService.transition(this.issueId!, IssueTransitions.REOPEN, {
+        reason: this.reopenReason
+      });
+
+      this.dismissReopenModal();
+      this.notificationService.showSuccess('Issue reopened');
+
+      this.issue = response;
+      this.applyIssuePermissions();
+      this.logs = await this.issueService.getOneLogs(this.issueId!);
     } catch (e) {
       this.errorMessage = e as string;
       this.hasError = true;

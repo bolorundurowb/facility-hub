@@ -103,6 +103,9 @@ namespace FacilityHub.Migrations
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<bool>("IsArchived")
+                        .HasColumnType("boolean");
+
                     b.Property<Point>("Location")
                         .HasColumnType("geometry");
 

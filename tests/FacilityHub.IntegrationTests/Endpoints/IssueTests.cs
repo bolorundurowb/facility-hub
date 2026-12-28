@@ -273,6 +273,7 @@ public class IssueTests(ApiFixture api) : IntegrationTest(api)
         foreach (var action in new[]
                      { "validate", "schedule-repair", "mark-as-duplicate", "mark-as-repaired", "close" })
             await scenario.Stranger.PatchAsync($"{path}/{action}", new { }).StatusAsync(404);
+        await scenario.Stranger.PatchAsync($"{path}/reopen", new { reason = "Still broken" }).StatusAsync(404);
         await scenario.Stranger.PatchAsync($"{path}/priority", new { priority = "High" }).StatusAsync(404);
 
         (await IssueStatusAsync(issueId)).Must().Be(IssueStatus.Filed);
@@ -288,6 +289,8 @@ public class IssueTests(ApiFixture api) : IntegrationTest(api)
         await scenario.Manager.PatchAsync($"{path}/mark-as-repaired", new { })
             .MessageAsync(400, "Issue cannot be marked as repaired");
         await scenario.Tenant.PatchAsync($"{path}/close").MessageAsync(400, "Issue cannot be closed/resolved");
+        await scenario.Tenant.PatchAsync($"{path}/reopen", new { reason = "Still broken" })
+            .MessageAsync(400, "Issue cannot be reopened");
         await scenario.Manager.PatchAsync($"{path}/schedule-repair", new { })
             .MessageAsync(400, "Issue cannot be scheduled for repair");
         (await IssueStatusAsync(issueId)).Must().Be(IssueStatus.Filed);
@@ -313,6 +316,112 @@ public class IssueTests(ApiFixture api) : IntegrationTest(api)
 
         await scenario.Manager.PatchAsync($"{path}/close").StatusAsync(400);
         await scenario.Tenant.PatchAsync($"{path}/close").StatusAsync(200);
+    }
+
+    [Theory]
+    [InlineData("manager")]
+    [InlineData("owner")]
+    public async Task OnlyTheFilingTenantCanReopenARepairedIssue(string role)
+    {
+        var scenario = await CreateScenarioAsync();
+        var path = $"/api/issues/{await ReportIssueAsync(scenario.Tenant, scenario.FacilityId)}";
+        await scenario.Manager.PatchAsync($"{path}/validate", new { }).StatusAsync(200);
+        await scenario.Manager.PatchAsync($"{path}/schedule-repair", new { }).StatusAsync(200);
+        await scenario.Manager.PatchAsync($"{path}/mark-as-repaired", new { }).StatusAsync(200);
+
+        await scenario[role].PatchAsync($"{path}/reopen", new { reason = "Still broken" })
+            .MessageAsync(400, "Issue cannot be reopened");
+        (await scenario.Tenant.GetAsync(path).JsonAsync(200)).Text("status").Must().Be("Repaired");
+
+        var reopened = await scenario.Tenant.PatchAsync($"{path}/reopen", new { reason = "The tap still leaks" })
+            .JsonAsync(200);
+        reopened.Text("status").Must().Be("Filed");
+
+        var log = await scenario.Manager.GetAsync($"{path}/logs").JsonAsync(200);
+        var latest = log.EnumerateArray().First();
+        latest.Text("transitionedFrom").Must().Be("Repaired");
+        latest.Text("transitionedTo").Must().Be("Filed");
+        latest.Text("notes").Must().Be("Transitioned By: Tara Tenant\nThe tap still leaks");
+    }
+
+    [Fact]
+    public async Task ReopenRequiresAReason()
+    {
+        var scenario = await CreateScenarioAsync();
+        var path = $"/api/issues/{await ReportIssueAsync(scenario.Tenant, scenario.FacilityId)}";
+        await scenario.Manager.PatchAsync($"{path}/validate", new { }).StatusAsync(200);
+        await scenario.Manager.PatchAsync($"{path}/schedule-repair", new { }).StatusAsync(200);
+        await scenario.Manager.PatchAsync($"{path}/mark-as-repaired", new { }).StatusAsync(200);
+
+        (await scenario.Tenant.PatchAsync($"{path}/reopen", new { reason = "" }).InvalidFieldsAsync())
+            .Must().BeSequenceEqual(["Reason"]);
+        (await scenario.Tenant.PatchAsync($"{path}/reopen", new { }).InvalidFieldsAsync())
+            .Must().BeSequenceEqual(["Reason"]);
+        (await scenario.Tenant.GetAsync(path).JsonAsync(200)).Text("status").Must().Be("Repaired");
+    }
+
+    [Fact]
+    public async Task AReopenedIssueCanBeValidatedAndScheduledAgain()
+    {
+        var scenario = await CreateScenarioAsync();
+        var issueId = await ReportIssueAsync(scenario.Tenant, scenario.FacilityId);
+        var path = $"/api/issues/{issueId}";
+        await scenario.Manager.PatchAsync($"{path}/validate", new { }).StatusAsync(200);
+        await scenario.Manager.PatchAsync($"{path}/schedule-repair", new { }).StatusAsync(200);
+        await scenario.Manager.PatchAsync($"{path}/mark-as-repaired", new { }).StatusAsync(200);
+        await scenario.Tenant.PatchAsync($"{path}/reopen", new { reason = "The tap still leaks" }).StatusAsync(200);
+
+        await scenario.Tenant.PatchAsync($"{path}/reopen", new { reason = "Still broken" })
+            .MessageAsync(400, "Issue cannot be reopened");
+        await scenario.Manager.PatchAsync($"{path}/schedule-repair", new { })
+            .MessageAsync(400, "Issue cannot be scheduled for repair");
+
+        var validated = await scenario.Manager.PatchAsync($"{path}/validate", new { notes = "Seen again" })
+            .JsonAsync(200);
+        validated.Text("status").Must().Be("Validated");
+
+        var scheduled = await scenario.Owner.PatchAsync($"{path}/schedule-repair",
+            new { notes = "Booked", repairerName = "Bob", repairerPhoneNumber = "0900" }).JsonAsync(200);
+        scheduled.Text("status").Must().Be("RepairScheduled");
+
+        await scenario.Manager.PatchAsync($"{path}/mark-as-repaired", new { notes = "Washer replaced" })
+            .StatusAsync(200);
+        await scenario.Tenant.PatchAsync($"{path}/close").StatusAsync(200);
+        (await IssueStatusAsync(issueId)).Must().Be(IssueStatus.Closed);
+    }
+
+    [Fact]
+    public async Task ReopenIsRejectedUnlessTheIssueIsRepaired()
+    {
+        var scenario = await CreateScenarioAsync();
+        var issueId = await ReportIssueAsync(scenario.Tenant, scenario.FacilityId);
+        var path = $"/api/issues/{issueId}";
+
+        await scenario.Tenant.PatchAsync($"{path}/reopen", new { reason = "Still broken" })
+            .MessageAsync(400, "Issue cannot be reopened");
+        (await IssueStatusAsync(issueId)).Must().Be(IssueStatus.Filed);
+
+        await scenario.Manager.PatchAsync($"{path}/validate", new { }).StatusAsync(200);
+        await scenario.Tenant.PatchAsync($"{path}/reopen", new { reason = "Still broken" })
+            .MessageAsync(400, "Issue cannot be reopened");
+        (await IssueStatusAsync(issueId)).Must().Be(IssueStatus.Validated);
+
+        await scenario.Manager.PatchAsync($"{path}/schedule-repair", new { }).StatusAsync(200);
+        await scenario.Tenant.PatchAsync($"{path}/reopen", new { reason = "Still broken" })
+            .MessageAsync(400, "Issue cannot be reopened");
+        (await IssueStatusAsync(issueId)).Must().Be(IssueStatus.RepairScheduled);
+
+        await scenario.Manager.PatchAsync($"{path}/mark-as-repaired", new { }).StatusAsync(200);
+        await scenario.Tenant.PatchAsync($"{path}/close").StatusAsync(200);
+        await scenario.Tenant.PatchAsync($"{path}/reopen", new { reason = "Still broken" })
+            .MessageAsync(400, "Issue cannot be reopened");
+        (await IssueStatusAsync(issueId)).Must().Be(IssueStatus.Closed);
+
+        var duplicateId = await ReportIssueAsync(scenario.Tenant, scenario.FacilityId);
+        await scenario.Manager.PatchAsync($"/api/issues/{duplicateId}/mark-as-duplicate", new { }).StatusAsync(200);
+        await scenario.Tenant.PatchAsync($"/api/issues/{duplicateId}/reopen", new { reason = "Still broken" })
+            .MessageAsync(400, "Issue cannot be reopened");
+        (await IssueStatusAsync(duplicateId)).Must().Be(IssueStatus.Duplicate);
     }
 
     [Fact]
@@ -604,6 +713,7 @@ public class IssueTests(ApiFixture api) : IntegrationTest(api)
         foreach (var action in new[]
                      { "validate", "schedule-repair", "mark-as-duplicate", "mark-as-repaired", "close" })
             await user.PatchAsync($"{path}/{action}", new { }).StatusAsync(403);
+        await user.PatchAsync($"{path}/reopen", new { reason = "Still broken" }).StatusAsync(403);
         await user.PatchAsync($"{path}/priority", new { priority = "High" }).StatusAsync(403);
     }
 }

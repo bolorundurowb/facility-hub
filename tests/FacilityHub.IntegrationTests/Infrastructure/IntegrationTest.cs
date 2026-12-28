@@ -75,6 +75,13 @@ public abstract class IntegrationTest(ApiFixture api)
         await ClaimAsync(owner, await FindInvitationAsync(facilityId, owner.EmailAddress)).StatusAsync(204);
     }
 
+    protected async Task AddManagerAsync(ApiUser manager, Guid facilityId, ApiUser invitee)
+    {
+        await manager.PostAsync("/api/invitations/manager", new { facilityId, emailAddress = invitee.EmailAddress })
+            .StatusAsync(204);
+        await ClaimAsync(invitee, await FindInvitationAsync(facilityId, invitee.EmailAddress)).StatusAsync(204);
+    }
+
     protected static async Task<Guid> ReportIssueAsync(ApiUser tenant, Guid facilityId) =>
         (await tenant.PostAsync("/api/issues/report", IssueRequest(facilityId)).JsonAsync(201)).Id();
 

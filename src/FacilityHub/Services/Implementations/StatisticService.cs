@@ -13,9 +13,9 @@ public class StatisticService(FacilityHubDbContext dbContext) : IStatisticServic
         var facQuery = dbContext.Facilities.AsNoTracking();
         var issQuery = dbContext.Issues.AsNoTracking();
 
-        var rented = await facQuery.Where(x => x.Tenant!.User!.Id == userId).CountAsync();
-        var owned = await facQuery.Where(x => x.Owners.Any(y => y.Id == userId)).CountAsync();
-        var managed = await facQuery.Where(x => x.Managers.Any(y => y.Id == userId)).CountAsync();
+        var rented = await facQuery.Where(x => !x.IsArchived && x.Tenant!.User!.Id == userId).CountAsync();
+        var owned = await facQuery.Where(x => !x.IsArchived && x.Owners.Any(y => y.Id == userId)).CountAsync();
+        var managed = await facQuery.Where(x => !x.IsArchived && x.Managers.Any(y => y.Id == userId)).CountAsync();
 
         var issuesFiled = await issQuery.Where(x => x.Filer!.Id == userId).CountAsync();
         var issuesManaged = await issQuery.Where(x =>

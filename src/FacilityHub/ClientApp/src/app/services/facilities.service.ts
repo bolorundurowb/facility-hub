@@ -56,4 +56,24 @@ export class FacilitiesService {
   create(payload: any): Promise<any> {
     return asPromise(this.http.post<any>(this.apiBaseUrl, payload));
   }
+
+  update(facilityId: string, payload: any): Promise<any> {
+    return asPromise(this.http.put<any>(`${this.apiBaseUrl}/${facilityId}`, payload));
+  }
+
+  archive(facilityId: string): Promise<any> {
+    return asPromise(this.http.post<any>(`${this.apiBaseUrl}/${facilityId}/archive`, {}));
+  }
+
+  removeManager(facilityId: string, managerId: string): Promise<any> {
+    return asPromise(this.http.delete<any>(`${this.apiBaseUrl}/${facilityId}/managers/${managerId}`));
+  }
+
+  removeOwner(facilityId: string, ownerId: string): Promise<any> {
+    return asPromise(this.http.delete<any>(`${this.apiBaseUrl}/${facilityId}/owners/${ownerId}`));
+  }
+
+  demoteOwner(facilityId: string, ownerId: string): Promise<any> {
+    return asPromise(this.http.post<any>(`${this.apiBaseUrl}/${facilityId}/owners/${ownerId}/demote`, {}));
+  }
 }

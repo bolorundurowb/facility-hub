@@ -24,14 +24,14 @@ public class IssueTests
     }
 
     [Theory]
-    [InlineData(IssueStatus.Filed, true, true, false, false, false)]
-    [InlineData(IssueStatus.Validated, false, false, true, false, false)]
-    [InlineData(IssueStatus.RepairScheduled, false, false, false, true, false)]
-    [InlineData(IssueStatus.Repaired, false, false, false, false, true)]
-    [InlineData(IssueStatus.Closed, false, false, false, false, false)]
-    [InlineData(IssueStatus.Duplicate, false, false, false, false, false)]
+    [InlineData(IssueStatus.Filed, true, true, false, false, false, false)]
+    [InlineData(IssueStatus.Validated, false, false, true, false, false, false)]
+    [InlineData(IssueStatus.RepairScheduled, false, false, false, true, false, false)]
+    [InlineData(IssueStatus.Repaired, false, false, false, false, true, true)]
+    [InlineData(IssueStatus.Closed, false, false, false, false, false, false)]
+    [InlineData(IssueStatus.Duplicate, false, false, false, false, false, false)]
     public void AllowedTransitionsDependOnTheStatus(IssueStatus status, bool canValidate, bool canMarkAsDuplicate,
-        bool canScheduleRepair, bool canMarkAsRepaired, bool canClose)
+        bool canScheduleRepair, bool canMarkAsRepaired, bool canClose, bool canReopen)
     {
         var issue = IssueInStatus(status);
 
@@ -40,6 +40,7 @@ public class IssueTests
         issue.CanScheduleRepair().Must().Be(canScheduleRepair);
         issue.CanMarkAsRepaired().Must().Be(canMarkAsRepaired);
         issue.CanClose(_tenantUser).Must().Be(canClose);
+        issue.CanReopen(_tenantUser).Must().Be(canReopen);
     }
 
     [Fact]
@@ -124,6 +125,63 @@ public class IssueTests
 
         issue.CanClose(_tenantUser).Must().BeFalse();
         issue.CanClose(_manager).Must().BeFalse();
+    }
+
+    [Fact]
+    public void OnlyTheTenantWhoFiledTheIssueCanReopenIt()
+    {
+        var issue = IssueInStatus(IssueStatus.Repaired);
+
+        issue.CanReopen(_tenantUser).Must().BeTrue();
+        issue.CanReopen(_manager).Must().BeFalse();
+    }
+
+    [Fact]
+    public void NobodyCanReopenAnIssueFiledByATenantWithoutAnAccount()
+    {
+        var issue = TestData.Issue(tenantUser: null);
+        issue.Validate(_manager, null);
+        issue.ScheduleRepair(_manager, null, null, null!);
+        issue.MarkRepaired(_manager, null);
+
+        issue.CanReopen(_tenantUser).Must().BeFalse();
+    }
+
+    [Fact]
+    public void ReopenReturnsTheIssueToFiledAndRecordsTheReason()
+    {
+        var issue = IssueInStatus(IssueStatus.Repaired);
+
+        issue.Reopen(_tenantUser, "The tap still leaks");
+
+        issue.Status.Must().Be(IssueStatus.Filed);
+        issue.CanValidate().Must().BeTrue();
+        issue.CanMarkAsDuplicate().Must().BeTrue();
+        issue.Log[^1].TransitionedFrom.Must().Be(IssueStatus.Repaired);
+        issue.Log[^1].TransitionedTo.Must().Be(IssueStatus.Filed);
+        issue.Log[^1].Notes.Must().Be("Transitioned By: Grace Hopper\nThe tap still leaks");
+    }
+
+    [Fact]
+    public void AReopenedIssueCanBeValidatedAndScheduledAgain()
+    {
+        var issue = IssueInStatus(IssueStatus.Repaired);
+        issue.Reopen(_tenantUser, "The tap still leaks");
+
+        issue.Validate(_manager, "Seen again");
+        issue.ScheduleRepair(_manager, "Plumber booked", "Bob", "0900");
+
+        issue.Status.Must().Be(IssueStatus.RepairScheduled);
+        issue.Log.Select(x => (x.TransitionedFrom, x.TransitionedTo)).Must().BeSequenceEqual(
+        [
+            (null, IssueStatus.Filed),
+            (IssueStatus.Filed, IssueStatus.Validated),
+            (IssueStatus.Validated, IssueStatus.RepairScheduled),
+            (IssueStatus.RepairScheduled, IssueStatus.Repaired),
+            (IssueStatus.Repaired, IssueStatus.Filed),
+            (IssueStatus.Filed, IssueStatus.Validated),
+            (IssueStatus.Validated, IssueStatus.RepairScheduled)
+        ]);
     }
 
     [Fact]

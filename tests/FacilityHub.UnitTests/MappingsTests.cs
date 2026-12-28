@@ -35,6 +35,10 @@ public class MappingsTests
         response.Tenant.VerifyNullable().NotBeNull();
         response.Tenant!.Name.Must().Be("Grace Hopper");
         response.IsTenant.Must().BeFalse();
+        response.IsArchived.Must().BeFalse();
+        response.Managers.Must().HaveCount(1);
+        response.Managers.Single().EmailAddress.Must().Be(facility.Managers.Single().EmailAddress);
+        response.Owners.Must().BeEmpty();
     }
 
     [Fact]

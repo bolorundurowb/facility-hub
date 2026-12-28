@@ -34,6 +34,8 @@ public interface IIssueService
 
     Task MarkAsResolved(Issue issue, User tenantUser);
 
+    Task Reopen(Issue issue, User tenantUser, string reason);
+
     Task ChangePriority(Issue issue, IssuePriority priority);
 
     Task<List<IssueLogEntry>> GetLogs(Guid userId, Guid issueId);

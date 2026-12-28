@@ -15,4 +15,14 @@ public class FacilityRes
     public LocationDto? Location { get; set; }
 
     public bool IsTenant { get; set; }
+
+    public bool IsOwner { get; set; }
+
+    public bool IsManager { get; set; }
+
+    public bool IsArchived { get; set; }
+
+    public List<UserRes> Owners { get; set; } = [];
+
+    public List<UserRes> Managers { get; set; } = [];
 }

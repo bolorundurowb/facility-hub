@@ -7,7 +7,7 @@ import {
   IssuesService,
   NotificationService
 } from '../../services';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import * as Leaflet from 'leaflet';
 import {
   createMarker,
@@ -19,17 +19,38 @@ import {
   mapIssueStatusToText
 } from '../../utils';
 import { Location } from '@angular/common';
-import { cilArrowLeft, cilCloudDownload, cilCloudUpload, cilNoteAdd, cilTrash, cilUserPlus } from '@coreui/icons';
+import { cilArrowLeft, cilBan, cilCloudDownload, cilCloudUpload, cilNoteAdd, cilPencil, cilTrash, cilUserPlus } from '@coreui/icons';
 import { DocumentRes, DocumentType, IssueCategory, IssuePriority, IssueRes, LocationRes, TenantRes } from '../../models';
 import { HttpEventType } from '@angular/common/http';
+
+interface FacilityPersonDto {
+  id: string;
+  firstName?: string;
+  lastName?: string;
+  emailAddress: string;
+}
 
 interface FacilityDetailsDto {
   id: string;
   name: string;
   address: string;
-  isTenant: boolean,
-  location?: LocationRes,
-  tenant?: TenantRes
+  isTenant: boolean;
+  isOwner: boolean;
+  isManager: boolean;
+  isArchived: boolean;
+  location?: LocationRes;
+  tenant?: TenantRes;
+  owners: FacilityPersonDto[];
+  managers: FacilityPersonDto[];
+}
+
+interface FacilityEditPayload {
+  name?: string;
+  address?: string;
+  location?: {
+    longitude?: number;
+    latitude?: number;
+  };
 }
 
 interface FacilityDocumentUploadPayload {
@@ -66,7 +87,7 @@ interface FacilityIssuePayload {
 export class FacilityDetailsComponent implements OnInit {
   isLoading = true;
   loadError: string | undefined;
-  icons = { cilCloudUpload, cilNoteAdd, cilCloudDownload, cilTrash, cilArrowLeft, cilUserPlus };
+  icons = { cilCloudUpload, cilNoteAdd, cilCloudDownload, cilTrash, cilArrowLeft, cilUserPlus, cilPencil, cilBan };
 
   facilityId?: string;
   facility?: FacilityDetailsDto;
@@ -88,10 +109,17 @@ export class FacilityDetailsComponent implements OnInit {
   isFilingReport = false;
   newIssuePayload: FacilityIssuePayload = {};
 
+  isEditModalVisible = false;
+  isSavingFacility = false;
+  editPayload: FacilityEditPayload = {};
+  editMapLayers: Leaflet.Layer[] = [];
+
+  isArchiving = false;
+
   constructor(title: Title, private facilityService: FacilitiesService, private route: ActivatedRoute,
               private location: Location, private notificationService: NotificationService,
               private downloadService: FileDownloadService, private invitationService: InvitationsService,
-              private issueService: IssuesService) {
+              private issueService: IssuesService, private router: Router) {
     title.setTitle('Facility details | Facility Hub');
   }
 
@@ -129,6 +157,155 @@ export class FacilityDetailsComponent implements OnInit {
 
   goBack() {
     this.location.back();
+  }
+
+  get canAdminister() {
+    return !!this.facility && !this.facility.isArchived && (this.facility.isOwner || this.facility.isManager);
+  }
+
+  get canChangeOwners() {
+    return !!this.facility && !this.facility.isArchived && this.facility.isOwner;
+  }
+
+  personName(person: FacilityPersonDto) {
+    const name = `${person.firstName ?? ''} ${person.lastName ?? ''}`.trim();
+    return name || person.emailAddress;
+  }
+
+  showEditModal() {
+    if (!this.facility) {
+      return;
+    }
+
+    this.editPayload = {
+      name: this.facility.name,
+      address: this.facility.address,
+      location: this.facility.location
+        ? { longitude: this.facility.location.longitude, latitude: this.facility.location.latitude }
+        : undefined
+    };
+    this.editMapLayers = getLayers();
+    if (this.facility.location) {
+      this.editMapLayers = [ ...this.editMapLayers, this.createMarker(this.facility.location.latitude, this.facility.location.longitude) ];
+    }
+    this.hasError = false;
+    this.isEditModalVisible = true;
+  }
+
+  dismissEditModal() {
+    if (this.isSavingFacility) {
+      return;
+    }
+
+    this.isEditModalVisible = false;
+    this.editPayload = {};
+  }
+
+  async saveFacility() {
+    this.isSavingFacility = true;
+    this.hasError = false;
+
+    try {
+      this.facility = await this.facilityService.update(this.facilityId!, this.editPayload);
+      this.isEditModalVisible = false;
+      this.editPayload = {};
+      this.notificationService.showSuccess('Facility successfully updated');
+    } catch (e) {
+      this.errorMessage = e as string;
+      this.hasError = true;
+    } finally {
+      this.isSavingFacility = false;
+    }
+  }
+
+  getEditMapOptions(): Leaflet.MapOptions {
+    const latitude = this.editPayload.location?.latitude ?? 7.2008237;
+    const longitude = this.editPayload.location?.longitude ?? 5.5532686;
+
+    return {
+      maxZoom: 18,
+      minZoom: 3,
+      zoom: 15,
+      center: new Leaflet.LatLng(latitude, longitude)
+    };
+  }
+
+  editMapClicked(event: any) {
+    const marker = this.createMarker(event.latlng.lat, event.latlng.lng);
+    this.editMapLayers = [ ...getLayers(), marker ];
+  }
+
+  async archiveFacility() {
+    this.isArchiving = true;
+
+    try {
+      await this.facilityService.archive(this.facilityId!);
+      this.notificationService.showSuccess('Facility archived successfully');
+      await this.router.navigate([ 'dashboard', 'facilities' ]);
+    } catch (e) {
+      this.notificationService.showError(e as string);
+    } finally {
+      this.isArchiving = false;
+    }
+  }
+
+  async removeManager(person: FacilityPersonDto) {
+    try {
+      const response = await this.facilityService.removeManager(this.facilityId!, person.id);
+      this.notificationService.showSuccess(response.message);
+      await this.reloadFacilityOrLeave();
+    } catch (e) {
+      this.notificationService.showError(e as string);
+    }
+  }
+
+  async removeOwner(person: FacilityPersonDto) {
+    try {
+      const response = await this.facilityService.removeOwner(this.facilityId!, person.id);
+      this.notificationService.showSuccess(response.message);
+      await this.reloadFacilityOrLeave();
+    } catch (e) {
+      this.notificationService.showError(e as string);
+    }
+  }
+
+  async demoteOwner(person: FacilityPersonDto) {
+    try {
+      this.facility = await this.facilityService.demoteOwner(this.facilityId!, person.id);
+      this.notificationService.showSuccess('Owner demoted to manager');
+    } catch (e) {
+      this.notificationService.showError(e as string);
+    }
+  }
+
+  private async reloadFacilityOrLeave() {
+    try {
+      this.facility = await this.facilityService.getOne(this.facilityId!);
+    } catch {
+      await this.router.navigate([ 'dashboard', 'facilities' ]);
+    }
+  }
+
+  private createMarker(latitude: number, longitude: number) {
+    const marker = new Leaflet.Marker(
+      new Leaflet.LatLng(latitude, longitude),
+      {
+        draggable: true,
+        icon: new Leaflet.Icon({
+          iconSize: [ 50, 50 ],
+          iconAnchor: [ 0, 0 ],
+          iconUrl: 'assets/icons/marker.png',
+        })
+      });
+    marker.on('dragend', (dragEvent) => {
+      const latLng: Leaflet.LatLng = dragEvent.target._latlng;
+      this.editPayload.location = {
+        longitude: latLng.lng,
+        latitude: latLng.lat
+      };
+    });
+    this.editPayload.location = { longitude, latitude };
+    return marker;
   }
 
   showDocumentModal() {

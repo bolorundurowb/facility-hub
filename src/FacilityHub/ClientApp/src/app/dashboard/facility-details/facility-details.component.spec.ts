@@ -11,7 +11,18 @@ import { aDocument, anIssue } from '../../../testing/data';
 import { buttonTexts } from '../../../testing/dom';
 
 describe('FacilityDetailsComponent', () => {
-  const facility = { id: 'f1', name: 'Block A', address: '1 Main St', isTenant: false, location: { longitude: 5.55, latitude: 7.2 } };
+  const facility = {
+    id: 'f1',
+    name: 'Block A',
+    address: '1 Main St',
+    isTenant: false,
+    isOwner: false,
+    isManager: true,
+    isArchived: false,
+    owners: [],
+    managers: [],
+    location: { longitude: 5.55, latitude: 7.2 }
+  };
   let harness: RouterTestingHarness;
   let facilities: FacilitiesService;
 

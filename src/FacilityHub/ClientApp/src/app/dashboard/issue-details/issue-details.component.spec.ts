@@ -9,7 +9,7 @@ import { provideTestHttp } from '../../../testing/providers';
 import { aDocument, anIssue } from '../../../testing/data';
 import { buttonTexts } from '../../../testing/dom';
 
-const ACTIONS = [ 'Mark as duplicate', 'Mark as validated', 'Schedule repair', 'Mark as repaired', 'Change priority', 'Confirm issue resolved' ];
+const ACTIONS = [ 'Mark as duplicate', 'Mark as validated', 'Schedule repair', 'Mark as repaired', 'Change priority', 'Confirm issue resolved', 'Reopen issue' ];
 
 describe('IssueDetailsComponent', () => {
   let harness: RouterTestingHarness;
@@ -90,7 +90,7 @@ describe('IssueDetailsComponent', () => {
     it.each([
       { status: IssueStatus.VALIDATED, offered: [] },
       { status: IssueStatus.REPAIR_SCHEDULED, offered: [] },
-      { status: IssueStatus.REPAIRED, offered: [ 'Confirm issue resolved' ] },
+      { status: IssueStatus.REPAIRED, offered: [ 'Confirm issue resolved', 'Reopen issue' ] },
       { status: IssueStatus.CLOSED, offered: [] },
       { status: IssueStatus.DUPLICATE, offered: [] },
     ])('to the tenant on a $status issue: $offered', async ({ status, offered }) => {

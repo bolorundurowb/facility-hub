@@ -13,7 +13,19 @@ public interface IFacilityService
 
     Task<bool> IsOwnerOrManager(Guid userId, Guid facilityId);
 
+    Task<bool> IsOwner(Guid userId, Guid facilityId);
+
     Task<Facility> Create(User manager, string name, string address, LocationDto? location);
+
+    Task<Facility> Update(Facility facility, string name, string address, LocationDto? location);
+
+    Task Archive(Facility facility);
+
+    Task<bool> RemoveManager(Facility facility, Guid managerId);
+
+    Task<bool> RemoveOwner(Facility facility, Guid ownerId);
+
+    Task<bool> DemoteOwner(Facility facility, Guid ownerId);
 
     Task<List<Document>> GetAllDocuments(Guid userId, Guid facilityId);
 

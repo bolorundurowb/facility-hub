@@ -1,8 +1,7 @@
 import { Component, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { FacilitiesService, NotificationService } from '../../services';
-import { Router } from '@angular/router';
 import { Title } from '@angular/platform-browser';
-import { getLayers } from '../../utils';
+import { createMarker, getLayers } from '../../utils';
 import * as Leaflet from 'leaflet';
 import { cilPlus } from '@coreui/icons';
 import { FacilityRole, FacilitySummary } from '../../models';
@@ -25,6 +24,7 @@ interface NewFacilityPayload {
 })
 export class FacilitiesComponent implements OnInit {
   isLoading = true;
+  loadError: string | undefined;
   facilities: FacilitySummary[] = [];
   icons = { cilPlus };
 
@@ -38,11 +38,13 @@ export class FacilitiesComponent implements OnInit {
   isCreatingFacility = false;
   newFacilityPayload: NewFacilityPayload = {};
   newFacilityMapLayers: Leaflet.Layer[] = [];
+  newFacilityMap?: Leaflet.Map;
+  newFacilityMarker?: Leaflet.Marker;
 
   hasError = false;
   errorMessage: string | undefined;
 
-  constructor(title: Title, private facilitiesService: FacilitiesService, private router: Router, private notificationService: NotificationService) {
+  constructor(title: Title, private facilitiesService: FacilitiesService, private notificationService: NotificationService) {
     title.setTitle('Facilities | Facility Hub');
   }
 
@@ -55,11 +57,12 @@ export class FacilitiesComponent implements OnInit {
   }
 
   async ngOnInit() {
-    await this.loadFacilities();
+    await this.load();
   }
 
-  async loadFacilities() {
+  async load() {
     this.isLoading = true;
+    this.loadError = undefined;
 
     try {
       const result = await this.facilitiesService.getAll({
@@ -72,6 +75,9 @@ export class FacilitiesComponent implements OnInit {
       this.facilities = result.items;
       this.totalCount = result.totalCount;
       this.page = result.page;
+    } catch (e: any) {
+      this.facilities = [];
+      this.loadError = typeof e === 'string' ? e : 'Facilities could not be loaded.';
     } finally {
       this.isLoading = false;
     }
@@ -79,14 +85,14 @@ export class FacilitiesComponent implements OnInit {
 
   async applyFilters() {
     this.page = 1;
-    await this.loadFacilities();
+    await this.load();
   }
 
   async clearFilters() {
     this.search = '';
     this.role = '';
     this.page = 1;
-    await this.loadFacilities();
+    await this.load();
   }
 
   async goToPage(page: number) {
@@ -95,35 +101,49 @@ export class FacilitiesComponent implements OnInit {
     }
 
     this.page = page;
-    await this.loadFacilities();
-  }
-
-  async goToDetails(facilityId: string) {
-    await this.router.navigate([ 'dashboard', 'facilities', facilityId ]);
+    await this.load();
   }
 
   getMapOptions(facility: FacilitySummary): Leaflet.MapOptions {
     return {
       layers: [
         ...getLayers(),
-        new Leaflet.Marker(
-          new Leaflet.LatLng(facility.location!.latitude, facility.location!.longitude),
-          {
-            icon: new Leaflet.Icon({
-              iconSize: [ 50, 50 ],
-              iconAnchor: [ 0, 0 ],
-              iconUrl: 'assets/icons/marker.png',
-            })
-          })
+        createMarker(facility.location!.latitude, facility.location!.longitude)
       ],
-      zoom: 10,
+      zoom: 15,
       center: new Leaflet.LatLng(facility.location!.latitude, facility.location!.longitude)
     };
   }
 
+  onPreviewMapReady(map: Leaflet.Map, facility: FacilitySummary) {
+    setTimeout(() => {
+      if (!map.getContainer()?.isConnected) {
+        return;
+      }
+
+      map.invalidateSize();
+      map.setView([ facility.location!.latitude, facility.location!.longitude ], 15);
+    });
+  }
+
   showNewFacilityModal() {
-    this.isNewModalVisible = true;
+    this.hasError = false;
+    this.errorMessage = undefined;
+    this.newFacilityPayload = {};
+    this.newFacilityMarker = undefined;
     this.newFacilityMapLayers = getLayers();
+    this.isNewModalVisible = true;
+  }
+
+  onAddFacilityModalVisibleChange(visible: boolean) {
+    if (visible) {
+      setTimeout(() => this.newFacilityMap?.invalidateSize(), 300);
+    }
+  }
+
+  onNewFacilityMapReady(map: Leaflet.Map) {
+    this.newFacilityMap = map;
+    setTimeout(() => map.invalidateSize(), 300);
   }
 
   dismissNewFacilityModal() {
@@ -133,6 +153,10 @@ export class FacilitiesComponent implements OnInit {
 
     this.isNewModalVisible = false;
     this.newFacilityPayload = {};
+    this.newFacilityMarker = undefined;
+    this.newFacilityMapLayers = [];
+    this.hasError = false;
+    this.errorMessage = undefined;
   }
 
   async createFacility() {
@@ -143,10 +167,12 @@ export class FacilitiesComponent implements OnInit {
 
       this.isNewModalVisible = false;
       this.newFacilityPayload = {};
+      this.newFacilityMarker = undefined;
+      this.newFacilityMapLayers = [];
       this.page = 1;
 
-      this.notificationService.showSuccess('Facility successfully created');
-      await this.loadFacilities();
+      this.notificationService.showSuccess('Facility created successfully');
+      await this.load();
     } catch (e: any) {
       this.errorMessage = e;
       this.hasError = true;
@@ -160,34 +186,31 @@ export class FacilitiesComponent implements OnInit {
       maxZoom: 18,
       minZoom: 3,
       zoom: 15,
-      center: new Leaflet.LatLng(7.2008237, 5.5532686) // my hometown
+      center: new Leaflet.LatLng(7.2008237, 5.5532686)
     };
-  };
+  }
 
   mapClicked(event: any) {
-    const alreadyHasMarker = this.newFacilityMapLayers.some(x => x instanceof Leaflet.Marker);
+    const latLng: Leaflet.LatLng = event.latlng;
+    this.storeLocation(latLng);
 
-    if (alreadyHasMarker) {
+    if (this.newFacilityMarker) {
+      this.newFacilityMarker.setLatLng(latLng);
       return;
     }
 
-    const marker = new Leaflet.Marker(
-      event.latlng,
-      {
-        draggable: true,
-        icon: new Leaflet.Icon({
-          iconSize: [ 50, 50 ],
-          iconAnchor: [ 0, 0 ],
-          iconUrl: 'assets/icons/marker.png',
-        })
-      });
+    const marker = createMarker(latLng.lat, latLng.lng, true);
     marker.on('dragend', (dragEvent) => {
-      const latLng: Leaflet.LatLng = dragEvent.target._latlng;
-      this.newFacilityPayload.location = {
-        longitude: latLng.lng,
-        latitude: latLng.lat
-      };
+      this.storeLocation(dragEvent.target.getLatLng());
     });
+    this.newFacilityMarker = marker;
     this.newFacilityMapLayers = [ ...this.newFacilityMapLayers, marker ];
+  }
+
+  private storeLocation(latLng: Leaflet.LatLng) {
+    this.newFacilityPayload.location = {
+      longitude: latLng.lng,
+      latitude: latLng.lat
+    };
   }
 }

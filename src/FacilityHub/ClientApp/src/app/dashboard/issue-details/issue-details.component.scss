@@ -3,24 +3,66 @@
   align-items: center;
 
   button {
-    margin-right: 1rem;
+    margin-right: var(--fh-space-3);
   }
 }
 
+.issue-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--fh-space-2);
+}
+
 .issue {
-  margin-top: 1rem;
-  margin-bottom: 1.5rem;
+  margin-top: var(--fh-space-3);
+  margin-bottom: var(--fh-space-4);
 
   div {
-    margin-top: 0.75rem;
-    margin-bottom: 0.5rem;
-    margin-left: 0.5rem;
+    margin-top: var(--fh-space-2);
+    margin-bottom: var(--fh-space-2);
+    margin-left: var(--fh-space-2);
     font-weight: bold;
-    font-size: 0.9rem;
+    font-size: var(--fh-font-size-help);
 
     span {
       font-weight: normal;
       font-size: 1.1rem;
     }
   }
+}
+
+.comments {
+  margin-bottom: var(--fh-space-4);
+}
+
+.comment {
+  margin-bottom: var(--fh-space-3);
+  padding: var(--fh-space-3) var(--fh-space-2);
+  border-bottom: 1px solid var(--fh-colour-border);
+}
+
+.comment-meta {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--fh-space-3);
+  margin-bottom: var(--fh-space-1);
+  font-weight: bold;
+  font-size: var(--fh-font-size-help);
+}
+
+.comment-body {
+  white-space: pre-wrap;
+  font-size: var(--fh-font-size-body);
+}
+
+.comment-form {
+  margin-top: var(--fh-space-3);
+  margin-bottom: var(--fh-space-4);
+}
+
+.popover-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--fh-space-2);
 }

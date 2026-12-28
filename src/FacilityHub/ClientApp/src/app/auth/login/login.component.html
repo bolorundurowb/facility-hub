@@ -1,4 +1,4 @@
-<h2 class="auth-header">SIGN IN</h2>
+<h2 class="auth-header">Sign in</h2>
 <form cForm>
   <c-alert
     fade
@@ -9,25 +9,25 @@
   </c-alert>
 
   <div class="mb-3">
-    <label cLabel>Email Address</label>
-    <input cFormControl name="emil-address" type="email" [(ngModel)]="payload.emailAddress">
+    <label cLabel for="login-email-address">Email address</label>
+    <input id="login-email-address" cFormControl name="email-address" type="email" autocomplete="email" [(ngModel)]="payload.emailAddress">
   </div>
   <div class="mb-3">
-    <label cLabel>Password</label>
-    <input cFormControl name="password" type="password" [(ngModel)]="payload.password">
-    <div cFormText style="text-align: end">
-      <a routerLink="/auth/forgot-password">forgot password?</a>
+    <label cLabel for="login-password">Password</label>
+    <input id="login-password" cFormControl name="password" type="password" autocomplete="current-password" [(ngModel)]="payload.password">
+    <div cFormText class="forgot-password-link">
+      <a routerLink="/auth/forgot-password">Forgot password?</a>
     </div>
   </div>
 
-  <a class="auth-link" routerLink="/auth/register">Don't have an account? register now!</a>
+  <a class="auth-link" routerLink="/auth/register">Don't have an account? Register now</a>
 
   <div class="auth-action-row">
     <button cButton
             color="primary"
             [disabled]="isBusy"
             (click)="login()">
-      Sign In
+      Sign in
     </button>
   </div>
 </form>

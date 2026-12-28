@@ -53,6 +53,8 @@ public class DatabaseSetupTests(ApiFixture api) : IntegrationTest(api)
         var issue = await manager.GetAsync($"/api/issues/{issueId}").JsonAsync(200);
         issue.Id().Must().Be(issueId);
         issue.Text("status").Must().Be("Filed");
+        issue.Text("priority").Must().Be("Medium");
+        issue.Text("category").Must().Be("Plumbing");
 
         var log = await manager.GetAsync($"/api/issues/{issueId}/logs").JsonAsync(200);
         var entries = log.EnumerateArray().ToList();

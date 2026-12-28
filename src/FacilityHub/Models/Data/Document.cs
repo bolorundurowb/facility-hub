@@ -41,4 +41,6 @@ public class Document : Entity
         CreatedBy = createdBy;
         CreatedAt = DateTimeOffset.Now;
     }
+
+    public void SetUrl(string url) => Url = url;
 }

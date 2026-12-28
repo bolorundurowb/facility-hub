@@ -18,11 +18,13 @@
     </PropertyGroup>
 
     <ItemGroup>
+        <PackageReference Include="AWSSDK.S3" Version="4.1.100.2" />
         <PackageReference Include="BCrypt.Net-Next" Version="4.2.0" />
         <PackageReference Include="CloudinaryDotNet" Version="1.29.3" />
         <PackageReference Include="ciu-parser" Version="3.2.0" />
         <PackageReference Include="dotenv.net" Version="4.2.0" />
         <PackageReference Include="FluentEmail.Mailgun" Version="3.0.2" />
+        <PackageReference Include="FluentEmail.Smtp" Version="3.0.2" />
         <PackageReference Include="FluentValidation.AspNetCore" Version="11.3.1" />
         <PackageReference Include="Handlebars.Net" Version="2.5.0" />
         <PackageReference Include="Mapster" Version="10.0.16" />
@@ -78,6 +80,7 @@
       <None Remove="Templates\ForgotPassword.hbs" />
       <EmbeddedResource Include="Templates\FacilityContributorInvitation.hbs" />
       <EmbeddedResource Include="Templates\ForgotPassword.hbs" />
+      <EmbeddedResource Include="Templates\IssueStatusChanged.hbs" />
       <None Remove="Templates\RootEmailTemplate.hbs" />
       <EmbeddedResource Include="Templates\PasswordChanged.hbs" />
       <EmbeddedResource Include="Templates\RootEmailTemplate.hbs" />
@@ -100,7 +103,7 @@
 
         <!-- Include the newly-built files in the publish output -->
         <ItemGroup>
-            <DistFiles Include="$(SpaRoot)dist\**; $(SpaRoot)dist-server\**" />
+            <DistFiles Include="$(SpaRoot)dist\**" />
             <ResolvedFileToPublish Include="@(DistFiles->'%(FullPath)')" Exclude="@(ResolvedFileToPublish)">
                 <RelativePath>wwwroot\%(RecursiveDir)%(FileName)%(Extension)</RelativePath>
                 <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>

@@ -6,7 +6,7 @@ import { Component, ChangeDetectionStrategy } from '@angular/core';
     <div class="container">
       <div class="box">
         <div class="logo">
-          <img src="/assets/logo/main-transparent.svg"/>
+          <img src="/assets/logo/main-transparent.svg" alt="Facility Hub"/>
         </div>
         <router-outlet></router-outlet>
       </div>

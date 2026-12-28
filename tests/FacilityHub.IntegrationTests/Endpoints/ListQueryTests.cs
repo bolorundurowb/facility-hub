@@ -128,7 +128,8 @@ public class ListQueryTests(ApiFixture api) : IntegrationTest(api)
             occurredAt = new DateTimeOffset(2024, 3, 1, 9, 30, 0, TimeSpan.FromHours(1)),
             description,
             location = "Kitchen",
-            remedialAction = "Closed the valve"
+            remedialAction = "Closed the valve",
+            category = "Plumbing"
         }).JsonAsync(201)).Id();
 
     private Task SetFiledAtAsync(Guid issueId, DateTimeOffset filedAt) =>

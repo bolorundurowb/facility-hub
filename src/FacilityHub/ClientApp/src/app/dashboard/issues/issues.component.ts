@@ -3,8 +3,12 @@ import { Title } from '@angular/platform-browser';
 import { FacilitiesService, IssuesService } from '../../services';
 import { cilLightbulb } from '@coreui/icons';
 import { FacilitySummary, IssueRes, IssueStatus } from '../../models';
-import { Router } from '@angular/router';
-import { mapIssueStatusToColour, mapIssueStatusToText } from '../../utils';
+import {
+  mapIssueCategoryToText,
+  mapIssuePriorityToColour,
+  mapIssueStatusToBadgeClass,
+  mapIssueStatusToText
+} from '../../utils';
 
 @Component({
     selector: 'fh-dashboard-issues',
@@ -15,6 +19,7 @@ import { mapIssueStatusToColour, mapIssueStatusToText } from '../../utils';
 })
 export class IssuesComponent implements OnInit {
   isLoading = true;
+  loadError: string | undefined;
 
   issues: Array<IssueRes> = [];
   facilities: FacilitySummary[] = [];
@@ -30,12 +35,14 @@ export class IssuesComponent implements OnInit {
   pageSize = 10;
   totalCount = 0;
 
-  constructor(title: Title, private issueService: IssuesService, private facilitiesService: FacilitiesService,
-              private router: Router) {
+  constructor(title: Title, private issueService: IssuesService, private facilitiesService: FacilitiesService) {
     title.setTitle('Issues | Facility Hub');
   }
 
-  protected readonly getIssueColour = mapIssueStatusToColour;
+  protected readonly getIssueBadgeClass = mapIssueStatusToBadgeClass;
+  protected readonly mapIssueStatusToText = mapIssueStatusToText;
+  protected readonly mapIssuePriorityToColour = mapIssuePriorityToColour;
+  protected readonly mapIssueCategoryToText = mapIssueCategoryToText;
 
   get pageCount(): number {
     return Math.max(1, Math.ceil(this.totalCount / this.pageSize));
@@ -46,12 +53,18 @@ export class IssuesComponent implements OnInit {
   }
 
   async ngOnInit() {
-    await this.loadFacilityOptions();
-    await this.loadIssues();
+    try {
+      await this.loadFacilityOptions();
+    } catch {
+      this.facilities = [];
+    }
+
+    await this.load();
   }
 
-  async loadIssues() {
+  async load() {
     this.isLoading = true;
+    this.loadError = undefined;
 
     try {
       const result = await this.issueService.getAll({
@@ -67,6 +80,9 @@ export class IssuesComponent implements OnInit {
       this.issues = result.items;
       this.totalCount = result.totalCount;
       this.page = result.page;
+    } catch (e: any) {
+      this.issues = [];
+      this.loadError = typeof e === 'string' ? e : 'Issues could not be loaded.';
     } finally {
       this.isLoading = false;
     }
@@ -74,7 +90,7 @@ export class IssuesComponent implements OnInit {
 
   async applyFilters() {
     this.page = 1;
-    await this.loadIssues();
+    await this.load();
   }
 
   async clearFilters() {
@@ -84,7 +100,7 @@ export class IssuesComponent implements OnInit {
     this.filedFrom = '';
     this.filedTo = '';
     this.page = 1;
-    await this.loadIssues();
+    await this.load();
   }
 
   async goToPage(page: number) {
@@ -93,14 +109,8 @@ export class IssuesComponent implements OnInit {
     }
 
     this.page = page;
-    await this.loadIssues();
+    await this.load();
   }
-
-  async goToDetails(issue: IssueRes) {
-    await this.router.navigate([ 'dashboard', 'issues', issue.id ]);
-  }
-
-  protected readonly mapIssueStatusToText = mapIssueStatusToText;
 
   private async loadFacilityOptions() {
     const pageSize = 100;

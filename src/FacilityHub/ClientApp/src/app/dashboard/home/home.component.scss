@@ -1,11 +1,14 @@
 .welcome {
-  margin-top: 2rem;
-  font-size: 1.5rem;
+  margin-top: var(--fh-space-4);
+  font-size: var(--fh-font-size-page-title);
   text-align: end;
 
   span {
-    color: #2C228C;
+    color: var(--fh-colour-primary);
     font-weight: bold;
-    text-transform: uppercase;
   }
+}
+
+.dashboard-cards {
+  margin-top: var(--fh-space-4);
 }

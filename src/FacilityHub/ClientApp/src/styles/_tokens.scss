@@ -1,0 +1,49 @@
+// Shared design values for the web client. Components should use these
+// custom properties rather than choosing their own colours, type sizes or spacing.
+
+:root {
+  --fh-colour-primary: #2c228c;
+  --fh-colour-primary-hover: #231b70;
+  --fh-colour-primary-contrast: #ffffff;
+  --fh-colour-secondary: #1fa79a;
+  --fh-colour-success: #0f6b4c;
+  --fh-colour-success-contrast: #ffffff;
+  --fh-colour-warning: #8a5a00;
+  --fh-colour-warning-contrast: #ffffff;
+  --fh-colour-danger: #9b1c1c;
+  --fh-colour-danger-contrast: #ffffff;
+  --fh-colour-info: #0b5f8a;
+  --fh-colour-info-contrast: #ffffff;
+  --fh-colour-surface: #ffffff;
+  --fh-colour-surface-muted: #f4f5f8;
+  --fh-colour-border: #c5c9d4;
+  --fh-colour-text: #1f2430;
+  --fh-colour-text-muted: #4a5160;
+  --fh-colour-focus: #2c228c;
+
+  --fh-status-filed: #0b5f8a;
+  --fh-status-validated: #2c228c;
+  --fh-status-repair-scheduled: #8a5a00;
+  --fh-status-repaired: #0f6b4c;
+  --fh-status-closed: #3d4454;
+  --fh-status-duplicate: #5c6370;
+
+  --fh-font-family: 'Quicksand', sans-serif;
+  --fh-font-size-page-title: 1.5rem;
+  --fh-font-size-section-title: 1.125rem;
+  --fh-font-size-body: 1rem;
+  --fh-font-size-help: 0.875rem;
+  --fh-font-weight-heading: 700;
+  --fh-line-height-body: 1.5;
+
+  --fh-space-1: 4px;
+  --fh-space-2: 8px;
+  --fh-space-3: 16px;
+  --fh-space-4: 24px;
+  --fh-space-5: 32px;
+
+  --fh-radius-control: 6px;
+  --fh-radius-card: 12px;
+
+  --fh-focus-ring: 0 0 0 3px rgba(44, 34, 140, 0.35);
+}

@@ -111,6 +111,8 @@ public class ServiceTests(ApiFixture api) : IntegrationTest(api)
         var issueId = await ReportIssueAsync(scenario.Tenant, scenario.FacilityId);
         var document = await scenario.Tenant.UploadAsync($"/api/issues/{issueId}/documents", "leak.jpg")
             .JsonAsync(201);
+        await scenario.Tenant.PostAsync($"/api/issues/{issueId}/comments", new { body = "Any news?" })
+            .StatusAsync(201);
 
         (await WithService((IIssueService x) => x.FindById(userId, issueId)) is not null).Must().Be(hasAccess);
         ((await WithService((IIssueService x) => x.GetAll(userId, new IssueListReq()))).Items.Count == 1).Must()
@@ -118,10 +120,25 @@ public class ServiceTests(ApiFixture api) : IntegrationTest(api)
         ((await WithService((IIssueService x) => x.GetAllForFacility(userId, scenario.FacilityId))).Count == 1)
             .Must().Be(hasAccess);
         ((await WithService((IIssueService x) => x.GetLogs(userId, issueId))).Count == 1).Must().Be(hasAccess);
+        ((await WithService((IIssueService x) => x.GetComments(userId, issueId))).Count == 1).Must().Be(hasAccess);
         ((await WithService((IIssueService x) => x.GetAllDocuments(userId, issueId))).Count == 1).Must()
             .Be(hasAccess);
         (await WithService((IIssueService x) => x.FindDocument(userId, issueId, document.Id())) is not null).Must()
             .Be(hasAccess);
+    }
+
+    [Fact]
+    public async Task ManagerWhoFiledAnIssueOnAVacantFacilityCanReadIt()
+    {
+        var manager = await RegisterAsync();
+        var facilityId = await CreateFacilityAsync(manager);
+        var issueId = await ReportIssueAsync(manager, facilityId);
+
+        (await WithService((IIssueService x) => x.FindById(manager.Id, issueId))).VerifyNullable().NotBeNull();
+        ((await WithService((IIssueService x) => x.GetAll(manager.Id, new IssueListReq()))).Items.Count == 1).Must()
+            .BeTrue();
+        ((await WithService((IIssueService x) => x.GetAllForFacility(manager.Id, facilityId))).Count == 1).Must()
+            .BeTrue();
     }
 
     [Fact]

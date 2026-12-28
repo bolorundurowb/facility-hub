@@ -1,9 +1,13 @@
+.desktop-table {
+  margin-top: var(--fh-space-3);
+}
+
 .filter-row {
   display: flex;
   flex-wrap: wrap;
-  gap: 1rem;
+  gap: var(--fh-space-3);
   align-items: flex-end;
-  margin: 1rem 0;
+  margin: var(--fh-space-3) 0;
 }
 
 .filter-field {
@@ -13,13 +17,13 @@
 
 .filter-actions {
   display: flex;
-  gap: 0.5rem;
+  gap: var(--fh-space-2);
 }
 
 .pagination-row {
   display: flex;
   justify-content: center;
   align-items: center;
-  gap: 1rem;
-  margin: 1.5rem 0;
+  gap: var(--fh-space-3);
+  margin: var(--fh-space-4) 0;
 }

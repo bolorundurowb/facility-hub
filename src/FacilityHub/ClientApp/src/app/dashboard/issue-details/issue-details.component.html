@@ -2,10 +2,10 @@
   <c-header>
     <div class="issue-header-row">
       <button cButton variant="ghost" color="dark" (click)="goBack()">
-        <svg [cIcon]="icons.cilArrowLeft"></svg>
+        <svg [cIcon]="icons.cilArrowLeft" aria-hidden="true"></svg>
         Back
       </button>
-      <h3>Issue Details</h3>
+      <h3 class="page-title">Issue details</h3>
     </div>
   </c-header>
 
@@ -15,7 +15,14 @@
     </div>
   }
 
-  @if (!isLoading) {
+  @if (!isLoading && loadError) {
+    <c-callout color="danger" class="page-error">
+      <p>{{ loadError }}</p>
+      <button cButton color="primary" (click)="load()">Try again</button>
+    </c-callout>
+  }
+
+  @if (!isLoading && !loadError) {
     @if (!issue) {
       <c-callout color="danger">
         The issue you are trying to view does not exist or you do not have permissions to view it.
@@ -23,156 +30,162 @@
     }
     @if (issue) {
       <c-container>
-        @if (transitionAvailable()) {
-          <div class="action-row">
+        @if (transitionAvailable() || !isTenant) {
+          <div class="action-row issue-actions">
             @if (canBeMarkedAsDuplicated()) {
               <button cButton
                 color="secondary"
-                shape="rounded-pill"
-                style="margin-right: 10px"
                 (click)="showDuplicateModal()">
-                <svg [cIcon]="icons.cilObjectUngroup"></svg>
-                Mark As Duplicate
+                <svg [cIcon]="icons.cilObjectUngroup" aria-hidden="true"></svg>
+                Mark as duplicate
               </button>
             }
             @if (!isTenant && canAdminTransition()) {
               <button cButton
-                color="success"
-                shape="rounded-pill"
-                style="color: white"
+                color="primary"
                 (click)="showTransitionModal()">
-                <svg [cIcon]="icons.cilChevronDoubleRight"></svg>
+                <svg [cIcon]="icons.cilChevronDoubleRight" aria-hidden="true"></svg>
                 {{ getTransitionButtonText() }}
               </button>
             }
-            @if (isTenant && canTenantTransition()) {
+            @if (!isTenant) {
               <button cButton
-                color="success"
-                shape="rounded-pill"
-                style="color: white"
-                (click)="showCloseModal()">
-                <svg [cIcon]="icons.cilCheck"></svg>
-                Confirm Issue Resolved
+                color="primary"
+                (click)="showPriorityModal()">
+                Change priority
               </button>
+            }
+            @if (canClose) {
               <button cButton
-                color="danger"
-                shape="rounded-pill"
-                style="color: white">
-                <svg [cIcon]="icons.cilChevronDoubleLeft"></svg>
-                Reopen Issue
+                color="primary"
+                (click)="showCloseModal()">
+                <svg [cIcon]="icons.cilCheck" aria-hidden="true"></svg>
+                Confirm issue resolved
               </button>
             }
           </div>
         }
         <div class="issue">
-          <div>Code: {{ issue.code }}</div>
+          <div>Code: <span>{{ issue.code }}</span></div>
           <div>Facility: <span>{{ issue.facilityName }}</span></div>
           <div>Status:
-            <c-badge [color]="getIssueColour(issue.status)">{{ mapIssueStatusToText(issue.status) | uppercase }}
+            <span class="status-badge" [ngClass]="getIssueBadgeClass(issue.status)">
+              {{ mapIssueStatusToText(issue.status) }}
+            </span>
+          </div>
+          <div>Category: <span>{{ mapIssueCategoryToText(issue.category) }}</span></div>
+          <div>Priority:
+            <c-badge [color]="mapIssuePriorityToColour(issue.priority)">{{ issue.priority }}
             </c-badge>
           </div>
           <div>Description: <span>{{ issue.description }}</span></div>
           <div>Location: <span>{{ issue.location }}</span></div>
-          <div>Remedial Actions Taken: <span>{{ issue.remedialAction || '(None)' }}</span></div>
-          <div>Occurred At: <span>{{ issue.occurredAt | date: 'dd MMM yyyy h:mm aa' }}</span></div>
+          <div>Remedial actions taken: <span>{{ issue.remedialAction || '(None)' }}</span></div>
+          <div>Occurred at: <span>{{ issue.occurredAt | fhDate: true }}</span></div>
+          @if (issue.scheduledRepairDate) {
+            <div>Scheduled repair: <span>{{ scheduledRepairWindow() }}</span></div>
+          }
         </div>
       </c-container>
-      @if (issue?.repairer) {
+      @if (issue.repairer) {
         <c-container>
           <c-header>
-            <h5>Repairer</h5>
+            <h5 class="section-title">Repairer</h5>
           </c-header>
           <div class="issue">
-            <div>Name: <span>{{ issue.repairer?.name || 'N/A' }}</span></div>
-            <div>Name: <span>{{ issue.repairer?.phoneNumber || 'N/A' }}</span></div>
+            <div>Name: <span>{{ issue.repairer.name || 'N/A' }}</span></div>
+            <div>Phone number: <span>{{ issue.repairer.phoneNumber || 'N/A' }}</span></div>
           </div>
         </c-container>
       }
       <c-container>
         <c-header>
-          <h5>Documents</h5>
+          <h5 class="section-title">Documents</h5>
         </c-header>
         <div class="action-row">
-          <button cButton (click)="showDocumentModal()">
-            <svg [cIcon]="icons.cilCloudUpload"></svg>
+          <button cButton color="primary" (click)="showDocumentModal()">
+            <svg [cIcon]="icons.cilCloudUpload" aria-hidden="true"></svg>
             @if (isTenant) {
-              Provide Evidence
+              Provide evidence
             }
             @if (!isTenant) {
-              Upload Document
+              Upload document
             }
           </button>
         </div>
         @if (!documents.length) {
-          <c-callout color="success">
-            No documents/evidence have been uploaded for this issue.
+          <c-callout color="secondary" class="empty-state">
+            No documents or evidence have been uploaded for this issue. Upload a file to add one.
           </c-callout>
         }
         @if (documents.length) {
-          <table cTable [striped]="true">
-            <thead>
-              <tr>
-                <th scope="col">File Name</th>
-                <th scope="col">Type</th>
-                <th scope="col">Size</th>
-                <th scope="col">Uploaded At</th>
-                <th scope="col">Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              @for (document of documents; track document) {
+          <div class="table-responsive">
+            <table cTable [striped]="true">
+              <thead>
                 <tr>
-                  <td>{{ document.fileName }}</td>
-                  <td>{{ mapDocumentTypeToText(document.type) }}</td>
-                  <td>{{ document.fileSize | filesize }}</td>
-                  <td>{{ document.createdAt | date : 'MMM d, y h:mma' }}</td>
-                  <td>
-                    <button cButton
-                      color="dark"
-                      variant="ghost"
-                      cPopover="Download File"
-                      cPopoverPlacement="left"
-                      [cPopoverTrigger]="'hover'"
-                      (click)="downloadFile(document)">
-                      <svg [cIcon]="icons.cilCloudDownload" size="lg"></svg>
-                    </button>
-                    |
-                    <button cButton
-                      color="danger"
-                      variant="ghost"
-                      cPopoverPlacement="bottom"
-                      [cPopover]="popoverHtml"
-                      [cPopoverTrigger]="'click'">
-                      <svg [cIcon]="icons.cilTrash" size="lg"></svg>
-                    </button>
-                    <ng-template #popoverHtml>
-                      <h3 class="popover-header">
-                        Confirm Delete
-                      </h3>
-                      <div class="popover-body">
-                        <p>Are you sure you want to delete this file? This action is permanent and cannot be reversed!</p>
-                        <div style="text-align: end">
-                          <c-button-group size="sm" style="text-align: end">
-                            <button cButton color="secondary">Cancel</button>
-                            <button cButton color="danger" (click)="deleteDocument(document)">Proceed</button>
-                          </c-button-group>
-                        </div>
-                      </div>
-                    </ng-template>
-                  </td>
+                  <th scope="col">File name</th>
+                  <th scope="col">Type</th>
+                  <th scope="col">Size</th>
+                  <th scope="col">Uploaded at</th>
+                  <th scope="col">Actions</th>
                 </tr>
-              }
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                @for (document of documents; track document.id) {
+                  <tr>
+                    <td>{{ document.fileName }}</td>
+                    <td>{{ mapDocumentTypeToText(document.type) }}</td>
+                    <td>{{ document.fileSize | filesize }}</td>
+                    <td>{{ document.createdAt | fhDate: true }}</td>
+                    <td>
+                      <button cButton
+                        color="dark"
+                        variant="ghost"
+                        aria-label="Download file"
+                        cPopover="Download file"
+                        cPopoverPlacement="left"
+                        [cPopoverTrigger]="'hover'"
+                        (click)="downloadFile(document)">
+                        <svg [cIcon]="icons.cilCloudDownload" size="lg" aria-hidden="true"></svg>
+                      </button>
+                      |
+                      <button cButton
+                        color="danger"
+                        variant="ghost"
+                        aria-label="Delete file"
+                        cPopoverPlacement="bottom"
+                        [cPopover]="popoverHtml"
+                        [cPopoverTrigger]="'click'"
+                        #deletePopover="cPopover">
+                        <svg [cIcon]="icons.cilTrash" size="lg" aria-hidden="true"></svg>
+                      </button>
+                      <ng-template #popoverHtml>
+                        <h3 class="popover-header">
+                          Confirm delete
+                        </h3>
+                        <div class="popover-body">
+                          <p>Are you sure you want to delete this file? This action is permanent and cannot be reversed.</p>
+                          <div class="popover-actions">
+                            <button cButton color="secondary" (click)="deletePopover.visible.set(false)">Cancel</button>
+                            <button cButton color="danger" (click)="deleteDocument(document); deletePopover.visible.set(false)">Delete</button>
+                          </div>
+                        </div>
+                      </ng-template>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
         }
       </c-container>
       <c-container>
         <c-header>
-          <h5>Comments</h5>
+          <h5 class="section-title">Comments</h5>
         </c-header>
         @if (!comments.length) {
-          <c-callout color="success">
-            No comments have been added to this issue.
+          <c-callout color="secondary" class="empty-state">
+            No comments have been added to this issue. Add a comment to start the conversation.
           </c-callout>
         }
         @if (comments.length) {
@@ -181,7 +194,7 @@
               <div class="comment">
                 <div class="comment-meta">
                   <span>{{ comment.authorName || 'Unknown' }}</span>
-                  <span>{{ comment.createdAt | date : 'MMM d, y h:mma' }}</span>
+                  <span>{{ comment.createdAt | fhDate: true }}</span>
                 </div>
                 <div class="comment-body">{{ comment.body }}</div>
               </div>
@@ -195,8 +208,8 @@
             </c-alert>
           }
           <div class="mb-3">
-            <label cLabel>Add a comment</label>
-            <textarea cFormControl
+            <label cLabel for="issue-comment">Add a comment</label>
+            <textarea id="issue-comment" cFormControl
               rows="3"
               name="issue-comment"
               [(ngModel)]="commentBody"></textarea>
@@ -206,55 +219,56 @@
             color="primary"
             [disabled]="isAddingComment || !commentBody.trim()"
             (click)="addComment()">
-            <svg [cIcon]="icons.cilNoteAdd"></svg>
-            Add Comment
+            <svg [cIcon]="icons.cilNoteAdd" aria-hidden="true"></svg>
+            Add comment
           </button>
         </form>
       </c-container>
       <c-container>
         <c-header>
-          <h5>Logs</h5>
+          <h5 class="section-title">Logs</h5>
         </c-header>
         @if (!logs.length) {
-          <c-callout color="success">
-            No logs have been entered for this issue.
+          <c-callout color="secondary" class="empty-state">
+            No status changes have been logged for this issue yet.
           </c-callout>
         }
         @if (logs.length) {
-          <table cTable [striped]="true">
-            <thead>
-              <tr>
-                <th scope="col">Previous Status</th>
-                <th scope="col">New Status</th>
-                <th scope="col">Logged At</th>
-                @if (!isTenant) {
-                  <th scope="col">Notes</th>
-                }
-              </tr>
-            </thead>
-            <tbody>
-              @for (log of logs; track log) {
+          <div class="table-responsive">
+            <table cTable [striped]="true">
+              <thead>
                 <tr>
-                  <td>{{ log.transitionedFrom ? mapIssueStatusToText(log.transitionedFrom) : 'N/A' }}</td>
-                  <td>{{ mapIssueStatusToText(log.transitionedTo) }}</td>
-                  <td>{{ log.loggedAt | date : 'MMM d, y h:mma' }}</td>
+                  <th scope="col">Previous status</th>
+                  <th scope="col">New status</th>
+                  <th scope="col">Logged at</th>
                   @if (!isTenant) {
-                    <td>{{ (log.notes || 'N/A') | truncate: 25 : { trailingString: '...' } }}</td>
+                    <th scope="col">Notes</th>
                   }
                 </tr>
-              }
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                @for (log of logs; track log.loggedAt) {
+                  <tr>
+                    <td>{{ log.transitionedFrom ? mapIssueStatusToText(log.transitionedFrom) : 'N/A' }}</td>
+                    <td>{{ mapIssueStatusToText(log.transitionedTo) }}</td>
+                    <td>{{ log.loggedAt | fhDate: true }}</td>
+                    @if (!isTenant) {
+                      <td>{{ (log.notes || 'N/A') | truncate: 25 : { trailingString: '...' } }}</td>
+                    }
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
         }
       </c-container>
     }
   }
 </div>
 
-
 <c-modal backdrop="static" [(visible)]="isNewDocModalVisible">
   <c-modal-header>
-    <h5 cModalTitle>Add Issue Document</h5>
+    <h5 cModalTitle>Add issue document</h5>
   </c-modal-header>
 
   <c-modal-body>
@@ -268,178 +282,249 @@
       </c-alert>
 
       <div class="mb-3">
-        <label cLabel>Document Type</label>
-        <select cSelect name="document-type" class="mb-3" [(ngModel)]="newDocPayload.type">
-          <option value="IssueEvidence">Issue Evidence</option>
+        <label cLabel for="issue-document-type">Document type</label>
+        <select id="issue-document-type" cSelect name="document-type" class="mb-3" [(ngModel)]="newDocPayload.type">
+          <option value="IssueEvidence">Issue evidence</option>
           @if (!isTenant) {
-            <option value="RefundProof">Refund Proof</option>
+            <option value="RefundProof">Refund proof</option>
           }
           <option value="Other">Other</option>
         </select>
       </div>
       <div class="mb-3">
-        <label cLabel>File</label>
-        <input cFormControl
+        <label cLabel for="issue-document-file">File</label>
+        <input id="issue-document-file" cFormControl
           type="file"
           name="document-file"
           accept=".pdf, .doc, .docx, .xls, .xlsx, .jpeg, .jpg, .png, .mp4, .hevc, .avi"
           (change)="documentSelected($event)"/>
+        <div cFormText>
+          We only support PDF, DOCX, JPG, PNG, MP4, HEVC, AVI and XLSX files.
+        </div>
+      </div>
+    </form>
+  </c-modal-body>
+
+  <c-modal-footer>
+    <button cButton
+      color="secondary"
+      [disabled]="isUploadingDoc"
+      (click)="dismissDocumentModal()">
+      Cancel
+    </button>
+    <button cButton color="primary"
+      [disabled]="isUploadingDoc"
+      (click)="uploadDocument()">
+      Upload document
+    </button>
+  </c-modal-footer>
+</c-modal>
+
+<c-modal backdrop="static" [(visible)]="isTransitionModalVisible">
+  <c-modal-header>
+    <h5 cModalTitle>{{ getTransitionButtonText() }}</h5>
+  </c-modal-header>
+
+  <c-modal-body>
+    <form cForm>
+      <c-alert
+        fade
+        dismissible
+        color="danger"
+        [(visible)]="hasError">
+        {{ errorMessage }}
+      </c-alert>
+
+      @if (issue?.status === 'Validated') {
+        <div class="mb-3">
+          <label cLabel for="issue-repairer-name">Repairer name</label>
+          <input id="issue-repairer-name" cFormControl
+            name="issue-repairer-name"
+            [(ngModel)]="transitionPayload.repairerName"/>
+        </div>
+        <div class="mb-3">
+          <label cLabel for="issue-repairer-phone">Repairer phone number</label>
+          <input id="issue-repairer-phone" cFormControl
+            name="issue-repairer-phone"
+            type="tel"
+            [(ngModel)]="transitionPayload.repairerPhoneNumber"/>
+        </div>
+        <div class="mb-3">
+          <label cLabel for="issue-scheduled-repair-date">Scheduled repair date</label>
+          <input id="issue-scheduled-repair-date" cFormControl
+            type="date"
+            name="issue-scheduled-repair-date"
+            [(ngModel)]="transitionPayload.scheduledRepairDate"/>
           <div cFormText>
-            <small>We only support PDF, DOCX, JPG, PNG, MP4, HEVC, AVI and XLSX files</small>
+            Optional. The date the repair is planned for.
           </div>
         </div>
-      </form>
-    </c-modal-body>
+        <div class="mb-3">
+          <label cLabel for="issue-scheduled-repair-start-time">Scheduled repair start time</label>
+          <input id="issue-scheduled-repair-start-time" cFormControl
+            type="time"
+            name="issue-scheduled-repair-start-time"
+            [(ngModel)]="transitionPayload.scheduledRepairStartTime"/>
+          <div cFormText>
+            Optional
+          </div>
+        </div>
+        <div class="mb-3">
+          <label cLabel for="issue-scheduled-repair-end-time">Scheduled repair end time</label>
+          <input id="issue-scheduled-repair-end-time" cFormControl
+            type="time"
+            name="issue-scheduled-repair-end-time"
+            [(ngModel)]="transitionPayload.scheduledRepairEndTime"/>
+          <div cFormText>
+            Optional
+          </div>
+        </div>
+      }
 
-    <c-modal-footer>
-      <button cButton
-        color="secondary"
-        [disabled]="isUploadingDoc"
-        (click)="dismissDocumentModal()">
-        Close
-      </button>
-      <button cButton color="success"
-        [disabled]="isUploadingDoc"
-        (click)="uploadDocument()">
-        Upload Document
-      </button>
-    </c-modal-footer>
-  </c-modal>
+      <div class="mb-3">
+        <label cLabel for="issue-transition-notes">Notes</label>
+        <textarea id="issue-transition-notes" cFormControl
+          rows="4"
+          name="issue-notes"
+          [(ngModel)]="transitionPayload.notes"></textarea>
+        <div cFormText>
+          Any details you'd like to associate with this status change
+        </div>
+      </div>
+    </form>
+  </c-modal-body>
 
-  <c-modal backdrop="static" [(visible)]="isTransitionModalVisible">
-    <c-modal-header>
-      <h5 cModalTitle>{{ getTransitionButtonText() }}</h5>
-    </c-modal-header>
+  <c-modal-footer>
+    <button cButton
+      color="secondary"
+      [disabled]="isTransitioning"
+      (click)="dismissTransitionModal()">
+      Cancel
+    </button>
+    <button cButton color="primary"
+      [disabled]="isTransitioning"
+      (click)="transitionIssue()">
+      {{ getTransitionButtonText() }}
+    </button>
+  </c-modal-footer>
+</c-modal>
 
-    <c-modal-body>
-      <form cForm>
-        <c-alert
-          fade
-          dismissible
-          color="danger"
-          [(visible)]="hasError">
-          {{ errorMessage }}
-        </c-alert>
+<c-modal backdrop="static" [(visible)]="isDuplicateModalVisible">
+  <c-modal-header>
+    <h5 cModalTitle>Mark as duplicate</h5>
+  </c-modal-header>
 
-        @if (issue?.status === 'Validated') {
-          <div class="mb-3">
-            <label cLabel>Repairer Name:</label>
-            <input cFormControl
-              name="issue-repairer-name"
-              [(ngModel)]="transitionPayload.repairerName"/>
-            </div>
-            <div class="mb-3">
-              <label cLabel>Repairer Phone Number:</label>
-              <input cFormControl
-                name="issue-repairer-name"
-                type="tel"
-                [(ngModel)]="transitionPayload.repairerPhoneNumber"/>
-              </div>
-            }
+  <c-modal-body>
+    <form cForm>
+      <c-alert
+        fade
+        dismissible
+        color="danger"
+        [(visible)]="hasError">
+        {{ errorMessage }}
+      </c-alert>
 
-            <div class="mb-3">
-              <label cLabel>Notes:</label>
-              <textarea cFormControl
-                rows="4"
-                name="issue-notes"
-              [(ngModel)]="transitionPayload.notes"></textarea>
-              <div cFormText>
-                <small>Any details you'd like to associate with this status change</small>
-              </div>
-            </div>
-          </form>
-        </c-modal-body>
+      <div class="mb-3">
+        <label cLabel for="issue-duplicate-notes">Notes</label>
+        <textarea id="issue-duplicate-notes" cFormControl
+          rows="4"
+          name="issue-notes"
+          [(ngModel)]="transitionPayload.notes"></textarea>
+        <div cFormText>
+          Any details you'd like to associate with this status change
+        </div>
+      </div>
+    </form>
+  </c-modal-body>
 
-        <c-modal-footer>
-          <button cButton
-            color="secondary"
-            [disabled]="isTransitioning"
-            (click)="dismissTransitionModal()">
-            Cancel
-          </button>
-          <button cButton color="success"
-            [disabled]="isTransitioning"
-            (click)="transitionIssue()">
-            Update Status
-          </button>
-        </c-modal-footer>
-      </c-modal>
+  <c-modal-footer>
+    <button cButton
+      color="secondary"
+      [disabled]="isTransitioning"
+      (click)="dismissDuplicateModal()">
+      Cancel
+    </button>
+    <button cButton color="primary"
+      [disabled]="isTransitioning"
+      (click)="markAsDuplicate()">
+      Mark as duplicate
+    </button>
+  </c-modal-footer>
+</c-modal>
 
-      <c-modal backdrop="static" [(visible)]="isDuplicateModalVisible">
-        <c-modal-header>
-          <h5 cModalTitle>Mark As Duplicate</h5>
-        </c-modal-header>
+<c-modal backdrop="static" [(visible)]="isPriorityModalVisible">
+  <c-modal-header>
+    <h5 cModalTitle>Change priority</h5>
+  </c-modal-header>
 
-        <c-modal-body>
-          <form cForm>
-            <c-alert
-              fade
-              dismissible
-              color="danger"
-              [(visible)]="hasError">
-              {{ errorMessage }}
-            </c-alert>
+  <c-modal-body>
+    <form cForm>
+      <c-alert
+        fade
+        dismissible
+        color="danger"
+        [(visible)]="hasError">
+        {{ errorMessage }}
+      </c-alert>
 
-            <div class="mb-3">
-              <label cLabel>Notes:</label>
-              <textarea cFormControl
-                rows="4"
-                name="issue-notes"
-              [(ngModel)]="transitionPayload.notes"></textarea>
-              <div cFormText>
-                <small>Any details you'd like to associate with this status change</small>
-              </div>
-            </div>
-          </form>
-        </c-modal-body>
+      <div class="mb-3">
+        <label cLabel for="issue-change-priority">Priority</label>
+        <select id="issue-change-priority" cSelect name="issue-priority" [(ngModel)]="selectedPriority">
+          @for (priority of issuePriorities; track priority) {
+            <option [value]="priority">{{ priority }}</option>
+          }
+        </select>
+      </div>
+    </form>
+  </c-modal-body>
 
-        <c-modal-footer>
-          <button cButton
-            color="secondary"
-            [disabled]="isTransitioning"
-            (click)="dismissDuplicateModal()">
-            Cancel
-          </button>
-          <button cButton color="success"
-            [disabled]="isTransitioning"
-            (click)="markAsDuplicate()">
-            Mark As Duplicate
-          </button>
-        </c-modal-footer>
-      </c-modal>
+  <c-modal-footer>
+    <button cButton
+      color="secondary"
+      [disabled]="isUpdatingPriority"
+      (click)="dismissPriorityModal()">
+      Cancel
+    </button>
+    <button cButton color="primary"
+      [disabled]="isUpdatingPriority"
+      (click)="updatePriority()">
+      Update priority
+    </button>
+  </c-modal-footer>
+</c-modal>
 
-      <c-modal backdrop="static" [(visible)]="isCloseModalVisible">
-        <c-modal-header>
-          <h5 cModalTitle>Confirm Issue Resolved</h5>
-        </c-modal-header>
+<c-modal backdrop="static" [(visible)]="isCloseModalVisible">
+  <c-modal-header>
+    <h5 cModalTitle>Confirm issue resolved</h5>
+  </c-modal-header>
 
-        <c-modal-body>
-          <form cForm>
-            <c-alert
-              fade
-              dismissible
-              color="danger"
-              [(visible)]="hasError">
-              {{ errorMessage }}
-            </c-alert>
+  <c-modal-body>
+    <form cForm>
+      <c-alert
+        fade
+        dismissible
+        color="danger"
+        [(visible)]="hasError">
+        {{ errorMessage }}
+      </c-alert>
 
-            <div class="mb-3">
-              You are closing this issue indicating that the problems described have been resolved to your satisfaction
-            </div>
-          </form>
-        </c-modal-body>
+      <div class="mb-3">
+        You are closing this issue to confirm that the problems described have been resolved to your satisfaction.
+      </div>
+    </form>
+  </c-modal-body>
 
-        <c-modal-footer>
-          <button cButton
-            color="secondary"
-            [disabled]="isTransitioning"
-            (click)="dismissCloseModal()">
-            Cancel
-          </button>
-          <button cButton color="success"
-            [disabled]="isTransitioning"
-            (click)="markAsClosed()">
-            Mark As Resolved
-          </button>
-        </c-modal-footer>
-      </c-modal>
+  <c-modal-footer>
+    <button cButton
+      color="secondary"
+      [disabled]="isTransitioning"
+      (click)="dismissCloseModal()">
+      Cancel
+    </button>
+    <button cButton color="primary"
+      [disabled]="isTransitioning"
+      (click)="markAsClosed()">
+      Mark as resolved
+    </button>
+  </c-modal-footer>
+</c-modal>

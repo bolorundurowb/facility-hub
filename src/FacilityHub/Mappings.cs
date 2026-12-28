@@ -46,8 +46,8 @@ public class Mappings : IRegister
                 vm.FacilityName = model.Facility?.Name;
 
                 vm.FilerTenantId = model.FiledBy?.Id;
-                vm.FilerUserId = model.FiledBy?.User?.Id;
-                vm.FilerName = model.FiledBy?.User?.FullName() ?? model.FiledBy?.Name;
+                vm.FilerUserId = model.Filer?.Id ?? model.FiledBy?.User?.Id;
+                vm.FilerName = model.Filer?.FullName() ?? model.FiledBy?.User?.FullName() ?? model.FiledBy?.Name;
             })
             .Compile();
     }

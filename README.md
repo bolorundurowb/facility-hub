@@ -18,7 +18,7 @@ Facility Hub is a free and open-source web application for managing facilities. 
 - **Facilities:** record the name, address and map location of each facility.
 - **People:** invite owners, managers and tenants by email address.
 - **Tenancies:** keep tenant contact details, tenancy periods and payment dates.
-- **Issues:** let tenants report problems, then follow each one through validation, repair and closure, with a log of every change and a comment thread for the tenant, owners and managers.
+- **Issues:** let tenants, owners and managers report problems with a priority and category, including on vacant facilities, then follow each one through validation, repair and closure, with a log of every change and a comment thread for the tenant, owners and managers. Emails tell the right people when an issue changes status.
 - **Documents:** attach files such as tenancy agreements and evidence of an issue.
 - **Dashboard:** see totals for the facilities and issues linked to your account.
 
@@ -29,8 +29,8 @@ Facility Hub is a free and open-source web application for managing facilities. 
 | API | ASP.NET Core and Entity Framework Core |
 | Web client | Angular and CoreUI |
 | Database | PostgreSQL with the PostGIS extension |
-| File storage | Cloudinary |
-| Email | Mailgun |
+| File storage | Cloudinary, local disk or S3-compatible storage |
+| Email | Mailgun, SMTP or log-only |
 | Error monitoring | Sentry (optional) |
 
 ## Getting started
@@ -68,12 +68,32 @@ Copy `src/FacilityHub/.env.example` to `src/FacilityHub/.env` and fill in the va
 | `SECRET` | Key used to sign login tokens. Use a random value of at least 32 characters. | |
 | `FRONTEND_URL` | Address of the web client, used for links in emails and as the allowed browser origin for API requests | `https://localhost:44485` |
 | `SERVICE_EMAIL` | Address that emails are sent from | `no-reply@example.com` |
-| `CLOUDINARY_URL` | Cloudinary account URL, used for document uploads | `cloudinary://<key>:<secret>@<cloud-name>` |
-| `MAILGUN_DOMAIN` | Mailgun sending domain | `mg.example.com` |
-| `MAILGUN_API_KEY` | Mailgun API key | |
+| `STORAGE_PROVIDER` | File storage provider: `cloudinary` (default), `local` or `s3` | `cloudinary` |
+| `CLOUDINARY_URL` | Cloudinary account URL. Required when storage is Cloudinary. | `cloudinary://<key>:<secret>@<cloud-name>` |
+| `LOCAL_STORAGE_PATH` | Directory for uploaded files. Required when storage is local. | `/var/lib/facility-hub/uploads` |
+| `S3_BUCKET` | Bucket name. Required when storage is S3. | `facility-hub` |
+| `S3_REGION` | S3 region. Defaults to `us-east-1`. | `us-east-1` |
+| `S3_ACCESS_KEY` | S3 access key. Required when storage is S3. | |
+| `S3_SECRET_KEY` | S3 secret key. Required when storage is S3. | |
+| `S3_SERVICE_URL` | Custom S3 endpoint for MinIO, Cloudflare R2, DigitalOcean Spaces or Backblaze B2. Leave empty for AWS. | `http://localhost:9000` |
+| `S3_FORCE_PATH_STYLE` | Use path-style S3 URLs. Defaults to true when `S3_SERVICE_URL` is set. | `true` |
+| `EMAIL_PROVIDER` | Email provider: `mailgun` (default), `smtp` or `log` | `mailgun` |
+| `MAILGUN_DOMAIN` | Mailgun sending domain. Required when email is Mailgun. | `mg.example.com` |
+| `MAILGUN_API_KEY` | Mailgun API key. Required when email is Mailgun. | |
+| `SMTP_HOST` | SMTP server host name. Required when email is SMTP. | `localhost` |
+| `SMTP_PORT` | SMTP server port. Defaults to `587`. | `587` |
+| `SMTP_USERNAME` | SMTP user name, if the server needs one | |
+| `SMTP_PASSWORD` | SMTP password, if the server needs one | |
+| `SMTP_USE_SSL` | Use TLS for SMTP. Defaults to `true`. | `true` |
 | `SENTRY_DSN` | Sentry project address. Leave it empty to turn Sentry off. | |
 
-You need real Cloudinary and Mailgun accounts only to upload documents and send emails. For other local work, use placeholder values in the same format.
+The application checks the settings for the active storage and email providers when it starts, and stops with a message if any required value is missing.
+
+Until storage is configured, document uploads fail. Until email is configured, invitation, password-reset and issue-status emails cannot be sent. For local evaluation you can set `STORAGE_PROVIDER=local` and `EMAIL_PROVIDER=log`. Log-only email writes each message to the application log instead of sending it.
+
+Existing deployments that already set `CLOUDINARY_URL`, `MAILGUN_DOMAIN` and `MAILGUN_API_KEY` keep using Cloudinary and Mailgun.
+
+See [SELF_HOSTING.md](SELF_HOSTING.md) for the provider settings in one place.
 
 ### 4. Run the application
 

@@ -1,55 +1,91 @@
 <div>
   <c-header>
-    <h3>Issues</h3>
+    <h3 class="page-title">Issues</h3>
   </c-header>
 
   @if (isLoading) {
-    <div  class="loading">
+    <div class="loading">
       <c-spinner color="primary" variant="grow"></c-spinner>
     </div>
   }
 
-  @if (!isLoading) {
+  @if (!isLoading && loadError) {
+    <c-callout color="danger" class="page-error">
+      <p>{{ loadError }}</p>
+      <button cButton color="primary" (click)="load()">Try again</button>
+    </c-callout>
+  }
+
+  @if (!isLoading && !loadError) {
     @if (!issues.length) {
-      <c-callout color="success">
-        Great! You do not have any reported issues
+      <c-callout color="secondary" class="empty-state">
+        You do not have any reported issues.
       </c-callout>
     }
     <c-callout color="secondary">
-      <svg [cIcon]="icons.cilLightbulb"></svg> &nbsp;
-      If you are tenant and would like to file a report. You can do that from the facility details page
+      <svg [cIcon]="icons.cilLightbulb" aria-hidden="true"></svg>
+      To report an issue, open the facility and select Report issue.
     </c-callout>
     @if (issues.length) {
-      <table cTable [striped]="true">
-        <thead>
-          <tr>
-            <th scope="col">Code</th>
-            <th scope="col">Occurred At</th>
-            <th scope="col">Facility</th>
-            <th scope="col">Location</th>
-            <th scope="col">Status</th>
-            <th scope="col">Reported By</th>
-            <th scope="col">Reported At</th>
-          </tr>
-        </thead>
-        <tbody>
-          @for (issue of issues; track issue) {
-            <tr class="issue-table-row" (click)="goToDetails(issue)">
-              <th scope="row">{{ issue.code }}</th>
-              <td>{{ issue.occurredAt | date : 'MMM d, y h:mma' }}</td>
-              <td>{{ issue.facilityName }}</td>
-              <td>{{ issue.location | truncate: 25 : { trailingString: '...' } }}</td>
-              <td>
-                <c-badge [color]="getIssueColour(issue.status)">
-                  {{ mapIssueStatusToText(issue.status).toUpperCase() }}
-                </c-badge>
-              </td>
-              <td>{{ issue.filerName || 'N/A' }}</td>
-              <td>{{ issue.filedAt | date : 'MMM d, y h:mma' }}</td>
+      <div class="desktop-table table-responsive">
+        <table cTable [striped]="true">
+          <thead>
+            <tr>
+              <th scope="col">Code</th>
+              <th scope="col">Occurred at</th>
+              <th scope="col">Facility</th>
+              <th scope="col">Location</th>
+              <th scope="col">Category</th>
+              <th scope="col">Priority</th>
+              <th scope="col">Status</th>
+              <th scope="col">Reported by</th>
+              <th scope="col">Reported at</th>
             </tr>
-          }
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            @for (issue of issues; track issue.id) {
+              <tr>
+                <th scope="row">
+                  <a class="issue-code-link" [routerLink]="['/dashboard/issues', issue.id]">{{ issue.code }}</a>
+                </th>
+                <td>{{ issue.occurredAt | fhDate: true }}</td>
+                <td>{{ issue.facilityName }}</td>
+                <td>{{ issue.location | truncate: 25 : { trailingString: '...' } }}</td>
+                <td>{{ mapIssueCategoryToText(issue.category) }}</td>
+                <td>
+                  <c-badge [color]="mapIssuePriorityToColour(issue.priority)">
+                    {{ issue.priority }}
+                  </c-badge>
+                </td>
+                <td>
+                  <span class="status-badge" [ngClass]="getIssueBadgeClass(issue.status)">
+                    {{ mapIssueStatusToText(issue.status) }}
+                  </span>
+                </td>
+                <td>{{ issue.filerName || 'N/A' }}</td>
+                <td>{{ issue.filedAt | fhDate: true }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+
+      <div class="mobile-cards issue-cards">
+        @for (issue of issues; track issue.id) {
+          <a class="issue-card" [routerLink]="['/dashboard/issues', issue.id]">
+            <div class="issue-card-header">
+              <strong>{{ issue.code }}</strong>
+              <span class="status-badge" [ngClass]="getIssueBadgeClass(issue.status)">
+                {{ mapIssueStatusToText(issue.status) }}
+              </span>
+            </div>
+            <p class="issue-card-meta">{{ issue.facilityName }}</p>
+            <p class="issue-card-meta">{{ issue.location }}</p>
+            <p class="issue-card-meta">{{ mapIssueCategoryToText(issue.category) }} · {{ issue.priority }}</p>
+            <p class="issue-card-meta">Occurred {{ issue.occurredAt | fhDate: true }}</p>
+          </a>
+        }
+      </div>
     }
   }
 </div>

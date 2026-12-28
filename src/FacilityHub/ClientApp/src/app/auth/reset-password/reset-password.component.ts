@@ -2,6 +2,7 @@ import { Component, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { Title } from '@angular/platform-browser';
 import { AuthService, NotificationService } from '../../services';
 import { ActivatedRoute, Router } from '@angular/router';
+import { getPasswordChecks, passwordHelpText, passwordMeetsRules, PasswordChecks } from '../../utils';
 
 interface ResetPasswordPayload {
   userId?: string;
@@ -18,7 +19,7 @@ interface ResetPasswordPayload {
     standalone: false
 })
 export class ResetPasswordComponent implements OnInit {
-  passwordRegex = /^(?=.*[A-Z])(?=.*\d)(?=.*[^a-zA-Z\d\s]).{8,}$/;
+  passwordHelpText = passwordHelpText;
 
   isBusy = false;
   hasError = false;
@@ -27,11 +28,14 @@ export class ResetPasswordComponent implements OnInit {
 
   constructor(title: Title, private authService: AuthService, private router: Router,
               private notificationService: NotificationService, private route: ActivatedRoute) {
-    title.setTitle('Forgot Password | Facility Hub');
+    title.setTitle('Reset password | Facility Hub');
+  }
+
+  get passwordChecks(): PasswordChecks {
+    return getPasswordChecks(this.payload.password);
   }
 
   ngOnInit() {
-    console.log(this.route.snapshot.queryParams);
     this.payload.userId = this.route.snapshot.queryParams['user-ref'];
     this.payload.resetCode = this.route.snapshot.queryParams['reset-code'];
   }
@@ -45,8 +49,8 @@ export class ResetPasswordComponent implements OnInit {
       if (!hasError) {
         await this.authService.resetPassword(this.payload);
 
-        this.notificationService.showSuccess('Your password has been reset successfully! You can proceed to log in.');
-        this.notificationService.show('You will be auto-redirected in 3 seconds');
+        this.notificationService.showSuccess('Your password has been reset successfully. You can proceed to sign in.');
+        this.notificationService.show('You will be redirected in 3 seconds');
 
         this.payload = {};
         setTimeout(async () => {
@@ -72,8 +76,8 @@ export class ResetPasswordComponent implements OnInit {
       message = 'A password is required';
     } else if (!this.payload.confirmPassword) {
       message = 'A password confirmation is required';
-    } else if (!this.passwordRegex.test(this.payload.password)) {
-      message = 'A password must be at least 8 chars long with a capital letter, number and special char';
+    } else if (!passwordMeetsRules(this.payload.password)) {
+      message = passwordHelpText;
     } else if (this.payload.password !== this.payload.confirmPassword) {
       message = 'Password and confirmation do not match';
     }

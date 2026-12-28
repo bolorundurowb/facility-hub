@@ -1,24 +1,16 @@
 .user-action-row {
-  margin-top: 1rem;
-  margin-bottom: 0.5rem;
-  text-align: end;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--fh-space-2);
+  margin-top: var(--fh-space-3);
+  margin-bottom: var(--fh-space-2);
+  justify-content: flex-end;
 }
 
 .profile-details {
-  .id {
-    font-size: 0.8rem;
-    margin-top: 1rem;
-    font-weight: bold;
-    color: gray;
-
-    span {
-      font-weight: normal;
-    }
-  }
-
   .entry {
-    font-size: 1rem;
-    margin-top: 0.5rem;
+    font-size: var(--fh-font-size-body);
+    margin-top: var(--fh-space-2);
     font-weight: bold;
 
     span {

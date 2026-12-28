@@ -27,31 +27,46 @@ public class Issue : Entity
 
     public IssueStatus Status { get; private set; }
 
+    public IssuePriority Priority { get; private set; }
+
+    public IssueCategory Category { get; private set; }
+
     public List<Document> Documents { get; set; } = [];
 
     public List<IssueLogEntry> Log { get; private set; } = [];
 
     public List<IssueComment> Comments { get; private set; } = [];
 
-    public Tenant FiledBy { get; private set; }
+    public Tenant? FiledBy { get; private set; }
+
+    public User? Filer { get; private set; }
 
     public DateTimeOffset FiledAt { get; private set; }
 
     public ContactInformation? Repairer { get; private set; }
 
+    public DateOnly? ScheduledRepairDate { get; private set; }
+
+    public TimeOnly? ScheduledRepairStartTime { get; private set; }
+
+    public TimeOnly? ScheduledRepairEndTime { get; private set; }
+
 #pragma warning disable CS8618
     private Issue() { }
 #pragma warning restore CS8618
 
-    public Issue(Facility facility, DateTimeOffset occurredAt, string description, string location,
-        string? remedialAction)
+    public Issue(Facility facility, User filer, DateTimeOffset occurredAt, string description, string location,
+        string? remedialAction, IssuePriority priority, IssueCategory category)
     {
         Facility = facility;
         OccurredAt = occurredAt;
         Description = description;
         Location = location;
         RemedialAction = remedialAction;
-        FiledBy = facility.Tenant!;
+        Priority = priority;
+        Category = category;
+        FiledBy = facility.Tenant;
+        Filer = filer;
 
         Status = IssueStatus.Filed;
         FiledAt = DateTimeOffset.Now;
@@ -70,6 +85,8 @@ public class Issue : Entity
         return comment;
     }
 
+    public void ChangePriority(IssuePriority priority) => Priority = priority;
+
     public bool CanValidate() => Status is IssueStatus.Filed;
 
     public void Validate(User manager, string? notes)
@@ -82,13 +99,18 @@ public class Issue : Entity
 
     public bool CanScheduleRepair() => Status is IssueStatus.Validated;
 
-    public void ScheduleRepair(User manager, string? notes, string? repairerName, string repairerPhoneNumber)
+    public void ScheduleRepair(User manager, string? notes, string? repairerName, string repairerPhoneNumber,
+        DateOnly? scheduledRepairDate = null, TimeOnly? scheduledRepairStartTime = null,
+        TimeOnly? scheduledRepairEndTime = null)
     {
         if (!CanScheduleRepair())
             throw new InvalidOperationException("Only validated issues can be scheduled for repair");
 
         TransitionToStatus(manager, IssueStatus.RepairScheduled, notes);
         Repairer = new ContactInformation(repairerName, repairerPhoneNumber);
+        ScheduledRepairDate = scheduledRepairDate;
+        ScheduledRepairStartTime = scheduledRepairStartTime;
+        ScheduledRepairEndTime = scheduledRepairEndTime;
     }
 
     public bool CanMarkAsDuplicate() => Status is IssueStatus.Filed;
@@ -106,12 +128,20 @@ public class Issue : Entity
     public void MarkRepaired(User manager, string? notes) =>
         TransitionToStatus(manager, IssueStatus.Repaired, notes);
 
-    public bool CanClose(User tenantUser) => Status is IssueStatus.Repaired && tenantUser.Id == FiledBy.User?.Id;
+    public bool CanClose(User user) =>
+        Status is IssueStatus.Repaired
+        && (user.Id == FiledBy?.User?.Id
+            // A vacant facility has no tenant to confirm the repair, so an owner or manager may close it.
+            || (FiledBy is null && IsOwnerOrManager(user)));
 
-    public void Close(User tenantUser) =>
-        TransitionToStatus(tenantUser, IssueStatus.Closed, null);
+    public void Close(User user) =>
+        TransitionToStatus(user, IssueStatus.Closed, null);
 
     #region Private Helpers
+
+    private bool IsOwnerOrManager(User user) =>
+        Facility.Owners?.Any(x => x.Id == user.Id) == true
+        || Facility.Managers?.Any(x => x.Id == user.Id) == true;
 
     private void TransitionToStatus(User manager, IssueStatus transitionTo, string? notes)
     {

@@ -2,10 +2,11 @@ import { Component, ChangeDetectionStrategy } from '@angular/core';
 import { Title } from '@angular/platform-browser';
 import { Router } from '@angular/router';
 import { AuthService } from '../services';
+import { getUserDisplayName } from '../utils';
 import {
   cilChartLine,
   cilExitToApp,
-   cilUser,
+  cilUser,
 } from '@coreui/icons';
 
 @Component({
@@ -14,7 +15,7 @@ import {
     <c-navbar colorScheme="light" expand="lg" class="bg-dark">
       <c-container fluid>
         <a cNavbarBrand routerLink="/">
-          <img class="brand-logo" src="/assets/logo/white-transparent.svg" style="margin-top: -1rem; margin-bottom: -1rem;"/>
+          <img class="brand-logo public-logo" src="/assets/logo/white-transparent.svg" alt="Facility Hub"/>
           <span class="align-middle ms-2 text-light">Facility Hub</span>
         </a>
         <c-navbar-nav class="d-flex">
@@ -25,13 +26,13 @@ import {
                   cButton
                   color="light"
                   (click)="goToLogin()">
-                  Log In
+                  Sign in
                 </button>
                 <button
                   cButton
                   color="primary"
                   (click)="goToRegister()">
-                  Get Started
+                  Get started
                 </button>
               </div>
             </c-nav-item>
@@ -39,14 +40,14 @@ import {
           @if (isLoggedIn) {
             <c-dropdown variant="nav-item" [popper]="false">
               <a cDropdownToggle cNavLink class="text-light">
-                {{ user.firstName }} {{ user.lastName }}
+                {{ displayName }}
               </a>
               <ul cDropdownMenu>
                 <li>
                   <button
                     cDropdownItem
                     (click)="goToDashboard()">
-                    <svg [cIcon]="icons.cilChartLine" size="sm"></svg> &nbsp;
+                    <svg [cIcon]="icons.cilChartLine" size="sm" aria-hidden="true"></svg>
                     Dashboard
                   </button>
                 </li>
@@ -54,16 +55,16 @@ import {
                   <button
                     cDropdownItem
                     (click)="goToProfile()">
-                    <svg [cIcon]="icons.cilUser" size="sm"></svg> &nbsp;
+                    <svg [cIcon]="icons.cilUser" size="sm" aria-hidden="true"></svg>
                     Profile
                   </button>
                 </li>
                 <li>
                   <button
                     cDropdownItem
-                    (click)="logOut()">
-                    <svg [cIcon]="icons.cilExitToApp" size="sm"></svg> &nbsp;
-                    Log Out
+                    (click)="signOut()">
+                    <svg [cIcon]="icons.cilExitToApp" size="sm" aria-hidden="true"></svg>
+                    Sign out
                   </button>
                 </li>
               </ul>
@@ -72,8 +73,14 @@ import {
         </c-navbar-nav>
       </c-container>
     </c-navbar>
-    
+
     <router-outlet></router-outlet>
+    `,
+    styles: `
+    .public-logo {
+      margin-top: -1rem;
+      margin-bottom: -1rem;
+    }
     `,
     changeDetection: ChangeDetectionStrategy.Eager,
     standalone: false
@@ -81,13 +88,15 @@ import {
 export class PublicComponent {
   isLoggedIn = false;
   user: any;
-  icons = { cilChartLine, cilUser, cilExitToApp  };
+  displayName = '';
+  icons = { cilChartLine, cilUser, cilExitToApp };
 
   constructor(title: Title, private router: Router, private authService: AuthService) {
     title.setTitle('Home | Facility Hub');
 
     this.isLoggedIn = authService.isLoggedIn();
     this.user = authService.getUser();
+    this.displayName = getUserDisplayName(this.user) || 'Account';
   }
 
   async goToLogin() {
@@ -106,7 +115,7 @@ export class PublicComponent {
     await this.router.navigate([ 'dashboard', 'profile' ]);
   }
 
-  logOut() {
+  signOut() {
     this.authService.logout();
     location.reload();
   }

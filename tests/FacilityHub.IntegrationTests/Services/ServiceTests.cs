@@ -2,6 +2,7 @@ using FacilityHub.Enums;
 using FacilityHub.IntegrationTests.Infrastructure;
 using FacilityHub.Models.Data;
 using FacilityHub.Models.DTOs;
+using FacilityHub.Models.Request;
 using FacilityHub.Services.Interfaces;
 using Microsoft.EntityFrameworkCore;
 
@@ -87,13 +88,13 @@ public class ServiceTests(ApiFixture api) : IntegrationTest(api)
             .UploadAsync($"/api/facilities/{scenario.FacilityId}/documents", "lease.pdf").JsonAsync(201);
 
         var facility = await WithService((IFacilityService x) => x.FindById(userId, scenario.FacilityId));
-        var facilities = await WithService((IFacilityService x) => x.GetAll(userId));
+        var facilities = await WithService((IFacilityService x) => x.GetAll(userId, new FacilityListReq()));
         var documents = await WithService((IFacilityService x) => x.GetAllDocuments(userId, scenario.FacilityId));
         var found = await WithService((IFacilityService x) =>
             x.FindDocument(userId, scenario.FacilityId, document.Id()));
 
         (facility is not null).Must().Be(canFind);
-        facilities.Any(x => x.Id == scenario.FacilityId).Must().Be(canFind);
+        facilities.Items.Any(x => x.Id == scenario.FacilityId).Must().Be(canFind);
         (documents.Count == 1).Must().Be(canReadDocuments);
         (found is not null).Must().Be(canReadDocuments);
     }
@@ -128,7 +129,8 @@ public class ServiceTests(ApiFixture api) : IntegrationTest(api)
             .StatusAsync(201);
 
         (await WithService((IIssueService x) => x.FindById(userId, issueId)) is not null).Must().Be(hasAccess);
-        ((await WithService((IIssueService x) => x.GetAll(userId))).Count == 1).Must().Be(hasAccess);
+        ((await WithService((IIssueService x) => x.GetAll(userId, new IssueListReq()))).Items.Count == 1).Must()
+            .Be(hasAccess);
         ((await WithService((IIssueService x) => x.GetAllForFacility(userId, scenario.FacilityId))).Count == 1)
             .Must().Be(hasAccess);
         ((await WithService((IIssueService x) => x.GetLogs(userId, issueId))).Count == 1).Must().Be(hasAccess);
@@ -147,7 +149,8 @@ public class ServiceTests(ApiFixture api) : IntegrationTest(api)
         var issueId = await ReportIssueAsync(manager, facilityId);
 
         (await WithService((IIssueService x) => x.FindById(manager.Id, issueId))).VerifyNullable().NotBeNull();
-        ((await WithService((IIssueService x) => x.GetAll(manager.Id))).Count == 1).Must().BeTrue();
+        ((await WithService((IIssueService x) => x.GetAll(manager.Id, new IssueListReq()))).Items.Count == 1).Must()
+            .BeTrue();
         ((await WithService((IIssueService x) => x.GetAllForFacility(manager.Id, facilityId))).Count == 1).Must()
             .BeTrue();
     }

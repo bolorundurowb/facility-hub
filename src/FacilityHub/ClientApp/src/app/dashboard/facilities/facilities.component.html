@@ -24,9 +24,36 @@
           New facility
         </button>
       </div>
-      @if (!facilities.length) {
+
+      <form cForm class="filter-row" (ngSubmit)="applyFilters()">
+        <div class="filter-field">
+          <label cLabel for="facility-search">Search</label>
+          <input cFormControl id="facility-search" name="search" [(ngModel)]="search"
+            placeholder="Name or address">
+        </div>
+        <div class="filter-field">
+          <label cLabel for="facility-role">Role</label>
+          <select cSelect id="facility-role" name="role" [(ngModel)]="role">
+            <option value="">All roles</option>
+            <option value="rented">Rented</option>
+            <option value="owned">Owned</option>
+            <option value="managed">Managed</option>
+          </select>
+        </div>
+        <div class="filter-actions">
+          <button cButton type="submit" color="primary">Search</button>
+          <button cButton type="button" color="secondary" variant="outline" (click)="clearFilters()">Clear</button>
+        </div>
+      </form>
+
+      @if (!facilities.length && !hasFilters) {
         <c-callout color="secondary" class="empty-state">
           You have not created or been added to any facilities. Create a facility to get started.
+        </c-callout>
+      }
+      @if (!facilities.length && hasFilters) {
+        <c-callout color="secondary" class="empty-state">
+          No facilities match your search.
         </c-callout>
       }
       @if (facilities.length) {
@@ -61,6 +88,18 @@
             </c-col>
           }
         </c-row>
+      }
+
+      @if (totalCount > pageSize) {
+        <div class="pagination-row">
+          <button cButton color="secondary" variant="outline" [disabled]="page <= 1" (click)="goToPage(page - 1)">
+            Previous
+          </button>
+          <span>Page {{ page }} of {{ pageCount }} ({{ totalCount }} facilities)</span>
+          <button cButton color="secondary" variant="outline" [disabled]="page >= pageCount" (click)="goToPage(page + 1)">
+            Next
+          </button>
+        </div>
       }
     }
   </c-container>

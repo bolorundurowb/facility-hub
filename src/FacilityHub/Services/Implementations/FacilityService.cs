@@ -3,6 +3,7 @@ using FacilityHub.Enums;
 using FacilityHub.Extensions;
 using FacilityHub.Models.Data;
 using FacilityHub.Models.DTOs;
+using FacilityHub.Models.Request;
 using FacilityHub.Services.Interfaces;
 using Microsoft.EntityFrameworkCore;
 
@@ -10,17 +11,42 @@ namespace FacilityHub.Services.Implementations;
 
 public class FacilityService(FacilityHubDbContext dbContext, IMediaHandlerService mediaHandlerService) : IFacilityService
 {
-    public Task<List<Facility>> GetAll(Guid userId)
+    public async Task<PagedResult<Facility>> GetAll(Guid userId, FacilityListReq query)
     {
-        return dbContext.Facilities
+        var facilities = dbContext.Facilities
             .AsNoTracking()
             .Where(x => !x.IsArchived)
             .Where(x =>
                 x.Tenant!.User!.Id == userId
                 || x.Owners.Any(y => y.Id == userId)
                 || x.Managers.Any(y => y.Id == userId)
-            )
+            );
+
+        facilities = query.Role switch
+        {
+            FacilityRole.Rented => facilities.Where(x => x.Tenant!.User!.Id == userId),
+            FacilityRole.Owned => facilities.Where(x => x.Owners.Any(y => y.Id == userId)),
+            FacilityRole.Managed => facilities.Where(x => x.Managers.Any(y => y.Id == userId)),
+            _ => facilities
+        };
+
+        if (!string.IsNullOrWhiteSpace(query.Search))
+        {
+            var pattern = SearchPattern.Contains(query.Search);
+            facilities = facilities.Where(x =>
+                EF.Functions.ILike(x.Name, pattern, "\\")
+                || EF.Functions.ILike(x.Address, pattern, "\\"));
+        }
+
+        var totalCount = await facilities.CountAsync();
+        var items = await facilities
+            .OrderBy(x => x.Name)
+            .ThenBy(x => x.Id)
+            .Skip((query.Page - 1) * query.PageSize)
+            .Take(query.PageSize)
             .ToListAsync();
+
+        return new PagedResult<Facility>(items, totalCount);
     }
 
     public Task<Facility?> FindById(Guid userId, Guid facilityId)

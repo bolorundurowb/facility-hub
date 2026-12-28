@@ -89,6 +89,31 @@ public class FacilityValidatorTests
     }
 
     [Fact]
+    public void FacilityListAcceptsTheDefaultPagingValues() =>
+        new FacilityListReqValidator().TestValidate(new FacilityListReq()).ShouldNotHaveAnyValidationErrors();
+
+    [Theory]
+    [InlineData(0, 10)]
+    [InlineData(1, 0)]
+    [InlineData(1, 101)]
+    public void FacilityListRejectsPagingOutsideTheAllowedRange(int page, int pageSize)
+    {
+        var result = new FacilityListReqValidator()
+            .TestValidate(new FacilityListReq { Page = page, PageSize = pageSize });
+
+        result.Errors.Must().NotBeEmpty();
+    }
+
+    [Fact]
+    public void FacilityListRejectsAnUnknownRole()
+    {
+        new FacilityListReqValidator()
+            .TestValidate(new FacilityListReq { Role = (FacilityHub.Enums.FacilityRole)99 })
+            .ShouldHaveValidationErrorFor(x => x.Role)
+            .WithErrorMessage("Role must be rented, owned or managed");
+    }
+
+    [Fact]
     public void HandlingAnInvitationRequiresAClaimToken()
     {
         var validator = new InvitationHandlingReqValidator();

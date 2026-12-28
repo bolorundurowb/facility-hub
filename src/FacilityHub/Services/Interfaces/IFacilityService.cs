@@ -1,12 +1,13 @@
 ﻿using FacilityHub.Enums;
 using FacilityHub.Models.Data;
 using FacilityHub.Models.DTOs;
+using FacilityHub.Models.Request;
 
 namespace FacilityHub.Services.Interfaces;
 
 public interface IFacilityService
 {
-    Task<List<Facility>> GetAll(Guid userId);
+    Task<PagedResult<Facility>> GetAll(Guid userId, FacilityListReq query);
 
     Task<Facility?> FindById(Guid userId, Guid facilityId);
 

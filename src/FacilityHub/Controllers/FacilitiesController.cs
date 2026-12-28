@@ -19,13 +19,17 @@ public class FacilitiesController(
     : ApiController(mapper)
 {
     [HttpGet("")]
-    [ProducesResponseType(typeof(List<FacilitySummaryDto>), 200)]
-    public async Task<IActionResult> GetAll()
+    [ProducesResponseType(typeof(PagedRes<FacilitySummaryDto>), 200)]
+    public async Task<IActionResult> GetAll([FromQuery] FacilityListReq req)
     {
         var userId = User.GetCallerId();
-        var facilities = await facilityService.GetAll(userId);
+        var facilities = await facilityService.GetAll(userId, req);
 
-        return Ok(Mapper.Map<List<FacilitySummaryDto>>(facilities));
+        return Ok(new PagedRes<FacilitySummaryDto>(
+            Mapper.Map<List<FacilitySummaryDto>>(facilities.Items),
+            req.Page,
+            req.PageSize,
+            facilities.TotalCount));
     }
 
     [HttpPost("")]

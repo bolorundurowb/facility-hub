@@ -25,7 +25,8 @@ public class FacilityTests(ApiFixture api) : IntegrationTest(api)
         loaded.GetProperty("isTenant").GetBoolean().Must().BeFalse();
 
         var all = await manager.GetAsync("/api/facilities").JsonAsync(200);
-        all.Ids().Must().BeSequenceEqual([created.Id()]);
+        all.ItemIds().Must().BeSequenceEqual([created.Id()]);
+        all.GetProperty("totalCount").GetInt32().Must().Be(1);
     }
 
     [Fact]
@@ -61,7 +62,7 @@ public class FacilityTests(ApiFixture api) : IntegrationTest(api)
 
         facility.GetProperty("isTenant").GetBoolean().Must().Be(isTenant);
         facility.GetProperty("tenant").Text("name").Must().Be("Tara Tenant");
-        all.Ids().Must().BeSequenceEqual([scenario.FacilityId]);
+        all.ItemIds().Must().BeSequenceEqual([scenario.FacilityId]);
     }
 
     [Fact]
@@ -73,7 +74,7 @@ public class FacilityTests(ApiFixture api) : IntegrationTest(api)
         await ReportIssueAsync(scenario.Tenant, scenario.FacilityId);
         var path = $"/api/facilities/{scenario.FacilityId}";
 
-        (await scenario.Stranger.GetAsync("/api/facilities").JsonAsync(200)).Ids().Must().BeEmpty();
+        (await scenario.Stranger.GetAsync("/api/facilities").JsonAsync(200)).ItemIds().Must().BeEmpty();
         await scenario.Stranger.GetAsync(path).MessageAsync(404, "Facility not found");
         await scenario.Stranger.UploadAsync($"{path}/documents", "lease.pdf").MessageAsync(404, "Facility not found");
         // The list endpoints return an empty list rather than an error.

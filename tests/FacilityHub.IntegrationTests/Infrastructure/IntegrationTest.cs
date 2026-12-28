@@ -91,7 +91,8 @@ public abstract class IntegrationTest(ApiFixture api)
         occurredAt = new DateTimeOffset(2024, 3, 1, 9, 30, 0, TimeSpan.FromHours(1)),
         description = "The tap leaks",
         location = "Kitchen",
-        remedialAction = "Closed the valve"
+        remedialAction = "Closed the valve",
+        category = "Plumbing"
     };
 
     protected async Task<Scenario> CreateScenarioAsync()

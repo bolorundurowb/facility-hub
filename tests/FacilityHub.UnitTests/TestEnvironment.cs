@@ -17,5 +17,6 @@ internal static class TestEnvironment
         Environment.SetEnvironmentVariable("SERVICE_EMAIL", ServiceEmail);
         Environment.SetEnvironmentVariable("MAILGUN_DOMAIN", "mailgun.invalid");
         Environment.SetEnvironmentVariable("MAILGUN_API_KEY", "not-a-real-key");
+        Environment.SetEnvironmentVariable("CLOUDINARY_URL", "cloudinary://test:test@test");
     }
 }

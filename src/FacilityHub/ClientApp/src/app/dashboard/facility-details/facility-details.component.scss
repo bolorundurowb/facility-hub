@@ -1,14 +1,14 @@
 .facility-name {
-  margin-top: 1rem;
+  margin-top: var(--fh-space-3);
   font-weight: bold;
-  font-size: 1.5rem;
+  font-size: var(--fh-font-size-page-title);
 }
 
 .facility-address {
-  margin-top: 0.5rem;
-  margin-bottom: 1rem;
+  margin-top: var(--fh-space-2);
+  margin-bottom: var(--fh-space-3);
   font-style: italic;
-  color: gray;
+  color: var(--fh-colour-text-muted);
 }
 
 .facility-image {
@@ -22,7 +22,7 @@
   align-items: center;
 
   button {
-    margin-right: 1rem;
+    margin-right: var(--fh-space-3);
   }
 }
 
@@ -55,25 +55,35 @@
 }
 
 .tenant {
-  font-size: 0.9rem;
+  font-size: var(--fh-font-size-help);
 
   header {
-    font-size: 1.1rem;
+    font-size: var(--fh-font-size-section-title);
     font-weight: bold;
   }
 
   div {
     font-weight: bold;
-    margin-top: 0.3rem;
-    margin-bottom: 0.3rem;
-    margin-left: 0.5rem;
+    margin-top: var(--fh-space-1);
+    margin-bottom: var(--fh-space-1);
+    margin-left: var(--fh-space-2);
 
     span {
       font-weight: normal;
     }
 
     &:last-child {
-      margin-bottom: 1.2rem;
+      margin-bottom: var(--fh-space-4);
     }
   }
+}
+
+.tenant-action {
+  margin-top: var(--fh-space-4);
+}
+
+.popover-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--fh-space-2);
 }

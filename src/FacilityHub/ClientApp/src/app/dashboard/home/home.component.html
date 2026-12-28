@@ -1,10 +1,14 @@
 <div>
   <c-header>
-    <h3>Dashboard</h3>
+    <h3 class="page-title">Dashboard</h3>
   </c-header>
 
   <div class="welcome">
-    Welcome, <span>{{ userName }}</span>
+    @if (userName) {
+      Welcome, <span>{{ userName }}</span>
+    } @else {
+      Welcome
+    }
   </div>
 
   <c-container>
@@ -14,50 +18,24 @@
       </div>
     }
 
-    @if (!isLoading) {
-      <c-row style="margin-top: 1.5rem;">
-        <c-col [xs]="12" [sm]="12" [md]="6" [lg]="4" [xl]="4">
-          <fh-widget
-            colour="#cce5f7"
-            title="Facilities You Own"
-            [value]="stats.facilitiesOwned"
-          ></fh-widget>
-        </c-col>
-        <c-col [xs]="12" [sm]="12" [md]="6" [lg]="4" [xl]="4">
-          <fh-widget
-            colour="#dcefd2"
-            title="Facilities You Rent"
-            [value]="stats.facilitiesRented"
-          ></fh-widget>
-        </c-col>
-        <c-col [xs]="12" [sm]="12" [md]="6" [lg]="4" [xl]="4">
-          <fh-widget
-            colour="#ecaa9a"
-            title="Facilities You Manage"
-            [value]="stats.facilitiesManaged"
-          ></fh-widget>
-        </c-col>
-        <c-col [xs]="12" [sm]="12" [md]="6" [lg]="4" [xl]="4">
-          <fh-widget
-            colour="#c2b3e6"
-            title="Issues You Reported"
-            [value]="stats.issuesFiled"
-          ></fh-widget>
-        </c-col>
-        <c-col [xs]="12" [sm]="12" [md]="6" [lg]="4" [xl]="4">
-          <fh-widget
-            colour="#b8cccc"
-            title="Issues You Manage"
-            [value]="stats.issuesManaged"
-          ></fh-widget>
-        </c-col>
-        <c-col [xs]="12" [sm]="12" [md]="6" [lg]="4" [xl]="4">
-          <fh-widget
-            colour="#e5cbaa"
-            title="Issues Resolved"
-            [value]="stats.issuesResolved"
-          ></fh-widget>
-        </c-col>
+    @if (!isLoading && loadError) {
+      <c-callout color="danger" class="page-error">
+        <p>{{ loadError }}</p>
+        <button cButton color="primary" (click)="load()">Try again</button>
+      </c-callout>
+    }
+
+    @if (!isLoading && !loadError) {
+      <c-row class="dashboard-cards">
+        @for (card of cards; track card.title) {
+          <c-col [xs]="12" [sm]="12" [md]="6" [lg]="4" [xl]="4">
+            <fh-widget
+              [title]="card.title"
+              [value]="card.value"
+              [link]="card.link"
+            ></fh-widget>
+          </c-col>
+        }
       </c-row>
     }
   </c-container>

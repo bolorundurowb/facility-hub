@@ -237,6 +237,24 @@ public class FacilitiesController(
         return Created(Mapper.Map<DocumentRes>(document));
     }
 
+    [HttpGet("{facilityId:guid}/documents/{documentId:guid}/content")]
+    [ProducesResponseType(200)]
+    [ProducesResponseType(typeof(GenericRes), 404)]
+    public async Task<IActionResult> GetDocumentContent(Guid facilityId, Guid documentId)
+    {
+        var userId = User.GetCallerId();
+        var document = await facilityService.FindDocument(userId, facilityId, documentId);
+
+        if (document == null)
+            return NotFound("Document not found");
+
+        var stream = await mediaService.OpenReadAsync(document.ExternalId);
+        if (stream == null)
+            return NotFound("Document not found");
+
+        return File(stream, document.MimeType, document.FileName);
+    }
+
     [HttpDelete("{facilityId:guid}/documents/{documentId:guid}")]
     [ProducesResponseType(200)]
     [ProducesResponseType(typeof(GenericRes), 404)]

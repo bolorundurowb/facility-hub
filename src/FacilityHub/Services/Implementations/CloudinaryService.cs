@@ -20,6 +20,8 @@ public class CloudinaryService : IMediaHandlerService
         _cloudinary = new Cloudinary(cloudinaryUrl);
     }
 
+    public bool ServesThroughApplication => false;
+
     public async Task<IUploadResult?> UploadAsync(string fileName, Stream stream)
     {
         try
@@ -45,5 +47,27 @@ public class CloudinaryService : IMediaHandlerService
     {
         var deleteParam = new DeletionParams(id);
         await _cloudinary.DestroyAsync(deleteParam);
+    }
+
+    public async Task<Stream?> OpenReadAsync(string id)
+    {
+        try
+        {
+            var url = _cloudinary.Api.Url.Secure().BuildUrl(id);
+            using var httpClient = new HttpClient();
+            using var response = await httpClient.GetAsync(url);
+            if (!response.IsSuccessStatusCode)
+                return null;
+
+            var memory = new MemoryStream();
+            await response.Content.CopyToAsync(memory);
+            memory.Position = 0;
+            return memory;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "File download failed");
+            return null;
+        }
     }
 }

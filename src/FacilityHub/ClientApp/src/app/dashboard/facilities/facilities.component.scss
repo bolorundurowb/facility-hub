@@ -1,5 +1,5 @@
 .facility-card {
-  margin: 2rem 0.5rem;
+  margin: var(--fh-space-4) var(--fh-space-2);
 }
 
 .map {
@@ -9,4 +9,8 @@
 .no-location-img {
   height: 15rem;
   object-fit: cover;
+}
+
+.facility-address-label {
+  font-weight: bold;
 }

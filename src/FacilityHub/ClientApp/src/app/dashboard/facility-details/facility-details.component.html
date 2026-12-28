@@ -2,10 +2,10 @@
   <c-header>
     <div class="facility-header-row">
       <button cButton variant="ghost" color="dark" (click)="goBack()">
-        <svg [cIcon]="icons.cilArrowLeft"></svg>
+        <svg [cIcon]="icons.cilArrowLeft" aria-hidden="true"></svg>
         Back
       </button>
-      <h3>Facility Details</h3>
+      <h3 class="page-title">Facility details</h3>
     </div>
   </c-header>
 
@@ -15,7 +15,14 @@
     </div>
   }
 
-  @if (!isLoading) {
+  @if (!isLoading && loadError) {
+    <c-callout color="danger" class="page-error">
+      <p>{{ loadError }}</p>
+      <button cButton color="primary" (click)="load()">Try again</button>
+    </c-callout>
+  }
+
+  @if (!isLoading && !loadError) {
     @if (!facility) {
       <c-callout color="danger">
         The facility you are trying to view does not exist or you do not have permissions to view it.
@@ -26,223 +33,256 @@
         @if (facility.location) {
           <div class="facility-image"
             leaflet
-            [leafletOptions]="getMapOptions(facility)">
+            [leafletOptions]="getMapOptions(facility)"
+            (leafletMapReady)="onMapReady($event)">
           </div>
         }
         @if (!facility.location) {
           <img class="facility-image"
-            src="/assets/images/no-location.png">
-          }
-          <div class="facility-name">{{ facility.name }}</div>
-          <div class="facility-address">{{ facility.address }}</div>
-          @if (facility.isArchived) {
-            <c-callout color="warning">
-              This facility is archived. Its issues and documents are kept for history, but it no longer appears in the default lists.
-            </c-callout>
-          }
-          @if (canAdminister) {
-            <div class="action-row">
-              <button cButton (click)="showEditModal()">
-                <svg [cIcon]="icons.cilPencil"></svg>
-                Edit Facility
+            src="/assets/images/no-location.png"
+            alt="No map location is available for this facility">
+        }
+        <div class="facility-name">{{ facility.name }}</div>
+        <div class="facility-address">{{ facility.address }}</div>
+        @if (facility.isArchived) {
+          <c-callout color="warning">
+            This facility is archived. Its issues and documents are kept for history, but it no longer appears in the default lists.
+          </c-callout>
+        }
+        @if (canAdminister) {
+          <div class="action-row">
+            <button cButton color="primary" (click)="showEditModal()">
+              <svg [cIcon]="icons.cilPencil" aria-hidden="true"></svg>
+              Edit facility
+            </button>
+            @if (facility.isOwner) {
+              <button cButton
+                color="danger"
+                variant="outline"
+                cPopoverPlacement="bottom"
+                [cPopover]="archivePopover"
+                [cPopoverTrigger]="'click'">
+                <svg [cIcon]="icons.cilBan" aria-hidden="true"></svg>
+                Archive facility
               </button>
-              @if (facility.isOwner) {
-                <button cButton
-                  color="danger"
-                  variant="outline"
-                  cPopoverPlacement="bottom"
-                  [cPopover]="archivePopover"
-                  [cPopoverTrigger]="'click'">
-                  <svg [cIcon]="icons.cilBan"></svg>
-                  Archive Facility
-                </button>
-                <ng-template #archivePopover>
-                  <h3 class="popover-header">
-                    Confirm Archive
-                  </h3>
-                  <div class="popover-body">
-                    <p>Archive this facility? Its issues and documents will be kept, but it will disappear from the default lists.</p>
-                    <div style="text-align: end">
-                      <c-button-group size="sm" style="text-align: end">
-                        <button cButton color="secondary">Cancel</button>
-                        <button cButton color="danger" [disabled]="isArchiving" (click)="archiveFacility()">Proceed</button>
-                      </c-button-group>
-                    </div>
+              <ng-template #archivePopover>
+                <h3 class="popover-header">
+                  Confirm archive
+                </h3>
+                <div class="popover-body">
+                  <p>Archive this facility? Its issues and documents will be kept, but it will disappear from the default lists.</p>
+                  <div class="popover-actions">
+                    <button cButton color="secondary">Cancel</button>
+                    <button cButton color="danger" [disabled]="isArchiving" (click)="archiveFacility()">Archive</button>
                   </div>
-                </ng-template>
-              }
-            </div>
-          }
-          @if ((facility.isOwner || facility.isManager) && !facility.owners.length) {
-            <c-callout color="warning">
-              This facility has no owner. Invite an owner before it can be archived or its owners can be changed.
-            </c-callout>
-          }
-          @if (facility.isOwner || facility.isManager) {
-            <div class="people">
-              <header>Owners</header>
-              @if (!facility.owners.length) {
-                <div>No owners have been added yet.</div>
-              }
-              @for (owner of facility.owners; track owner.id) {
-                <div class="person-row">
-                  <span>{{ personName(owner) }} ({{ owner.emailAddress }})</span>
-                  @if (canChangeOwners && facility.owners.length > 1) {
-                    <button cButton color="dark" variant="ghost" (click)="demoteOwner(owner)">Demote to manager</button>
-                    <button cButton color="danger" variant="ghost" (click)="removeOwner(owner)">Remove</button>
-                  }
                 </div>
-              }
-              <header>Managers</header>
-              @if (!facility.managers.length) {
-                <div>No managers have been added yet.</div>
-              }
-              @for (manager of facility.managers; track manager.id) {
-                <div class="person-row">
-                  <span>{{ personName(manager) }} ({{ manager.emailAddress }})</span>
-                  @if (canAdminister) {
-                    <button cButton color="danger" variant="ghost" (click)="removeManager(manager)">Remove</button>
-                  }
-                </div>
-              }
-            </div>
-          }
-          <div class="tenant">
-            <header>Tenant Details</header>
-            @if (!facility.tenant) {
-              <div style="margin-top: 1.5rem;">
-                <button cButton
-                  color="primary"
-                  variant="ghost"
-                  (click)="showNewTenantModal()">
-                  <svg [cIcon]="icons.cilUserPlus"></svg>
-                  Add Tenant Details
-                </button>
-              </div>
-            }
-            @if (facility.tenant) {
-              <div>Name: <span>{{ facility.tenant.name || '(Not Available)' }}</span></div>
-              <div>Email: <span>{{ facility.tenant.emailAddress }}</span></div>
-              <div>Phone: <span>{{ facility.tenant.phoneNumber || '(Not Available)' }}</span></div>
-              <div>Tenancy Started At: <span>{{ facility.tenant.startsAt | date: 'dd MMM, yyyy' }}</span></div>
-              <div>Tenancy Ends At: <span>{{ facility.tenant.endsAt | date: 'dd MMM, yyyy' }}</span></div>
+              </ng-template>
             }
           </div>
-        </c-container>
-        <c-container>
-          <c-header>
-            <h5>Issues</h5>
-          </c-header>
-          @if (facility.isTenant) {
-            <div class="action-row">
+        }
+        @if ((facility.isOwner || facility.isManager) && !facility.owners.length) {
+          <c-callout color="warning">
+            This facility has no owner. Invite an owner before it can be archived or its owners can be changed.
+          </c-callout>
+        }
+        @if (facility.isOwner || facility.isManager) {
+          <div class="people">
+            <header>Owners</header>
+            @if (!facility.owners.length) {
+              <div>No owners have been added yet.</div>
+            }
+            @for (owner of facility.owners; track owner.id) {
+              <div class="person-row">
+                <span>{{ personName(owner) }} ({{ owner.emailAddress }})</span>
+                @if (canChangeOwners && facility.owners.length > 1) {
+                  <button cButton color="dark" variant="ghost" (click)="demoteOwner(owner)">Demote to manager</button>
+                  <button cButton color="danger" variant="ghost" (click)="removeOwner(owner)">Remove</button>
+                }
+              </div>
+            }
+            <header>Managers</header>
+            @if (!facility.managers.length) {
+              <div>No managers have been added yet.</div>
+            }
+            @for (manager of facility.managers; track manager.id) {
+              <div class="person-row">
+                <span>{{ personName(manager) }} ({{ manager.emailAddress }})</span>
+                @if (canAdminister) {
+                  <button cButton color="danger" variant="ghost" (click)="removeManager(manager)">Remove</button>
+                }
+              </div>
+            }
+          </div>
+        }
+        <div class="tenant">
+          <header>Tenant details</header>
+          @if (!facility.tenant) {
+            <div class="tenant-action">
               <button cButton
-                (click)="showNewIssueModal()">
-                <svg [cIcon]="icons.cilNoteAdd"></svg>
-                Report Issue
+                color="primary"
+                variant="ghost"
+                (click)="showNewTenantModal()">
+                <svg [cIcon]="icons.cilUserPlus" aria-hidden="true"></svg>
+                Add tenant details
               </button>
             </div>
           }
-          @if (!issues.length) {
-            <c-callout color="success">
-              No issues have been reported on this facility.
-            </c-callout>
+          @if (facility.tenant) {
+            <div>Name: <span>{{ facility.tenant.name || '(Not available)' }}</span></div>
+            <div>Email: <span>{{ facility.tenant.emailAddress }}</span></div>
+            <div>Phone: <span>{{ facility.tenant.phoneNumber || '(Not available)' }}</span></div>
+            <div>Tenancy started: <span>{{ facility.tenant.startsAt | fhDate }}</span></div>
+            <div>Tenancy ends: <span>{{ facility.tenant.endsAt | fhDate }}</span></div>
           }
-          @if (issues.length) {
+        </div>
+      </c-container>
+      <c-container>
+        <c-header>
+          <h5 class="section-title">Issues</h5>
+        </c-header>
+        <div class="action-row">
+          <button cButton
+            color="primary"
+            (click)="showNewIssueModal()">
+            <svg [cIcon]="icons.cilNoteAdd" aria-hidden="true"></svg>
+            Report issue
+          </button>
+        </div>
+        @if (!issues.length) {
+          <c-callout color="secondary" class="empty-state">
+            No issues have been reported on this facility.
+            Select Report issue to file one.
+          </c-callout>
+        }
+        @if (issues.length) {
+          <div class="desktop-table table-responsive">
             <table cTable [striped]="true">
               <thead>
                 <tr>
                   <th scope="col">Code</th>
-                  <th scope="col">Occurred At</th>
+                  <th scope="col">Occurred at</th>
                   <th scope="col">Summary</th>
                   <th scope="col">Location</th>
+                  <th scope="col">Category</th>
+                  <th scope="col">Priority</th>
                   <th scope="col">Status</th>
-                  <th scope="col">Reported At</th>
+                  <th scope="col">Reported at</th>
                 </tr>
               </thead>
               <tbody>
-                @for (issue of issues; track issue) {
-                  <tr class="issue-table-row" (click)="goToDetails(issue)">
-                    <th scope="row">{{ issue.code }}</th>
-                    <td>{{ issue.occurredAt | date : 'MMM d, y h:mma' }}</td>
+                @for (issue of issues; track issue.id) {
+                  <tr>
+                    <th scope="row">
+                      <a class="issue-code-link" [routerLink]="['/dashboard/issues', issue.id]">{{ issue.code }}</a>
+                    </th>
+                    <td>{{ issue.occurredAt | fhDate: true }}</td>
                     <td>{{ issue.description | truncate: 75 : { trailingString: '...' } }}</td>
                     <td>{{ issue.location | truncate: 25 : { trailingString: '...' } }}</td>
+                    <td>{{ mapIssueCategoryToText(issue.category) }}</td>
                     <td>
-                      <c-badge [color]="getIssueColour(issue.status)">
-                        {{ mapIssueStatusToText(issue.status) | uppercase }}
+                      <c-badge [color]="mapIssuePriorityToColour(issue.priority)">
+                        {{ issue.priority }}
                       </c-badge>
                     </td>
-                    <td>{{ issue.filedAt | date : 'MMM d, y h:mma' }}</td>
+                    <td>
+                      <span class="status-badge" [ngClass]="getIssueBadgeClass(issue.status)">
+                        {{ mapIssueStatusToText(issue.status) }}
+                      </span>
+                    </td>
+                    <td>{{ issue.filedAt | fhDate: true }}</td>
                   </tr>
                 }
               </tbody>
             </table>
-          }
-        </c-container>
-        <c-container>
-          <c-header>
-            <h5>Documents</h5>
-          </c-header>
-          @if (!facility.isTenant) {
-            <div class="action-row">
-              <button cButton (click)="showDocumentModal()">
-                <svg [cIcon]="icons.cilCloudUpload"></svg>
-                Upload Document
-              </button>
-            </div>
-          }
-          @if (!documents.length) {
-            <c-callout color="success">
-              No documents have been uploaded for this facility.
-            </c-callout>
-          }
-          @if (documents.length) {
+          </div>
+          <div class="mobile-cards issue-cards">
+            @for (issue of issues; track issue.id) {
+              <a class="issue-card" [routerLink]="['/dashboard/issues', issue.id]">
+                <div class="issue-card-header">
+                  <strong>{{ issue.code }}</strong>
+                  <span class="status-badge" [ngClass]="getIssueBadgeClass(issue.status)">
+                    {{ mapIssueStatusToText(issue.status) }}
+                  </span>
+                </div>
+                <p class="issue-card-meta">{{ issue.description }}</p>
+                <p class="issue-card-meta">{{ issue.location }}</p>
+                <p class="issue-card-meta">{{ mapIssueCategoryToText(issue.category) }} · {{ issue.priority }}</p>
+                <p class="issue-card-meta">Occurred {{ issue.occurredAt | fhDate: true }}</p>
+              </a>
+            }
+          </div>
+        }
+      </c-container>
+      <c-container>
+        <c-header>
+          <h5 class="section-title">Documents</h5>
+        </c-header>
+        @if (!facility.isTenant) {
+          <div class="action-row">
+            <button cButton color="primary" (click)="showDocumentModal()">
+              <svg [cIcon]="icons.cilCloudUpload" aria-hidden="true"></svg>
+              Upload document
+            </button>
+          </div>
+        }
+        @if (!documents.length) {
+          <c-callout color="secondary" class="empty-state">
+            No documents have been uploaded for this facility.
+            @if (!facility.isTenant) {
+              Upload a document to add one.
+            }
+          </c-callout>
+        }
+        @if (documents.length) {
+          <div class="table-responsive">
             <table cTable [striped]="true">
               <thead>
                 <tr>
-                  <th scope="col">File Name</th>
+                  <th scope="col">File name</th>
                   <th scope="col">Type</th>
                   <th scope="col">Size</th>
-                  <th scope="col">Uploaded At</th>
+                  <th scope="col">Uploaded at</th>
                   <th scope="col">Actions</th>
                 </tr>
               </thead>
               <tbody>
-                @for (document of documents; track document) {
+                @for (document of documents; track document.id) {
                   <tr>
                     <td>{{ document.fileName }}</td>
                     <td>{{ mapDocumentTypeToText(document.type) }}</td>
                     <td>{{ document.fileSize | filesize }}</td>
-                    <td>{{ document.createdAt | date : 'MMM d, y h:mma' }}</td>
+                    <td>{{ document.createdAt | fhDate: true }}</td>
                     <td>
                       <button cButton
                         color="dark"
                         variant="ghost"
-                        cPopover="Download File"
+                        aria-label="Download file"
+                        cPopover="Download file"
                         cPopoverPlacement="left"
                         [cPopoverTrigger]="'hover'"
                         (click)="downloadFile(document)">
-                        <svg [cIcon]="icons.cilCloudDownload" size="lg"></svg>
+                        <svg [cIcon]="icons.cilCloudDownload" size="lg" aria-hidden="true"></svg>
                       </button>
                       |
                       <button cButton
                         color="danger"
                         variant="ghost"
+                        aria-label="Delete file"
                         cPopoverPlacement="bottom"
                         [cPopover]="popoverHtml"
-                        [cPopoverTrigger]="'click'">
-                        <svg [cIcon]="icons.cilTrash" size="lg"></svg>
+                        [cPopoverTrigger]="'click'"
+                        #deletePopover="cPopover">
+                        <svg [cIcon]="icons.cilTrash" size="lg" aria-hidden="true"></svg>
                       </button>
                       <ng-template #popoverHtml>
                         <h3 class="popover-header">
-                          Confirm Delete
+                          Confirm delete
                         </h3>
                         <div class="popover-body">
-                          <p>Are you sure you want to delete this file? This action is permanent and cannot be reversed!</p>
-                          <div style="text-align: end">
-                            <c-button-group size="sm" style="text-align: end">
-                              <button cButton color="secondary">Cancel</button>
-                              <button cButton color="danger" (click)="deleteDocument(document)">Proceed</button>
-                            </c-button-group>
+                          <p>Are you sure you want to delete this file? This action is permanent and cannot be reversed.</p>
+                          <div class="popover-actions">
+                            <button cButton color="secondary" (click)="deletePopover.visible.set(false)">Cancel</button>
+                            <button cButton color="danger" (click)="deleteDocument(document); deletePopover.visible.set(false)">Delete</button>
                           </div>
                         </div>
                       </ng-template>
@@ -251,225 +291,246 @@
                 }
               </tbody>
             </table>
-          }
-        </c-container>
-      }
+          </div>
+        }
+      </c-container>
     }
-  </div>
+  }
+</div>
 
-  <c-modal backdrop="static" [(visible)]="isEditModalVisible">
-    <c-modal-header>
-      <h5 cModalTitle>Edit Facility</h5>
-    </c-modal-header>
+<c-modal backdrop="static" [(visible)]="isEditModalVisible">
+  <c-modal-header>
+    <h5 cModalTitle>Edit facility</h5>
+  </c-modal-header>
 
-    <c-modal-body>
-      <form cForm>
-        <c-alert
-          fade
-          dismissible
-          color="danger"
-          [(visible)]="hasError">
-          {{ errorMessage }}
-        </c-alert>
+  <c-modal-body>
+    <form cForm>
+      <c-alert
+        fade
+        dismissible
+        color="danger"
+        [(visible)]="hasError">
+        {{ errorMessage }}
+      </c-alert>
 
-        <div class="mb-3">
-          <label cLabel>Facility Name</label>
-          <input cFormControl name="edit-name" [(ngModel)]="editPayload.name">
+      <div class="mb-3">
+        <label cLabel for="edit-facility-name">Facility name</label>
+        <input id="edit-facility-name" cFormControl name="edit-name" [(ngModel)]="editPayload.name">
+      </div>
+      <div class="mb-3">
+        <label cLabel for="edit-facility-address">Facility address</label>
+        <input id="edit-facility-address" cFormControl name="edit-address" [(ngModel)]="editPayload.address">
+      </div>
+      <div class="mb-3">
+        <label cLabel id="edit-facility-location-label">Facility location</label>
+        <div class="map"
+          leaflet
+          role="application"
+          aria-labelledby="edit-facility-location-label"
+          [leafletLayers]="editMapLayers"
+          [leafletOptions]="getEditMapOptions()"
+          (leafletClick)="editMapClicked($event)">
         </div>
-        <div class="mb-3">
-          <label cLabel>Facility Address</label>
-          <input cFormControl name="edit-address" [(ngModel)]="editPayload.address">
+        <div cFormText>
+          Click the map to set the location. Click again to move the marker.
         </div>
-        <div class="mb-3">
-          <label cLabel>Facility Location</label>
-          <div class="map"
-            leaflet
-            [leafletLayers]="editMapLayers"
-            [leafletOptions]="getEditMapOptions()"
-            (leafletClick)="editMapClicked($event)">
-          </div>
+      </div>
+    </form>
+  </c-modal-body>
+
+  <c-modal-footer>
+    <button cButton
+      color="secondary"
+      [disabled]="isSavingFacility"
+      (click)="dismissEditModal()">
+      Cancel
+    </button>
+    <button cButton color="primary"
+      [disabled]="isSavingFacility"
+      (click)="saveFacility()">
+      Save changes
+    </button>
+  </c-modal-footer>
+</c-modal>
+
+<c-modal backdrop="static" [(visible)]="isNewDocModalVisible">
+  <c-modal-header>
+    <h5 cModalTitle>Add facility document</h5>
+  </c-modal-header>
+
+  <c-modal-body>
+    <form cForm>
+      <c-alert
+        fade
+        dismissible
+        color="danger"
+        [(visible)]="hasError">
+        {{ errorMessage }}
+      </c-alert>
+
+      <div class="mb-3">
+        <label cLabel for="facility-document-type">Document type</label>
+        <select id="facility-document-type" cSelect name="document-type" class="mb-3" [(ngModel)]="newDocPayload.type">
+          <option value="Affidavit">Affidavit</option>
+          <option value="TenancyAgreement">Tenancy agreement</option>
+          <option value="TenantInformationSheet">Tenant information</option>
+          <option value="Other">Other</option>
+        </select>
+      </div>
+      <div class="mb-3">
+        <label cLabel for="facility-document-file">File</label>
+        <input id="facility-document-file" cFormControl
+          type="file"
+          name="document-file"
+          accept=".pdf, .doc, .docx, .xls, .xlsx, .jpeg, .jpg, .png"
+          (change)="documentSelected($event)"/>
+        <div cFormText>
+          We only support PDF, DOCX, JPG, PNG and XLSX files.
         </div>
-      </form>
-    </c-modal-body>
+      </div>
+    </form>
+  </c-modal-body>
 
-    <c-modal-footer>
-      <button cButton
-        color="secondary"
-        [disabled]="isSavingFacility"
-        (click)="dismissEditModal()">
-        Close
-      </button>
-      <button cButton color="success"
-        [disabled]="isSavingFacility"
-        (click)="saveFacility()">
-        Save Changes
-      </button>
-    </c-modal-footer>
-  </c-modal>
+  <c-modal-footer>
+    <button cButton
+      color="secondary"
+      [disabled]="isUploadingDoc"
+      (click)="dismissDocumentModal()">
+      Cancel
+    </button>
+    <button cButton color="primary"
+      [disabled]="isUploadingDoc"
+      (click)="uploadDocument()">
+      Upload document
+    </button>
+  </c-modal-footer>
+</c-modal>
 
-  <c-modal backdrop="static" [(visible)]="isNewDocModalVisible">
-    <c-modal-header>
-      <h5 cModalTitle>Add Facility Document</h5>
-    </c-modal-header>
+<c-modal backdrop="static" [(visible)]="isNewTenantModalVisible">
+  <c-modal-header>
+    <h5 cModalTitle>Add facility tenant</h5>
+  </c-modal-header>
 
-    <c-modal-body>
-      <form cForm>
-        <c-alert
-          fade
-          dismissible
-          color="danger"
-          [(visible)]="hasError">
-          {{ errorMessage }}
-        </c-alert>
+  <c-modal-body>
+    <form cForm>
+      <c-alert
+        fade
+        dismissible
+        color="danger"
+        [(visible)]="hasError">
+        {{ errorMessage }}
+      </c-alert>
 
-        <div class="mb-3">
-          <label cLabel>Document Type</label>
-          <select cSelect name="document-type" class="mb-3" [(ngModel)]="newDocPayload.type">
-            <option value="Affidavit">Affidavit</option>
-            <option value="TenancyAgreement">Tenancy Agreement</option>
-            <option value="TenantInformationSheet">Tenant Information</option>
-            <option value="Other">Other</option>
-          </select>
+      <div class="mb-3">
+        <label cLabel for="tenant-full-name">Tenant's full name</label>
+        <input id="tenant-full-name" cFormControl name="full-name" [(ngModel)]="newTenantPayload.name">
+      </div>
+      <div class="mb-3">
+        <label cLabel for="tenant-email-address">Tenant's email address</label>
+        <input id="tenant-email-address" cFormControl name="email-address" type="email" [(ngModel)]="newTenantPayload.emailAddress">
+        <div cFormText>
+          When this tenancy is registered, the tenant will receive an invite to join the platform.
         </div>
-        <div class="mb-3">
-          <label cLabel>File</label>
-          <input cFormControl
-            type="file"
-            name="document-file"
-            accept=".pdf, .doc, .docx, .xls, .xlsx, .jpeg, .jpg, .png"
-            (change)="documentSelected($event)"/>
-            <div cFormText>
-              <small>We only support PDF, DOCX, JPG, PNG and XLSX files</small>
-            </div>
-          </div>
-        </form>
-      </c-modal-body>
+      </div>
+      <div class="mb-3">
+        <label cLabel for="tenant-phone-number">Tenant's phone number</label>
+        <input id="tenant-phone-number" cFormControl name="phone-number" type="tel" [(ngModel)]="newTenantPayload.phoneNumber">
+        <div cFormText>
+          Optional
+        </div>
+      </div>
+      <div class="mb-3">
+        <label cLabel for="tenancy-start-date">Tenancy start date</label>
+        <input id="tenancy-start-date" cFormControl type="date" name="tenancy-start-date" [(ngModel)]="newTenantPayload.startsAt">
+      </div>
+      <div class="mb-3">
+        <label cLabel for="tenancy-end-date">Tenancy end date</label>
+        <input id="tenancy-end-date" cFormControl type="date" name="tenancy-end-date" [(ngModel)]="newTenantPayload.endsAt">
+      </div>
+      <div class="mb-3">
+        <label cLabel for="rent-paid-date">Rent paid date</label>
+        <input id="rent-paid-date" cFormControl type="date" name="rent-paid-date" [(ngModel)]="newTenantPayload.paidAt">
+      </div>
+    </form>
+  </c-modal-body>
 
-      <c-modal-footer>
-        <button cButton
-          color="secondary"
-          [disabled]="isUploadingDoc"
-          (click)="dismissDocumentModal()">
-          Close
-        </button>
-        <button cButton color="success"
-          [disabled]="isUploadingDoc"
-          (click)="uploadDocument()">
-          Upload Document
-        </button>
-      </c-modal-footer>
-    </c-modal>
+  <c-modal-footer>
+    <button cButton
+      color="secondary"
+      [disabled]="isCreatingTenant"
+      (click)="dismissNewTenantModal()">
+      Cancel
+    </button>
+    <button cButton color="primary"
+      [disabled]="isCreatingTenant"
+      (click)="inviteTenant()">
+      Invite tenant
+    </button>
+  </c-modal-footer>
+</c-modal>
 
+<c-modal backdrop="static" [(visible)]="isReportModalVisible">
+  <c-modal-header>
+    <h5 cModalTitle>Report issue</h5>
+  </c-modal-header>
 
-    <c-modal backdrop="static" [(visible)]="isNewTenantModalVisible">
-      <c-modal-header>
-        <h5 cModalTitle>Add Facility Tenant</h5>
-      </c-modal-header>
+  <c-modal-body>
+    <form cForm>
+      <c-alert
+        fade
+        dismissible
+        color="danger"
+        [(visible)]="hasError">
+        {{ errorMessage }}
+      </c-alert>
 
-      <c-modal-body>
-        <form cForm>
-          <c-alert
-            fade
-            dismissible
-            color="danger"
-            [(visible)]="hasError">
-            {{ errorMessage }}
-          </c-alert>
+      <div class="mb-3">
+        <label cLabel for="issue-occurrence-date">When did the issue occur?</label>
+        <input id="issue-occurrence-date" cFormControl type="date" name="occurrence-date" [(ngModel)]="newIssuePayload.occurredAt">
+      </div>
+      <div class="mb-3">
+        <label cLabel for="issue-description">Describe the issue</label>
+        <textarea id="issue-description" cFormControl name="issue-description" rows="4" [(ngModel)]="newIssuePayload.description"></textarea>
+      </div>
+      <div class="mb-3">
+        <label cLabel for="issue-location">Where did the issue occur?</label>
+        <input id="issue-location" cFormControl name="issue-location" [(ngModel)]="newIssuePayload.location">
+      </div>
+      <div class="mb-3">
+        <label cLabel for="issue-category">Category</label>
+        <select id="issue-category" cSelect name="issue-category" [(ngModel)]="newIssuePayload.category">
+          <option value="">Select a category</option>
+          @for (category of issueCategories; track category) {
+            <option [value]="category">{{ mapIssueCategoryToText(category) }}</option>
+          }
+        </select>
+      </div>
+      <div class="mb-3">
+        <label cLabel for="issue-priority">Priority</label>
+        <select id="issue-priority" cSelect name="issue-priority" [(ngModel)]="newIssuePayload.priority">
+          @for (priority of issuePriorities; track priority) {
+            <option [value]="priority">{{ priority }}</option>
+          }
+        </select>
+      </div>
+      <div class="mb-3">
+        <label cLabel for="issue-remedial-action">Did you take any remedial action?</label>
+        <input id="issue-remedial-action" cFormControl name="remedial-action" [(ngModel)]="newIssuePayload.remedialAction">
+      </div>
+    </form>
+  </c-modal-body>
 
-          <div class="mb-3">
-            <label cLabel>Tenant's Full Name</label>
-            <input cFormControl name="full-name" [(ngModel)]="newTenantPayload.name">
-          </div>
-          <div class="mb-3">
-            <label cLabel>Tenant's Email Address</label>
-            <input cFormControl name="email-address" type="email" [(ngModel)]="newTenantPayload.emailAddress">
-            <div cFormText>
-              <small>When this tenancy is registered, the tenant would receive an invite to join the platform</small>
-            </div>
-          </div>
-          <div class="mb-3">
-            <label cLabel>Tenant's Phone Number</label>
-            <input cFormControl name="phone-number" type="tel" [(ngModel)]="newTenantPayload.phoneNumber">
-            <div cFormText>
-              <small>Optional</small>
-            </div>
-          </div>
-          <div class="mb-3">
-            <label cLabel>Tenancy Start Date</label>
-            <input cFormControl type="date" name="tenancy-start-date" [(ngModel)]="newTenantPayload.startsAt">
-          </div>
-          <div class="mb-3">
-            <label cLabel>Tenancy End Date</label>
-            <input cFormControl type="date" name="tenancy-end-date" [(ngModel)]="newTenantPayload.endsAt">
-          </div>
-          <div class="mb-3">
-            <label cLabel>Rent Paid Date</label>
-            <input cFormControl type="date" name="rent-paid-date" [(ngModel)]="newTenantPayload.paidAt">
-          </div>
-        </form>
-      </c-modal-body>
-
-      <c-modal-footer>
-        <button cButton
-          color="secondary"
-          [disabled]="isCreatingTenant"
-          (click)="dismissNewTenantModal()">
-          Close
-        </button>
-        <button cButton color="success"
-          [disabled]="isCreatingTenant"
-          (click)="inviteTenant()">
-          Invite Tenant
-        </button>
-      </c-modal-footer>
-    </c-modal>
-
-
-    <c-modal backdrop="static" [(visible)]="isReportModalVisible">
-      <c-modal-header>
-        <h5 cModalTitle>Report Issue</h5>
-      </c-modal-header>
-
-      <c-modal-body>
-        <form cForm>
-          <c-alert
-            fade
-            dismissible
-            color="danger"
-            [(visible)]="hasError">
-            {{ errorMessage }}
-          </c-alert>
-
-          <div class="mb-3">
-            <label cLabel>When did the issue occur?</label>
-            <input cFormControl type="date" name="occurrence-date" [(ngModel)]="newIssuePayload.occurredAt">
-          </div>
-          <div class="mb-3">
-            <label cLabel>Describe the issue</label>
-            <textarea cFormControl name="issue-description" rows="4" [(ngModel)]="newIssuePayload.description"></textarea>
-          </div>
-          <div class="mb-3">
-            <label cLabel>Where did the issue occur?</label>
-            <input cFormControl name="issue-location" [(ngModel)]="newIssuePayload.location">
-          </div>
-          <div class="mb-3">
-            <label cLabel>Did you take any remedial action?</label>
-            <input cFormControl name="remedial-action" [(ngModel)]="newIssuePayload.remedialAction">
-          </div>
-        </form>
-      </c-modal-body>
-
-      <c-modal-footer>
-        <button cButton
-          color="secondary"
-          [disabled]="isFilingReport"
-          (click)="dismissNewIssueModal()">
-          Close
-        </button>
-        <button cButton color="success"
-          [disabled]="isFilingReport"
-          (click)="reportIssue()">
-          File Report
-        </button>
-      </c-modal-footer>
-    </c-modal>
+  <c-modal-footer>
+    <button cButton
+      color="secondary"
+      [disabled]="isFilingReport"
+      (click)="dismissNewIssueModal()">
+      Cancel
+    </button>
+    <button cButton color="primary"
+      [disabled]="isFilingReport"
+      (click)="reportIssue()">
+      File report
+    </button>
+  </c-modal-footer>
+</c-modal>

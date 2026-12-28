@@ -2,6 +2,7 @@ import { Component, ChangeDetectionStrategy } from '@angular/core';
 import { Title } from '@angular/platform-browser';
 import { AuthService } from '../../services';
 import { Router } from '@angular/router';
+import { getPasswordChecks, passwordHelpText, passwordMeetsRules, PasswordChecks } from '../../utils';
 
 interface RegisterPayload {
   firstName?: string;
@@ -20,7 +21,7 @@ interface RegisterPayload {
 })
 export class RegisterComponent {
   emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-  passwordRegex = /^(?=.*[A-Z])(?=.*\d)(?=.*[^a-zA-Z\d\s]).{8,}$/;
+  passwordHelpText = passwordHelpText;
 
   isBusy = false;
   hasError = false;
@@ -29,6 +30,10 @@ export class RegisterComponent {
 
   constructor(title: Title, private authService: AuthService, private router: Router) {
     title.setTitle('Register | Facility Hub');
+  }
+
+  get passwordChecks(): PasswordChecks {
+    return getPasswordChecks(this.payload.password);
   }
 
   async register(): Promise<void> {
@@ -66,8 +71,8 @@ export class RegisterComponent {
       message = 'A password is required';
     } else if (!this.payload.confirmPassword) {
       message = 'A password confirmation is required';
-    } else if (!this.passwordRegex.test(this.payload.password)) {
-      message = 'A password must be at least 8 chars long with a capital letter, number and special char';
+    } else if (!passwordMeetsRules(this.payload.password)) {
+      message = passwordHelpText;
     } else if (this.payload.password !== this.payload.confirmPassword) {
       message = 'Password and confirmation do not match';
     }

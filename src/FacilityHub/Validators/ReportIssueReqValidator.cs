@@ -32,5 +32,16 @@ public class ReportIssueReqValidator : AbstractValidator<ReportIssueReq>
         RuleFor(req => req.RemedialAction)
             .MaximumLength(512)
             .WithMessage("RemedialAction must not exceed 512 characters.");
+
+        RuleFor(req => req.Priority)
+            .IsInEnum()
+            .When(req => req.Priority is not null)
+            .WithMessage("Priority is invalid.");
+
+        RuleFor(req => req.Category)
+            .NotNull()
+            .WithMessage("Category is required.")
+            .IsInEnum()
+            .WithMessage("Category is invalid.");
     }
 }

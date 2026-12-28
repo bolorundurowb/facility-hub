@@ -1,3 +1,4 @@
+using FacilityHub.Enums;
 using FacilityHub.Models.Data;
 using FacilityHub.Models.DTOs;
 
@@ -21,10 +22,12 @@ internal static class TestData
     public static Tenant SetTenant(this Facility facility, User? user, string name = "Grace Hopper") =>
         facility.SetTenant(User(), user, name, "grace@example.com", "0800", TenancyStart, TenancyEnd, TenancyPaidAt);
 
-    public static Issue Issue(User? tenantUser = null)
+    public static Issue Issue(User? tenantUser = null, User? filer = null)
     {
         var facility = Facility();
         facility.SetTenant(tenantUser);
-        return facility.ReportIssue(DateTimeOffset.UtcNow.AddHours(-1), "The tap leaks", "Kitchen", "Closed the valve");
+        return facility.ReportIssue(filer ?? tenantUser ?? facility.Managers.Single(),
+            DateTimeOffset.UtcNow.AddHours(-1), "The tap leaks", "Kitchen", "Closed the valve",
+            IssuePriority.Medium, IssueCategory.Plumbing);
     }
 }

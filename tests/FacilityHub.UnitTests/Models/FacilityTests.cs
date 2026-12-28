@@ -1,3 +1,4 @@
+using FacilityHub.Enums;
 using FacilityHub.Models.DTOs;
 
 namespace FacilityHub.UnitTests.Models;
@@ -243,11 +244,30 @@ public class FacilityTests
         var facility = TestData.Facility();
         var tenant = facility.SetTenant(TestData.User());
 
-        var issue = facility.ReportIssue(DateTimeOffset.UtcNow, "Broken window", "Bedroom", null);
+        var filer = TestData.User();
+        var issue = facility.ReportIssue(filer, DateTimeOffset.UtcNow, "Broken window", "Bedroom", null,
+            IssuePriority.Low, IssueCategory.Structural);
 
         facility.Issues.Must().HaveCount(1);
         facility.Issues.Single().Must().Be(issue);
         issue.Facility.Must().Be(facility);
         issue.FiledBy.Must().Be(tenant);
+        issue.Filer.Must().Be(filer);
+        issue.Priority.Must().Be(IssuePriority.Low);
+        issue.Category.Must().Be(IssueCategory.Structural);
+    }
+
+    [Fact]
+    public void ReportIssueWorksWhenTheFacilityHasNoTenant()
+    {
+        var manager = TestData.User();
+        var facility = TestData.Facility(manager);
+
+        var issue = facility.ReportIssue(manager, DateTimeOffset.UtcNow, "Broken window", "Hall", null,
+            IssuePriority.Medium, IssueCategory.Other);
+
+        facility.Issues.Must().HaveCount(1);
+        issue.FiledBy.Must().BeNull();
+        issue.Filer.Must().Be(manager);
     }
 }

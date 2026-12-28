@@ -1,6 +1,7 @@
 ﻿using System.Reflection;
 using System.Text;
 using System.Text.Json.Serialization;
+using Coravel;
 using FacilityHub.DataContext;
 using FacilityHub.Extensions;
 using FacilityHub.Services.Implementations;
@@ -80,6 +81,8 @@ public class Startup(IWebHostEnvironment environment)
 #endif
         );
         services.AddHostedService<DatabaseMigrationService>();
+        services.AddScheduler();
+        services.AddTransient<LeaseExpiryReminderService>();
 
         var config = TypeAdapterConfig.GlobalSettings;
         config.Scan(Assembly.GetExecutingAssembly());
@@ -98,6 +101,14 @@ public class Startup(IWebHostEnvironment environment)
 
     public void Configure(IApplicationBuilder app)
     {
+        app.ApplicationServices.UseScheduler(scheduler =>
+        {
+            scheduler.Schedule<LeaseExpiryReminderService>()
+                .Daily()
+                .PreventOverlapping(nameof(LeaseExpiryReminderService))
+                .RunOnceAtStart();
+        });
+
         app.UseForwardedHeaders(CreateForwardedHeadersOptions());
 
         if (environment.IsDevelopment())

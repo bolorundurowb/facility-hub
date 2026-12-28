@@ -277,6 +277,32 @@ namespace FacilityHub.Migrations
                     b.ToTable("IssueComments");
                 });
 
+            modelBuilder.Entity("FacilityHub.Models.Data.LeaseExpiryReminder", b =>
+                {
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateOnly>("PeriodStart")
+                        .HasColumnType("date");
+
+                    b.Property<DateOnly>("PeriodEnd")
+                        .HasColumnType("date");
+
+                    b.Property<int>("DaysBeforeExpiry")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("EmailAddress")
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
+
+                    b.Property<DateTimeOffset>("ClaimedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("TenantId", "PeriodStart", "PeriodEnd", "DaysBeforeExpiry", "EmailAddress");
+
+                    b.ToTable("LeaseExpiryReminders");
+                });
+
             modelBuilder.Entity("FacilityHub.Models.Data.Tenant", b =>
                 {
                     b.Property<Guid>("Id")
@@ -479,6 +505,15 @@ namespace FacilityHub.Migrations
                     b.Navigation("Author");
 
                     b.Navigation("Issue");
+                });
+
+            modelBuilder.Entity("FacilityHub.Models.Data.LeaseExpiryReminder", b =>
+                {
+                    b.HasOne("FacilityHub.Models.Data.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("FacilityHub.Models.Data.Tenant", b =>

@@ -16,6 +16,7 @@ public class FacilityHubDbContext(DbContextOptions<FacilityHubDbContext> options
     public DbSet<Issue> Issues => Set<Issue>();
 
     public DbSet<IssueComment> IssueComments => Set<IssueComment>();
+    public DbSet<LeaseExpiryReminder> LeaseExpiryReminders => Set<LeaseExpiryReminder>();
 
     public DbSet<Tenant> Tenants => Set<Tenant>();
 
@@ -30,6 +31,7 @@ public class FacilityHubDbContext(DbContextOptions<FacilityHubDbContext> options
         modelBuilder.ApplyConfiguration(new FacilityInvitationEntityConfiguration());
         modelBuilder.ApplyConfiguration(new IssueEntityConfiguration());
         modelBuilder.ApplyConfiguration(new IssueCommentEntityConfiguration());
+        modelBuilder.ApplyConfiguration(new LeaseExpiryReminderEntityConfiguration());
         modelBuilder.ApplyConfiguration(new TenantEntityConfiguration());
         modelBuilder.ApplyConfiguration(new UserEntityConfiguration());
 

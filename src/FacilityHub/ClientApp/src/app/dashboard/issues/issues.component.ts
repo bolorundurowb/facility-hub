@@ -3,8 +3,12 @@ import { Title } from '@angular/platform-browser';
 import { IssuesService } from '../../services';
 import { cilLightbulb } from '@coreui/icons';
 import { IssueRes } from '../../models';
-import { Router } from '@angular/router';
-import { mapIssueStatusToColour, mapIssueStatusToText } from '../../utils';
+import {
+  mapIssueCategoryToText,
+  mapIssuePriorityToColour,
+  mapIssueStatusToBadgeClass,
+  mapIssueStatusToText
+} from '../../utils';
 
 @Component({
     selector: 'fh-dashboard-issues',
@@ -15,24 +19,36 @@ import { mapIssueStatusToColour, mapIssueStatusToText } from '../../utils';
 })
 export class IssuesComponent implements OnInit {
   isLoading = true;
+  loadError: string | undefined;
 
   issues: Array<IssueRes> = [];
   icons = { cilLightbulb };
 
-  constructor(title: Title, private issueService: IssuesService, private router: Router) {
+  constructor(
+    title: Title,
+    private issueService: IssuesService) {
     title.setTitle('Issues | Facility Hub');
   }
 
-  protected readonly getIssueColour = mapIssueStatusToColour;
+  protected readonly getIssueBadgeClass = mapIssueStatusToBadgeClass;
+  protected readonly mapIssueStatusToText = mapIssueStatusToText;
+  protected readonly mapIssuePriorityToColour = mapIssuePriorityToColour;
+  protected readonly mapIssueCategoryToText = mapIssueCategoryToText;
 
   async ngOnInit() {
-    this.issues = await this.issueService.getAll();
-    this.isLoading = false;
+    await this.load();
   }
 
-  async goToDetails(issue: IssueRes) {
-    await this.router.navigate([ 'dashboard', 'issues', issue.id ]);
-  }
+  async load() {
+    this.isLoading = true;
+    this.loadError = undefined;
 
-  protected readonly mapIssueStatusToText = mapIssueStatusToText;
+    try {
+      this.issues = await this.issueService.getAll();
+    } catch (e: any) {
+      this.loadError = typeof e === 'string' ? e : 'Issues could not be loaded.';
+    } finally {
+      this.isLoading = false;
+    }
+  }
 }

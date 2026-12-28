@@ -39,7 +39,12 @@ public class MailgunEmailService : IEmailService
         try
         {
             var attachments = emailMessage.Attachments
-                .Select(x => new Attachment());
+                .Select(x => new Attachment
+                {
+                    Filename = x.Name,
+                    ContentType = x.MimeType,
+                    Data = new MemoryStream(x.Content)
+                });
             var message = Email
                 .From(emailMessage.Sender)
                 .To(recipient.Email, recipient.Name)

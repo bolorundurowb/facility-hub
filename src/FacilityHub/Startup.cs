@@ -21,6 +21,8 @@ public class Startup(IWebHostEnvironment environment)
 {
     public void ConfigureServices(IServiceCollection services)
     {
+        ProviderSettings.Validate();
+
         services.AddLogging();
         services.AddCors();
         services.AddRouting(option => option.LowercaseUrls = true);
@@ -84,11 +86,13 @@ public class Startup(IWebHostEnvironment environment)
         services.AddMapster();
 
         services.AddScoped<IDocumentService, DocumentService>();
-        services.AddScoped<IEmailService, MailgunEmailService>();
+        services.AddScoped<IEmailService>(services =>
+            ProviderSelector.CreateEmailService(services.GetRequiredService<ILoggerFactory>()));
         services.AddScoped<IFacilityService, FacilityService>();
         services.AddScoped<IIssueService, IssueService>();
         services.AddScoped<IStatisticService, StatisticService>();
-        services.AddScoped<IMediaHandlerService, CloudinaryService>();
+        services.AddScoped<IMediaHandlerService>(services =>
+            ProviderSelector.CreateMediaHandler(services.GetRequiredService<ILoggerFactory>()));
         services.AddScoped<IUserService, UserService>();
     }
 

@@ -8,7 +8,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace FacilityHub.Services.Implementations;
 
-public class FacilityService(FacilityHubDbContext dbContext) : IFacilityService
+public class FacilityService(FacilityHubDbContext dbContext, IMediaHandlerService mediaHandlerService) : IFacilityService
 {
     public Task<List<Facility>> GetAll(Guid userId)
     {
@@ -86,6 +86,12 @@ public class FacilityService(FacilityHubDbContext dbContext) : IFacilityService
         );
         facility.AddDocument(document);
         await dbContext.SaveChangesAsync();
+
+        if (mediaHandlerService.ServesThroughApplication)
+        {
+            document.SetUrl($"/api/facilities/{facility.Id}/documents/{document.Id}/content");
+            await dbContext.SaveChangesAsync();
+        }
 
         return document;
     }

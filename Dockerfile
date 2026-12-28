@@ -25,6 +25,9 @@ RUN dotnet publish "facilityhub.csproj" -c Release -o /app/publish /p:UseAppHost
 FROM base AS final
 WORKDIR /app
 COPY --from=publish /app/publish .
+# Local storage writes here. Create the directory so a named volume inherits writable ownership.
+RUN mkdir -p /app/uploads && chown -R $APP_UID /app/uploads
+
 HEALTHCHECK --interval=10s --timeout=5s --start-period=40s --retries=12 \
     CMD curl -fsS http://127.0.0.1/health || exit 1
 ENTRYPOINT ["dotnet", "facilityhub.dll"]

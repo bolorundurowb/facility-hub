@@ -23,6 +23,10 @@ public class IssueRes
 
     public IssueStatus Status { get; set; }
 
+    public IssuePriority Priority { get; set; }
+
+    public IssueCategory Category { get; set; }
+
     public Guid? FilerUserId { get; set; }
 
     public Guid? FilerTenantId { get; set; }
@@ -32,4 +36,14 @@ public class IssueRes
     public DateTimeOffset FiledAt { get; set; }
 
     public ContactInformation? Repairer { get; set; }
+
+    public DateOnly? ScheduledRepairDate { get; set; }
+
+    public TimeOnly? ScheduledRepairStartTime { get; set; }
+
+    public TimeOnly? ScheduledRepairEndTime { get; set; }
+
+    public bool CanClose { get; set; }
+
+    public bool CanManage { get; set; }
 }

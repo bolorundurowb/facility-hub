@@ -1,16 +1,19 @@
 # Self-hosting Facility Hub
 
-This guide is for running Facility Hub on your own machine or server with Docker Compose. The Compose file starts the application and a PostGIS database, keeps the database on an internal network, and stores data in a named volume.
+This guide is for running Facility Hub on your own machine or server with Docker Compose. The Compose file starts the application and a PostGIS database, keeps the database on an internal network, and stores data in named volumes.
 
 For local development with the .NET SDK, see [Getting started](README.md#getting-started) in the README.
+
+The application reads `STORAGE_PROVIDER` and `EMAIL_PROVIDER` when it starts. If a required setting for the active provider is missing, startup fails with a message naming that setting. Settings for unused providers are ignored.
 
 ## Requirements
 
 - [Docker](https://docs.docker.com/get-docker/) with Compose
 - A host port for the application. The default is `8080`.
-- Optional: Cloudinary and Mailgun accounts. See [Features that need hosted accounts](#features-that-need-hosted-accounts).
 
 You do not need the .NET SDK or Node.js on the host. Compose builds the application image, or you can pull a published image.
+
+The Compose defaults store uploads on a local volume and write emails to the application log, so a first install does not need Cloudinary or Mailgun.
 
 ## Install with Compose
 
@@ -94,9 +97,19 @@ Until the first image is published, keep the default `facility-hub:local` and bu
 | `SECRET` | Required | Key used to sign login tokens. At least 32 characters. |
 | `FRONTEND_URL` | Required | Public address of the web client. Used for links in emails and as the allowed browser origin. |
 | `SERVICE_EMAIL` | Required | Address that emails are sent from |
-| `CLOUDINARY_URL` | Optional | Cloudinary account URL for uploads. Leave empty to start without uploads. |
-| `MAILGUN_DOMAIN` | Optional | Mailgun sending domain. Set with `MAILGUN_API_KEY`, or leave both empty. |
-| `MAILGUN_API_KEY` | Optional | Mailgun API key. Set with `MAILGUN_DOMAIN`, or leave both empty. |
+| `STORAGE_PROVIDER` | Optional | `local` (Compose default), `cloudinary` or `s3` |
+| `LOCAL_STORAGE_PATH` | Required for local storage | Directory for uploaded files. Compose defaults to `/app/uploads`. |
+| `CLOUDINARY_URL` | Required for Cloudinary | Cloudinary account URL |
+| `S3_BUCKET`, `S3_ACCESS_KEY`, `S3_SECRET_KEY` | Required for S3 | Bucket and credentials |
+| `S3_REGION` | Optional | S3 region. Defaults to `us-east-1`. |
+| `S3_SERVICE_URL` | Optional | Custom S3 endpoint. Leave empty for AWS. |
+| `S3_FORCE_PATH_STYLE` | Optional | Path-style S3 URLs. Defaults to true when `S3_SERVICE_URL` is set. |
+| `EMAIL_PROVIDER` | Optional | `log` (Compose default), `mailgun` or `smtp` |
+| `MAILGUN_DOMAIN`, `MAILGUN_API_KEY` | Required for Mailgun | Mailgun sending domain and API key |
+| `SMTP_HOST` | Required for SMTP | SMTP server host name |
+| `SMTP_PORT` | Optional | SMTP port. Defaults to `587`. |
+| `SMTP_USERNAME`, `SMTP_PASSWORD` | Optional | SMTP credentials, if the server needs them |
+| `SMTP_USE_SSL` | Optional | Use TLS for SMTP. Defaults to `true`. |
 | `SENTRY_DSN` | Optional | Sentry project address. Leave empty to turn Sentry off. |
 | `TOKEN_ISSUER` | Optional | Issuer written into login tokens. Defaults to `facilityhub.africa`. |
 | `TOKEN_AUDIENCE` | Optional | Audience written into login tokens. Defaults to `facilityhub.africa`. |
@@ -110,6 +123,74 @@ The application refuses to start if a required setting is missing or malformed, 
 
 Local development still uses `src/FacilityHub/.env`. That file needs `DATABASE_URL` because the database is not started by Compose.
 
+## File storage
+
+| `STORAGE_PROVIDER` | Use it for |
+| --- | --- |
+| `local` | Files on the Compose uploads volume. Downloads go through the application, so the same sign-in and facility or issue access rules apply. |
+| `cloudinary` | The Cloudinary integration. Set `CLOUDINARY_URL`. |
+| `s3` | AWS S3 or an S3-compatible store such as MinIO, Cloudflare R2, DigitalOcean Spaces or Backblaze B2. |
+
+### Local filesystem
+
+| Variable | Purpose |
+| --- | --- |
+| `LOCAL_STORAGE_PATH` | Directory that holds the uploaded files. The process must be able to write to it. |
+
+Do not publish this directory as static files. A signed-in owner or manager downloads a facility file from `/api/facilities/{id}/documents/{id}/content`. People who can see an issue download its files from `/api/issues/{id}/documents/{id}/content`. The application checks access first.
+
+### Cloudinary
+
+| Variable | Purpose |
+| --- | --- |
+| `CLOUDINARY_URL` | Cloudinary account URL, in the form `cloudinary://<key>:<secret>@<cloud-name>` |
+
+### S3-compatible storage
+
+| Variable | Purpose |
+| --- | --- |
+| `S3_BUCKET` | Bucket name |
+| `S3_ACCESS_KEY` | Access key |
+| `S3_SECRET_KEY` | Secret key |
+| `S3_REGION` | Region. Defaults to `us-east-1`. Use the value your provider expects, such as `auto` for Cloudflare R2. |
+| `S3_SERVICE_URL` | Custom endpoint. Leave it empty for AWS S3. |
+| `S3_FORCE_PATH_STYLE` | `true` or `false`. Defaults to true when `S3_SERVICE_URL` is set. |
+
+Keep the bucket private. Downloads go through the application in the same way as local files.
+
+## Email
+
+| `EMAIL_PROVIDER` | Use it for |
+| --- | --- |
+| `log` | Local evaluation and a first Compose install. Messages are written to the application log and are not sent. |
+| `mailgun` | The Mailgun integration. Set `MAILGUN_DOMAIN` and `MAILGUN_API_KEY`. |
+| `smtp` | Any SMTP server or relay |
+
+`SERVICE_EMAIL` is the From address for every provider.
+
+### Log-only
+
+No extra settings are required beyond `SERVICE_EMAIL`. Use this when you need to copy invitation or password-reset links from the log, or to inspect issue-status emails.
+
+### Mailgun
+
+| Variable | Purpose |
+| --- | --- |
+| `MAILGUN_DOMAIN` | Mailgun sending domain |
+| `MAILGUN_API_KEY` | Mailgun API key |
+
+### SMTP
+
+| Variable | Purpose |
+| --- | --- |
+| `SMTP_HOST` | Server host name |
+| `SMTP_PORT` | Server port. Defaults to `587`. |
+| `SMTP_USERNAME` | User name, if the server needs one |
+| `SMTP_PASSWORD` | Password, if the server needs one |
+| `SMTP_USE_SSL` | Use TLS. Defaults to `true`. |
+
+Until email can send messages, invitation, password-reset and issue-status emails are not delivered. With `EMAIL_PROVIDER=log`, copy the links from `docker compose logs app`.
+
 ## First sign-up and the first facility
 
 1. Open the application and choose to register.
@@ -118,24 +199,6 @@ Local development still uses `src/FacilityHub/.env`. That file needs `DATABASE_U
 4. From the facility page you can add a tenant and invite owners or managers. The tenant can report an issue. Owners and managers can attach documents.
 
 The first account is an ordinary user. Creating a facility makes that user its manager.
-
-## Features that need hosted accounts
-
-Until [#90](https://github.com/bolorundurowb/facility-hub/issues/90) adds other storage and email providers, Cloudinary and Mailgun remain the defaults.
-
-The application starts without those accounts. These features still work:
-
-- Registering, signing in and managing your profile
-- Creating and viewing facilities
-- Setting a tenant and recording tenancy dates
-- Reporting issues and moving them through validation, repair and closure
-
-These features need the hosted accounts:
-
-- **Cloudinary:** uploading facility documents and issue evidence. The upload fails if `CLOUDINARY_URL` is empty. Other facility and issue pages still load. Files already stored in Cloudinary stay in Cloudinary.
-- **Mailgun:** invitation emails, password-reset emails and password-changed emails. The invitation or reset request is still recorded, but the message is not delivered if Mailgun is not configured. Password reset cannot be completed without that email. An invitation can still be claimed if the invited person already has the invitation ID and claim token.
-
-Keep Cloudinary and Mailgun configured if you need those features.
 
 ## HTTPS in front of the container
 
@@ -188,7 +251,7 @@ Startup configuration errors, migration results and request failures appear in t
 
 ## Upgrade
 
-1. Back up the database. See [Back up and restore](#back-up-and-restore).
+1. Back up the database and any local uploads. See [Back up and restore](#back-up-and-restore).
 2. Fetch the new code, or set `FACILITY_HUB_IMAGE` to the new published tag.
 3. Rebuild or pull, then start:
 
@@ -207,19 +270,25 @@ docker compose up -d
 4. Confirm that migrations succeeded in the logs and that `/health` returns healthy.
 5. Sign in and check that existing facilities, issues and documents are still present.
 
-`docker compose down` stops the containers and keeps the named volume. Do not add `-v` unless you intend to delete the database.
+`docker compose down` stops the containers and keeps the named volumes. Do not add `-v` unless you intend to delete the database and local uploads.
 
 ## Back up and restore
 
-Uploaded files currently live in Cloudinary, not in the Compose volume. Back up the Cloudinary account separately if you use uploads. The Compose volume holds the database.
+The Compose volumes hold the database and, when storage is local, the uploaded files. If you use Cloudinary or S3, back up that store separately.
 
-Create a dump:
+Create a database dump:
 
 ```sh
 docker compose exec -T db pg_dump -U facilityhub -d facilityhub -Fc > facilityhub.dump
 ```
 
 Use the `POSTGRES_USER` and `POSTGRES_DB` values from `.env` if you changed them.
+
+Copy local uploads:
+
+```sh
+docker compose cp app:/app/uploads ./uploads-backup
+```
 
 Restore into a running database:
 
@@ -244,4 +313,4 @@ Keep dump files private. They contain account and facility data.
 docker compose down
 ```
 
-Data remains in the `postgres-data` volume. Starting Compose again reuses that data.
+Data remains in the `postgres-data` and `uploads-data` volumes. Starting Compose again reuses that data.

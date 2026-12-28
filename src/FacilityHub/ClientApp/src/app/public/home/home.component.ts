@@ -8,4 +8,7 @@ import { Component, ChangeDetectionStrategy } from '@angular/core';
     standalone: false
 })
 export class HomeComponent {
+  scrollToHowItWorks() {
+    document.getElementById('how-it-works')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
 }

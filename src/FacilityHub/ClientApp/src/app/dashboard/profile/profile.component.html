@@ -1,6 +1,6 @@
 <div>
   <c-header>
-    <h3>Profile</h3>
+    <h3 class="page-title">Profile</h3>
   </c-header>
 
   @if (isLoading) {
@@ -9,57 +9,51 @@
     </div>
   }
 
-  @if (!isLoading) {
+  @if (!isLoading && loadError) {
+    <c-callout color="danger" class="page-error">
+      <p>{{ loadError }}</p>
+      <button cButton color="primary" (click)="load()">Try again</button>
+    </c-callout>
+  }
+
+  @if (!isLoading && !loadError) {
     <div class="user-action-row">
-      <c-button-group>
-        <button cButton color="success" variant="outline"
-          (click)="showUpdateProfileModal()">
-          Update Profile
-        </button>
-        <button cButton color="warning" variant="outline"
-          (click)="showUpdatePasswordModal()">
-          Change Password
-        </button>
-        <button cButton color="danger" variant="outline">
-          Delete Account
-        </button>
-      </c-button-group>
+      <button cButton color="primary" (click)="showUpdateProfileModal()">
+        Update profile
+      </button>
+      <button cButton color="secondary" variant="outline" (click)="showUpdatePasswordModal()">
+        Change password
+      </button>
     </div>
     <div class="profile-details">
-      <div class="id">
-        Id:
+      <div class="entry">
+        First name:
         <span>
-          {{ user.id }}
+          {{ user.firstName || '(Not available)' }}
         </span>
       </div>
       <div class="entry">
-        First Name:
+        Last name:
         <span>
-          {{ user.firstName || '(Not Available)' }}
+          {{ user.lastName || '(Not available)' }}
         </span>
       </div>
       <div class="entry">
-        Last Name:
-        <span>
-          {{ user.lastName || '(Not Available)' }}
-        </span>
-      </div>
-      <div class="entry">
-        Email Address:
+        Email address:
         <span>
           {{ user.emailAddress }}
         </span>
       </div>
       <div class="entry">
-        Phone Number:
+        Phone number:
         <span>
-          {{ user.phoneNumber || '(Not Available)' }}
+          {{ user.phoneNumber || '(Not available)' }}
         </span>
       </div>
       <div class="entry">
-        Joined At:
+        Joined:
         <span>
-          {{ user.joinedAt | date: 'dd MMM, yyyy hh:mm' }}
+          {{ user.joinedAt | fhDate: true }}
         </span>
       </div>
     </div>
@@ -68,41 +62,41 @@
 
 <c-modal [(visible)]="isUpdateProfileModalVisible">
   <c-modal-header>
-    <h5 cModalTitle>Update Profile</h5>
+    <h5 cModalTitle>Update profile</h5>
   </c-modal-header>
 
   <c-modal-body>
     <form cForm>
       <div class="mb-3">
-        <label cLabel>First Name</label>
-        <input cFormControl name="first-name" [(ngModel)]="updateProfilePayload.firstName">
+        <label cLabel for="profile-first-name">First name</label>
+        <input id="profile-first-name" cFormControl name="first-name" [(ngModel)]="updateProfilePayload.firstName">
       </div>
       <div class="mb-3">
-        <label cLabel>Last Name</label>
-        <input cFormControl name="last-name" [(ngModel)]="updateProfilePayload.lastName">
+        <label cLabel for="profile-last-name">Last name</label>
+        <input id="profile-last-name" cFormControl name="last-name" [(ngModel)]="updateProfilePayload.lastName">
       </div>
       <div class="mb-3">
-        <label cLabel>Email Address</label>
-        <input cFormControl name="email-address" disabled [(ngModel)]="updateProfilePayload.emailAddress">
+        <label cLabel for="profile-email-address">Email address</label>
+        <input id="profile-email-address" cFormControl name="email-address" disabled [(ngModel)]="updateProfilePayload.emailAddress">
       </div>
       <div class="mb-3">
-        <label cLabel>Phone Number</label>
-        <input cFormControl name="phone-number" type="tel" [(ngModel)]="updateProfilePayload.phoneNumber">
+        <label cLabel for="profile-phone-number">Phone number</label>
+        <input id="profile-phone-number" cFormControl name="phone-number" type="tel" [(ngModel)]="updateProfilePayload.phoneNumber">
       </div>
     </form>
   </c-modal-body>
 
   <c-modal-footer>
     <button cButton color="secondary" (click)="dismissUpdateProfileModal()">
-      Close
+      Cancel
     </button>
-    <button cButton color="success" [disabled]="isUpdatingProfile" (click)="updateProfile()">Update Profile</button>
+    <button cButton color="primary" [disabled]="isUpdatingProfile" (click)="updateProfile()">Update profile</button>
   </c-modal-footer>
 </c-modal>
 
 <c-modal [(visible)]="isUpdatePasswordModalVisible">
   <c-modal-header>
-    <h5 cModalTitle>Change Password</h5>
+    <h5 cModalTitle>Change password</h5>
   </c-modal-header>
 
   <c-modal-body>
@@ -112,28 +106,35 @@
         dismissible
         color="danger"
         [(visible)]="hasError">
-        {{errorMessage}}
+        {{ errorMessage }}
       </c-alert>
 
       <div class="mb-3">
-        <label cLabel>Current Password</label>
-        <input cFormControl name="current-password" type="password" [(ngModel)]="updatePasswordPayload.currentPassword">
+        <label cLabel for="current-password">Current password</label>
+        <input id="current-password" cFormControl name="current-password" type="password" autocomplete="current-password" [(ngModel)]="updatePasswordPayload.currentPassword">
       </div>
       <div class="mb-3">
-        <label cLabel>Current Password</label>
-        <input cFormControl name="password" type="password" [(ngModel)]="updatePasswordPayload.password">
+        <label cLabel for="new-password">New password</label>
+        <input id="new-password" cFormControl name="password" type="password" autocomplete="new-password" [(ngModel)]="updatePasswordPayload.password">
+        <div cFormText>{{ passwordHelpText }}</div>
+        <ul class="password-requirements">
+          <li [class.is-met]="passwordChecks.length">At least 8 characters</li>
+          <li [class.is-met]="passwordChecks.capital">A capital letter</li>
+          <li [class.is-met]="passwordChecks.number">A number</li>
+          <li [class.is-met]="passwordChecks.special">A special character</li>
+        </ul>
       </div>
       <div class="mb-3">
-        <label cLabel>Current Password</label>
-        <input cFormControl name="confirm-password" type="password" [(ngModel)]="updatePasswordPayload.confirmPassword">
+        <label cLabel for="confirm-new-password">Confirm new password</label>
+        <input id="confirm-new-password" cFormControl name="confirm-password" type="password" autocomplete="new-password" [(ngModel)]="updatePasswordPayload.confirmPassword">
       </div>
     </form>
   </c-modal-body>
 
   <c-modal-footer>
     <button cButton color="secondary" (click)="dismissUpdatePasswordModal()">
-      Close
+      Cancel
     </button>
-    <button cButton color="success" [disabled]="isUpdatingPassword" (click)="updatePassword()">Change Password</button>
+    <button cButton color="primary" [disabled]="isUpdatingPassword" (click)="updatePassword()">Change password</button>
   </c-modal-footer>
 </c-modal>

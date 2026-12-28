@@ -35,6 +35,10 @@ public class Mappings : IRegister
             .Map(x => x.Latitude, y => y.Y)
             .Compile();
 
+        config.NewConfig<IssueComment, IssueCommentRes>()
+            .Map(x => x.AuthorName, y => y.Author == null ? null : y.Author.FullName())
+            .Compile();
+
         config.NewConfig<Issue, IssueRes>()
             .AfterMapping((model, vm) =>
             {
@@ -42,8 +46,8 @@ public class Mappings : IRegister
                 vm.FacilityName = model.Facility?.Name;
 
                 vm.FilerTenantId = model.FiledBy?.Id;
-                vm.FilerUserId = model.FiledBy?.User?.Id;
-                vm.FilerName = model.FiledBy?.User?.FullName() ?? model.FiledBy?.Name;
+                vm.FilerUserId = model.Filer?.Id ?? model.FiledBy?.User?.Id;
+                vm.FilerName = model.Filer?.FullName() ?? model.FiledBy?.User?.FullName() ?? model.FiledBy?.Name;
             })
             .Compile();
     }

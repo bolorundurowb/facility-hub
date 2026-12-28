@@ -73,11 +73,52 @@ describe('IssueDetailsComponent', () => {
     expect(showSuccess).toHaveBeenCalledWith('Comment added');
   });
 
+  describe('status card', () => {
+    const steps = () => Array.from(harness.routeNativeElement!.querySelectorAll('.status-steps .step'));
+
+    it('marks the steps up to the current status as done', async () => {
+      await open('manager-1', IssueStatus.REPAIR_SCHEDULED);
+
+      expect(steps().map(step => step.classList.contains('done'))).toEqual([ true, true, true, false, false ]);
+      expect(steps()[2].getAttribute('aria-current')).toBe('step');
+      expect(steps()[2].textContent).toContain('Repair scheduled');
+    });
+
+    it('shows a duplicate issue without the progress steps', async () => {
+      await open('manager-1', IssueStatus.DUPLICATE);
+
+      expect(steps()).toHaveLength(0);
+      expect(harness.routeNativeElement!.querySelector('.status-badge-duplicate')).not.toBeNull();
+    });
+  });
+
+  it('formats the scheduled repair window', async () => {
+    const component = await open('manager-1', IssueStatus.REPAIR_SCHEDULED);
+    component.issue = anIssue({ scheduledRepairDate: '2027-01-05', scheduledRepairStartTime: '09:00:00', scheduledRepairEndTime: '13:30:00' });
+
+    expect(component.scheduledRepairWindow()).toBe('5 Jan 2027, 9:00 am to 1:30 pm');
+  });
+
+  it('lets the tenant reopen a repaired issue with a reason', async () => {
+    const updated = anIssue({ status: IssueStatus.REPAIR_SCHEDULED });
+    const send = vi.spyOn(issues, 'transition').mockResolvedValue(updated);
+    const component = await open('tenant-1', IssueStatus.REPAIRED);
+    component.showReopenModal();
+    component.reopenReason = 'Still leaking';
+
+    await component.reopenIssue();
+
+    expect(send).toHaveBeenCalledWith('i1', IssueTransitions.REOPEN, { reason: 'Still leaking' });
+    expect(component.issue).toBe(updated);
+    expect(component.isReopenModalVisible).toBe(false);
+    expect(issues.getOneLogs).toHaveBeenCalledTimes(2);
+  });
+
   describe('actions offered', () => {
     it.each([
-      { status: IssueStatus.FILED, offered: [ 'Mark as duplicate', 'Mark as validated', 'Change priority' ] },
-      { status: IssueStatus.VALIDATED, offered: [ 'Schedule repair', 'Change priority' ] },
-      { status: IssueStatus.REPAIR_SCHEDULED, offered: [ 'Mark as repaired', 'Change priority' ] },
+      { status: IssueStatus.FILED, offered: [ 'Mark as duplicate', 'Change priority', 'Mark as validated' ] },
+      { status: IssueStatus.VALIDATED, offered: [ 'Change priority', 'Schedule repair' ] },
+      { status: IssueStatus.REPAIR_SCHEDULED, offered: [ 'Change priority', 'Mark as repaired' ] },
       { status: IssueStatus.REPAIRED, offered: [ 'Change priority' ] },
       { status: IssueStatus.CLOSED, offered: [ 'Change priority' ] },
       { status: IssueStatus.DUPLICATE, offered: [ 'Change priority' ] },
@@ -90,7 +131,7 @@ describe('IssueDetailsComponent', () => {
     it.each([
       { status: IssueStatus.VALIDATED, offered: [] },
       { status: IssueStatus.REPAIR_SCHEDULED, offered: [] },
-      { status: IssueStatus.REPAIRED, offered: [ 'Confirm issue resolved', 'Reopen issue' ] },
+      { status: IssueStatus.REPAIRED, offered: [ 'Reopen issue', 'Confirm issue resolved' ] },
       { status: IssueStatus.CLOSED, offered: [] },
       { status: IssueStatus.DUPLICATE, offered: [] },
     ])('to the tenant on a $status issue: $offered', async ({ status, offered }) => {
@@ -206,6 +247,21 @@ describe('IssueDetailsComponent', () => {
 
       expect(component.errorMessage).toBe('File too large');
       expect(component.isUploadingDoc).toBe(false);
+    });
+
+    it('asks before deleting a document and deletes it once confirmed', async () => {
+      vi.spyOn(issues, 'deleteDocument').mockResolvedValue({ message: 'Document deleted' });
+      const component = await open('manager-1');
+
+      component.showDeleteModal(aDocument('d1'));
+      expect(component.isDeleteModalVisible).toBe(true);
+      expect(issues.deleteDocument).not.toHaveBeenCalled();
+
+      await component.deleteSelectedDocument();
+
+      expect(issues.deleteDocument).toHaveBeenCalledWith('i1', 'd1');
+      expect(component.documents.map(d => d.id)).toEqual([ 'd2' ]);
+      expect(component.isDeleteModalVisible).toBe(false);
     });
 
     it('removes a deleted document', async () => {

@@ -2,23 +2,10 @@ import { Component, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { DocumentRes, DocumentUploadPayload, IssueCommentRes, IssuePriority, IssueRes, IssueStatus, IssueTransitions } from '../../models';
 import { Title } from '@angular/platform-browser';
 import { ActivatedRoute } from '@angular/router';
-import { Location } from '@angular/common';
 import { FileDownloadService, IssuesService, NotificationService } from '../../services';
-import {
-  cilArrowLeft, cilCheck,
-  cilChevronDoubleLeft,
-  cilChevronDoubleRight,
-  cilCloudDownload,
-  cilCloudUpload,
-  cilNoteAdd,
-  cilObjectUngroup,
-  cilTrash,
-  cilUserPlus
-} from '@coreui/icons';
 import {
   mapDocumentTypeToText,
   mapIssueCategoryToText,
-  mapIssuePriorityToColour,
   mapIssueStatusToBadgeClass,
   mapIssueStatusToText
 } from '../../utils';
@@ -50,18 +37,6 @@ interface IssueEntryRes {
 export class IssueDetailsComponent implements OnInit {
   isLoading = true;
   loadError: string | undefined;
-  icons = {
-    cilCloudUpload,
-    cilNoteAdd,
-    cilCloudDownload,
-    cilTrash,
-    cilArrowLeft,
-    cilUserPlus,
-    cilCheck,
-    cilChevronDoubleLeft,
-    cilChevronDoubleRight,
-    cilObjectUngroup
-  };
 
   issueId?: string;
   issue?: IssueRes;
@@ -90,12 +65,14 @@ export class IssueDetailsComponent implements OnInit {
   isReopenModalVisible = false;
   reopenReason = '';
 
+  isDeleteModalVisible = false;
+  documentToDelete?: DocumentRes;
+
   isPriorityModalVisible = false;
   isUpdatingPriority = false;
   selectedPriority?: IssuePriority;
 
-  constructor(title: Title, private route: ActivatedRoute, private location: Location,
-              private downloadService: FileDownloadService, private issueService: IssuesService,
+  constructor(title: Title, private route: ActivatedRoute, private downloadService: FileDownloadService, private issueService: IssuesService,
               private notificationService: NotificationService) {
     title.setTitle('Issue details | Facility Hub');
   }
@@ -103,9 +80,27 @@ export class IssueDetailsComponent implements OnInit {
   protected readonly mapDocumentTypeToText = mapDocumentTypeToText;
   protected readonly getIssueBadgeClass = mapIssueStatusToBadgeClass;
   protected readonly mapIssueStatusToText = mapIssueStatusToText;
-  protected readonly mapIssuePriorityToColour = mapIssuePriorityToColour;
   protected readonly mapIssueCategoryToText = mapIssueCategoryToText;
   protected readonly issuePriorities = Object.values(IssuePriority);
+  protected readonly steps = [
+    IssueStatus.FILED,
+    IssueStatus.VALIDATED,
+    IssueStatus.REPAIR_SCHEDULED,
+    IssueStatus.REPAIRED,
+    IssueStatus.CLOSED
+  ];
+
+  get currentStep(): number {
+    return this.issue ? this.steps.indexOf(this.issue.status) : -1;
+  }
+
+  get isDuplicate(): boolean {
+    return this.issue?.status === IssueStatus.DUPLICATE;
+  }
+
+  get uploadLabel(): string {
+    return this.isTenant ? 'Provide evidence' : 'Upload document';
+  }
 
   async ngOnInit() {
     await this.load();
@@ -131,10 +126,6 @@ export class IssueDetailsComponent implements OnInit {
     } finally {
       this.isLoading = false;
     }
-  }
-
-  goBack() {
-    this.location.back();
   }
 
   async addComment() {
@@ -205,6 +196,25 @@ export class IssueDetailsComponent implements OnInit {
       document.url,
       `${document.id}-${document.fileName}`
     );
+  }
+
+  showDeleteModal(document: DocumentRes) {
+    this.documentToDelete = document;
+    this.isDeleteModalVisible = true;
+  }
+
+  dismissDeleteModal() {
+    this.isDeleteModalVisible = false;
+    this.documentToDelete = undefined;
+  }
+
+  async deleteSelectedDocument() {
+    const document = this.documentToDelete;
+    this.dismissDeleteModal();
+
+    if (document) {
+      await this.deleteDocument(document);
+    }
   }
 
   async deleteDocument(document: DocumentRes) {
@@ -470,8 +480,8 @@ export class IssueDetailsComponent implements OnInit {
   }
 
   private formatRepairDate(value: string): string {
-    return new Intl.DateTimeFormat('en-GB', {
-      day: '2-digit',
+    return new Intl.DateTimeFormat([ 'en-NG', 'en-GB' ], {
+      day: 'numeric',
       month: 'short',
       year: 'numeric',
       timeZone: 'UTC'
@@ -483,12 +493,12 @@ export class IssueDetailsComponent implements OnInit {
       return undefined;
     }
 
-    return new Intl.DateTimeFormat('en-GB', {
+    return new Intl.DateTimeFormat([ 'en-NG', 'en-GB' ], {
       hour: 'numeric',
       minute: '2-digit',
       hour12: true,
       timeZone: 'UTC'
-    }).format(new Date(`${date}T${time}Z`));
+    }).format(new Date(`${date}T${time}Z`)).toLowerCase();
   }
 
   private getTransitionStatus(): IssueTransitions | null {

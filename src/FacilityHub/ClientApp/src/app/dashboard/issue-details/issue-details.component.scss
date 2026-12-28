@@ -1,68 +1,210 @@
-.issue-header-row {
-  display: flex;
-  align-items: center;
+.facility-link {
+  font-weight: 600;
+}
 
-  button {
-    margin-right: var(--fh-space-3);
+.status-steps {
+  list-style: none;
+  margin: 0;
+  padding: 20px;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(130px, 100%), 1fr));
+  gap: 12px;
+}
+
+.step {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: var(--fh-font-size-control);
+  color: var(--fh-muted);
+
+  .bar {
+    height: 4px;
+    border-radius: 2px;
+    background: var(--fh-border);
   }
-}
 
-.issue-actions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: var(--fh-space-2);
-}
+  &.done {
+    color: var(--fh-text);
 
-.issue {
-  margin-top: var(--fh-space-3);
-  margin-bottom: var(--fh-space-4);
-
-  div {
-    margin-top: var(--fh-space-2);
-    margin-bottom: var(--fh-space-2);
-    margin-left: var(--fh-space-2);
-    font-weight: bold;
-    font-size: var(--fh-font-size-help);
-
-    span {
-      font-weight: normal;
-      font-size: 1.1rem;
+    .bar {
+      background: var(--fh-mark);
     }
   }
+
+  &.current {
+    font-weight: 600;
+  }
 }
 
-.comments {
-  margin-bottom: var(--fh-space-4);
+.duplicate-note {
+  margin: 0;
+  padding: 20px;
+  color: var(--fh-muted);
 }
 
-.comment {
-  margin-bottom: var(--fh-space-3);
-  padding: var(--fh-space-3) var(--fh-space-2);
-  border-bottom: 1px solid var(--fh-colour-border);
+.detail-grid {
+  margin: 0;
+  padding: 4px 20px 8px;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
+  column-gap: 32px;
+
+  div {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+    padding: 12px 0;
+    border-bottom: 1px solid var(--fh-border-subtle);
+  }
+
+  dt {
+    font-size: var(--fh-font-size-help);
+    font-weight: 400;
+    color: var(--fh-muted);
+  }
+
+  dd {
+    margin: 0;
+    font-weight: 500;
+    overflow-wrap: anywhere;
+  }
+}
+
+.muted {
+  color: var(--fh-muted);
+}
+
+.text-small {
+  font-size: var(--fh-font-size-help);
+}
+
+.nowrap {
+  white-space: nowrap;
+}
+
+.state-title {
+  font-weight: 600;
+  color: var(--fh-text);
+}
+
+.file-name,
+.timeline-title {
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.document-row {
+  flex-direction: row;
+  align-items: center;
+  gap: 12px;
+}
+
+.row-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.row-actions {
+  display: flex;
+  gap: 4px;
+}
+
+.timeline {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.timeline-item {
+  display: flex;
+  gap: 12px;
+  padding: 14px 20px;
+  border-bottom: 1px solid var(--fh-border-subtle);
+}
+
+.dot {
+  flex: none;
+  margin-top: 7px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--fh-mark);
+}
+
+.timeline-note {
+  font-size: var(--fh-font-size-control);
+  color: var(--fh-text-2);
 }
 
 .comment-meta {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
-  gap: var(--fh-space-3);
-  margin-bottom: var(--fh-space-1);
-  font-weight: bold;
-  font-size: var(--fh-font-size-help);
+  gap: 8px;
 }
 
 .comment-body {
   white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.dialog-form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.field-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(140px, 100%), 1fr));
+  gap: 16px;
+}
+
+.help,
+.dialog-text {
+  margin: 0;
+  font-size: var(--fh-font-size-help);
+  color: var(--fh-muted);
+}
+
+.dialog-text {
   font-size: var(--fh-font-size-body);
 }
 
-.comment-form {
-  margin-top: var(--fh-space-3);
-  margin-bottom: var(--fh-space-4);
+.spinner {
+  width: 28px;
+  height: 28px;
+  border: 3px solid var(--fh-border);
+  border-top-color: var(--fh-accent);
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
 }
 
-.popover-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: var(--fh-space-2);
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spinner {
+    animation-duration: 3s;
+  }
+}
+
+@media (max-width: 767.98px) {
+  .wide-only {
+    display: none;
+  }
+}
+
+@media (min-width: 768px) {
+  .narrow-only {
+    display: none;
+  }
 }

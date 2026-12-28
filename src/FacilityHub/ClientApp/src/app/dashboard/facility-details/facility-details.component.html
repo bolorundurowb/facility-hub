@@ -1,561 +1,536 @@
-<div>
-  <c-header>
-    <div class="facility-header-row">
-      <button cButton variant="ghost" color="dark" (click)="goBack()">
-        <svg [cIcon]="icons.cilArrowLeft" aria-hidden="true"></svg>
-        Back
-      </button>
-      <h3 class="page-title">Facility details</h3>
+<div class="fh-page">
+  <header class="fh-page-header">
+    <div class="fh-page-header-text">
+      <a class="fh-back-link" routerLink="/dashboard/facilities">
+        <fh-icon name="arrow-left" [size]="16"></fh-icon>
+        Facilities
+      </a>
+      <h1 class="page-title">{{ facility?.name || 'Facility details' }}</h1>
+      @if (facility) {
+        <p class="fh-page-subtitle">{{ facility.address }}</p>
+      }
     </div>
-  </c-header>
+    @if (canAdminister) {
+      <div class="fh-page-actions">
+        <button class="fh-btn" type="button" (click)="showEditModal()">Edit facility</button>
+        @if (facility?.isOwner) {
+          <button class="fh-btn" type="button" (click)="showArchiveModal()">Archive facility</button>
+        }
+      </div>
+    }
+  </header>
 
   @if (isLoading) {
-    <div class="loading">
-      <c-spinner color="primary" variant="grow"></c-spinner>
+    <div class="fh-state" role="status">
+      <span class="spinner" aria-hidden="true"></span>
+      <p>Loading facility</p>
     </div>
   }
 
   @if (!isLoading && loadError) {
-    <c-callout color="danger" class="page-error">
+    <div class="fh-card fh-state" role="alert">
       <p>{{ loadError }}</p>
-      <button cButton color="primary" (click)="load()">Try again</button>
-    </c-callout>
+      <button class="fh-btn fh-btn-primary" type="button" (click)="load()">Try again</button>
+    </div>
   }
 
-  @if (!isLoading && !loadError) {
-    @if (!facility) {
-      <c-callout color="danger">
-        The facility you are trying to view does not exist or you do not have permissions to view it.
-      </c-callout>
+  @if (!isLoading && !loadError && !facility) {
+    <div class="fh-alert fh-alert-danger" role="alert">
+      The facility you are trying to view does not exist or you do not have permission to view it.
+    </div>
+  }
+
+  @if (!isLoading && !loadError && facility) {
+    @if (facility.isArchived) {
+      <div class="fh-alert fh-alert-warning" role="status">
+        <fh-icon name="info"></fh-icon>
+        This facility is archived. Its issues and documents are kept for history, but it no longer appears in the default lists.
+      </div>
     }
-    @if (facility) {
-      <c-container>
+
+    <div class="overview">
+      <section class="fh-card map-card" aria-label="Location">
         @if (facility.location) {
-          <div class="facility-image"
+          <div class="map-box"
             leaflet
+            role="img"
+            [attr.aria-label]="'Map showing ' + facility.name"
             [leafletOptions]="getMapOptions(facility)"
             (leafletMapReady)="onMapReady($event)">
           </div>
-        }
-        @if (!facility.location) {
-          <img class="facility-image"
-            src="/assets/images/no-location.png"
-            alt="No map location is available for this facility">
-        }
-        <div class="facility-name">{{ facility.name }}</div>
-        <div class="facility-address">{{ facility.address }}</div>
-        @if (facility.isArchived) {
-          <c-callout color="warning">
-            This facility is archived. Its issues and documents are kept for history, but it no longer appears in the default lists.
-          </c-callout>
-        }
-        @if (canAdminister) {
-          <div class="action-row">
-            <button cButton color="primary" (click)="showEditModal()">
-              <svg [cIcon]="icons.cilPencil" aria-hidden="true"></svg>
-              Edit facility
-            </button>
-            @if (facility.isOwner) {
-              <button cButton
-                color="danger"
-                variant="outline"
-                cPopoverPlacement="bottom"
-                [cPopover]="archivePopover"
-                [cPopoverTrigger]="'click'">
-                <svg [cIcon]="icons.cilBan" aria-hidden="true"></svg>
-                Archive facility
-              </button>
-              <ng-template #archivePopover>
-                <h3 class="popover-header">
-                  Confirm archive
-                </h3>
-                <div class="popover-body">
-                  <p>Archive this facility? Its issues and documents will be kept, but it will disappear from the default lists.</p>
-                  <div class="popover-actions">
-                    <button cButton color="secondary">Cancel</button>
-                    <button cButton color="danger" [disabled]="isArchiving" (click)="archiveFacility()">Archive</button>
-                  </div>
-                </div>
-              </ng-template>
-            }
+        } @else {
+          <div class="fh-state no-map">
+            <fh-icon name="map-pin" [size]="28"></fh-icon>
+            <p>No map location has been set for this facility.</p>
           </div>
         }
-        @if ((facility.isOwner || facility.isManager) && !facility.owners.length) {
-          <c-callout color="warning">
-            This facility has no owner. Invite an owner before it can be archived or its owners can be changed.
-          </c-callout>
-        }
-        @if (facility.isOwner || facility.isManager) {
-          <div class="people">
-            <header>Owners</header>
-            @if (!facility.owners.length) {
-              <div>No owners have been added yet.</div>
-            }
-            @for (owner of facility.owners; track owner.id) {
-              <div class="person-row">
-                <span>{{ personName(owner) }} ({{ owner.emailAddress }})</span>
-                @if (canChangeOwners && facility.owners.length > 1) {
-                  <button cButton color="dark" variant="ghost" (click)="demoteOwner(owner)">Demote to manager</button>
-                  <button cButton color="danger" variant="ghost" (click)="removeOwner(owner)">Remove</button>
-                }
-              </div>
-            }
-            <header>Managers</header>
-            @if (!facility.managers.length) {
-              <div>No managers have been added yet.</div>
-            }
-            @for (manager of facility.managers; track manager.id) {
-              <div class="person-row">
-                <span>{{ personName(manager) }} ({{ manager.emailAddress }})</span>
-                @if (canAdminister) {
-                  <button cButton color="danger" variant="ghost" (click)="removeManager(manager)">Remove</button>
-                }
-              </div>
-            }
+      </section>
+
+      <section class="fh-card tenant-card">
+        <div class="fh-card-header">
+          <h2>Tenant</h2>
+        </div>
+        @if (facility.tenant) {
+          <div class="tenant-summary">
+            <div class="fh-avatar tenant-avatar" aria-hidden="true">{{ initials(facility.tenant.name || facility.tenant.emailAddress) }}</div>
+            <div>
+              <div class="tenant-name">{{ facility.tenant.name || facility.tenant.emailAddress }}</div>
+              @if (facility.tenant.endsAt) {
+                <div class="muted">Tenancy runs to {{ facility.tenant.endsAt | fhDate }}</div>
+              }
+            </div>
           </div>
-        }
-        <div class="tenant">
-          <header>Tenant details</header>
-          @if (!facility.tenant) {
-            <p>This facility has no current tenant.</p>
-            @if (canAdminister) {
-              <div class="tenant-action">
-                <button cButton
-                  color="primary"
-                  variant="ghost"
-                  (click)="showNewTenantModal()">
-                  <svg [cIcon]="icons.cilUserPlus" aria-hidden="true"></svg>
-                  Add tenant details
-                </button>
-              </div>
-            }
+          <dl class="detail-grid">
+            <div><dt>Email</dt><dd>{{ facility.tenant.emailAddress }}</dd></div>
+            <div><dt>Phone number</dt><dd>{{ facility.tenant.phoneNumber || 'Not given' }}</dd></div>
+            <div><dt>Tenancy started</dt><dd>{{ facility.tenant.startsAt | fhDate }}</dd></div>
+            <div><dt>Tenancy ends</dt><dd>{{ facility.tenant.endsAt | fhDate }}</dd></div>
+          </dl>
+          @if (currentPeriod; as period) {
+            <h3 class="fh-section-label tenancy-label">Rent and payment status</h3>
+            <ng-container [ngTemplateOutlet]="rentPeriod" [ngTemplateOutletContext]="{ $implicit: period }"></ng-container>
           }
-          @if (facility.tenant) {
-            <div>Name: <span>{{ facility.tenant.name || '(Not available)' }}</span></div>
-            <div>Email: <span>{{ facility.tenant.emailAddress }}</span></div>
-            <div>Phone: <span>{{ facility.tenant.phoneNumber || '(Not available)' }}</span></div>
-            <div>Tenancy started: <span>{{ facility.tenant.startsAt | fhDate }}</span></div>
-            <div>Tenancy ends: <span>{{ facility.tenant.endsAt | fhDate }}</span></div>
-            @if (currentPeriod; as period) {
-              <div>Rent and payment status</div>
-              <ng-container [ngTemplateOutlet]="rentPeriod" [ngTemplateOutletContext]="{ $implicit: period }"></ng-container>
-            }
-            @if (canAdminister) {
-              <section class="tenancy-actions" aria-label="Tenancy actions">
-                <button cButton color="primary" (click)="showTenancyModal('renew')">Renew tenancy</button>
-                <button cButton color="secondary" variant="outline" (click)="showTenancyModal('rent')">Set rent terms</button>
-                <button cButton color="secondary" variant="outline" [disabled]="currentPeriod?.rentAmount == null"
-                  (click)="showTenancyModal('payment')">Record rent payment</button>
-                <button cButton color="danger" variant="outline" (click)="showTenancyModal('end')">End tenancy</button>
-              </section>
-            }
-            @if ((facility.tenant.periods?.length ?? 0) > 1) {
-              <details class="tenancy-history">
-                <summary>Previous periods</summary>
-                @for (period of facility.tenant.periods?.slice(1); track period.periodStart) {
-                  <p>{{ period.periodStart | fhDate }} – {{ period.periodEnd | fhDate }}</p>
-                  <ng-container [ngTemplateOutlet]="rentPeriod" [ngTemplateOutletContext]="{ $implicit: period }"></ng-container>
-                }
-              </details>
-            }
+          @if (canAdminister) {
+            <div class="tenancy-actions" role="group" aria-label="Tenancy actions">
+              <button class="fh-btn fh-btn-primary" type="button" (click)="showTenancyModal('renew')">Renew tenancy</button>
+              <button class="fh-btn" type="button" (click)="showTenancyModal('rent')">Set rent terms</button>
+              <button class="fh-btn" type="button" [disabled]="currentPeriod?.rentAmount == null"
+                (click)="showTenancyModal('payment')">Record rent payment</button>
+              <button class="fh-btn fh-btn-text danger-text" type="button" (click)="showTenancyModal('end')">End tenancy</button>
+            </div>
           }
-          @if (facility.previousTenancies?.length) {
+          @if ((facility.tenant.periods?.length ?? 0) > 1) {
             <details class="tenancy-history">
-              <summary>Ended tenancies</summary>
-              @for (tenancy of facility.previousTenancies; track tenancy.id) {
-                <h6>{{ tenancy.name }}</h6>
-                <p>Ended {{ tenancy.endedAt | fhDate }}</p>
-                @for (period of tenancy.periods; track period.periodStart) {
-                  <p>{{ period.periodStart | fhDate }} – {{ period.periodEnd | fhDate }}</p>
-                  <ng-container [ngTemplateOutlet]="rentPeriod" [ngTemplateOutletContext]="{ $implicit: period }"></ng-container>
-                }
+              <summary>Previous periods</summary>
+              @for (period of facility.tenant.periods?.slice(1); track period.periodStart) {
+                <p class="period-dates">{{ period.periodStart | fhDate }} to {{ period.periodEnd | fhDate }}</p>
+                <ng-container [ngTemplateOutlet]="rentPeriod" [ngTemplateOutletContext]="{ $implicit: period }"></ng-container>
               }
             </details>
           }
-          <ng-template #rentPeriod let-period>
+        } @else {
+          <div class="fh-state">
+            <fh-icon name="user" [size]="28"></fh-icon>
+            <p>No tenant yet. Add their details and they get an invitation to join Facility Hub.</p>
+            @if (canAdminister) {
+              <button class="fh-btn fh-btn-primary" type="button" (click)="showNewTenantModal()">
+                <fh-icon name="plus" [size]="18"></fh-icon>
+                Add tenant details
+              </button>
+            }
+          </div>
+        }
+        @if (facility.previousTenancies?.length) {
+          <details class="tenancy-history">
+            <summary>Ended tenancies</summary>
+            @for (tenancy of facility.previousTenancies; track tenancy.id) {
+              <h3>{{ tenancy.name }}</h3>
+              <p class="muted text-small">Ended {{ tenancy.endedAt | fhDate }}</p>
+              @for (period of tenancy.periods; track period.periodStart) {
+                <p class="period-dates">{{ period.periodStart | fhDate }} to {{ period.periodEnd | fhDate }}</p>
+                <ng-container [ngTemplateOutlet]="rentPeriod" [ngTemplateOutletContext]="{ $implicit: period }"></ng-container>
+              }
+            }
+          </details>
+        }
+        <ng-template #rentPeriod let-period>
+          <ul class="rent-period">
             @if (period.rentAmount != null) {
-              <p>Rent for the period: {{ period.rentAmount | number:'1.2-2' }} {{ period.currency }} · {{ period.duePattern }}</p>
-              <p>Recorded payments: {{ totalPaid(period) | number:'1.2-2' }} {{ period.currency }}</p>
+              <li>Rent for the period: {{ period.rentAmount | number:'1.2-2' }} {{ period.currency }} · {{ period.duePattern }}</li>
+              <li>Recorded payments: {{ totalPaid(period) | number:'1.2-2' }} {{ period.currency }}</li>
             }
-            <p>Status: {{ paymentStatus(period) }}</p>
+            <li>Status: {{ paymentStatus(period) }}</li>
             @if (period.paidAt) {
-              <p>Original payment date: {{ period.paidAt | fhDate }}</p>
+              <li>Original payment date: {{ period.paidAt | fhDate }}</li>
             }
-            @if (period.payments.length) {
-              <ul>
-                @for (payment of period.payments; track $index) {
-                  <li>{{ payment.date | fhDate }} · {{ payment.amount | number:'1.2-2' }} {{ period.currency }}</li>
-                }
-              </ul>
+            @for (payment of period.payments; track $index) {
+              <li class="muted">Paid {{ payment.date | fhDate }} · {{ payment.amount | number:'1.2-2' }} {{ period.currency }}</li>
             }
-          </ng-template>
+          </ul>
+        </ng-template>
+      </section>
+    </div>
+
+    @if (facility.isOwner || facility.isManager) {
+      <section class="fh-card">
+        <div class="fh-card-header">
+          <h2>Owners and managers</h2>
         </div>
-      </c-container>
-      <c-container>
-        <c-header>
-          <h5 class="section-title">Issues</h5>
-        </c-header>
-        <div class="action-row">
-          <button cButton
-            color="primary"
-            (click)="showNewIssueModal()">
-            <svg [cIcon]="icons.cilNoteAdd" aria-hidden="true"></svg>
-            Report issue
-          </button>
-        </div>
-        @if (!issues.length) {
-          <c-callout color="secondary" class="empty-state">
-            No issues have been reported on this facility.
-            Select Report issue to file one.
-          </c-callout>
-        }
-        @if (issues.length) {
-          <div class="desktop-table table-responsive">
-            <table cTable [striped]="true">
-              <thead>
-                <tr>
-                  <th scope="col">Code</th>
-                  <th scope="col">Occurred at</th>
-                  <th scope="col">Summary</th>
-                  <th scope="col">Location</th>
-                  <th scope="col">Category</th>
-                  <th scope="col">Priority</th>
-                  <th scope="col">Status</th>
-                  <th scope="col">Reported at</th>
-                </tr>
-              </thead>
-              <tbody>
-                @for (issue of issues; track issue.id) {
-                  <tr>
-                    <th scope="row">
-                      <a class="issue-code-link" [routerLink]="['/dashboard/issues', issue.id]">{{ issue.code }}</a>
-                    </th>
-                    <td>{{ issue.occurredAt | fhDate: true }}</td>
-                    <td>{{ issue.description | truncate: 75 : { trailingString: '...' } }}</td>
-                    <td>{{ issue.location | truncate: 25 : { trailingString: '...' } }}</td>
-                    <td>{{ mapIssueCategoryToText(issue.category) }}</td>
-                    <td>
-                      <c-badge [color]="mapIssuePriorityToColour(issue.priority)">
-                        {{ issue.priority }}
-                      </c-badge>
-                    </td>
-                    <td>
-                      <span class="status-badge" [ngClass]="getIssueBadgeClass(issue.status)">
-                        {{ mapIssueStatusToText(issue.status) }}
-                      </span>
-                    </td>
-                    <td>{{ issue.filedAt | fhDate: true }}</td>
-                  </tr>
-                }
-              </tbody>
-            </table>
+        @if (!facility.owners.length) {
+          <div class="fh-alert fh-alert-warning people-alert" role="status">
+            <fh-icon name="alert"></fh-icon>
+            This facility has no owner. Invite an owner before it can be archived or its owners can be changed.
           </div>
-          <div class="mobile-cards issue-cards">
-            @for (issue of issues; track issue.id) {
-              <a class="issue-card" [routerLink]="['/dashboard/issues', issue.id]">
-                <div class="issue-card-header">
-                  <strong>{{ issue.code }}</strong>
-                  <span class="status-badge" [ngClass]="getIssueBadgeClass(issue.status)">
-                    {{ mapIssueStatusToText(issue.status) }}
-                  </span>
-                </div>
-                <p class="issue-card-meta">{{ issue.description }}</p>
-                <p class="issue-card-meta">{{ issue.location }}</p>
-                <p class="issue-card-meta">{{ mapIssueCategoryToText(issue.category) }} · {{ issue.priority }}</p>
-                <p class="issue-card-meta">Occurred {{ issue.occurredAt | fhDate: true }}</p>
-              </a>
+        }
+        <h3 class="fh-section-label people-label">Owners</h3>
+        @if (!facility.owners.length) {
+          <p class="people-empty">No owners have been added yet.</p>
+        }
+        @for (owner of facility.owners; track owner.id) {
+          <div class="fh-list-item person">
+            <div class="fh-avatar" aria-hidden="true">{{ initials(personName(owner)) }}</div>
+            <div class="person-text">
+              <div class="person-name">{{ personName(owner) }}</div>
+              <div class="muted">{{ owner.emailAddress }}</div>
+            </div>
+            @if (canChangeOwners && facility.owners.length > 1) {
+              <div class="person-actions">
+                <button class="fh-btn" type="button" (click)="demoteOwner(owner)">Demote to manager</button>
+                <button class="fh-btn fh-btn-text danger-text" type="button" (click)="removeOwner(owner)">Remove</button>
+              </div>
             }
           </div>
         }
-      </c-container>
-      <c-container>
-        <c-header>
-          <h5 class="section-title">Documents</h5>
-        </c-header>
-        @if (!facility.isTenant) {
-          <div class="action-row">
-            <button cButton color="primary" (click)="showDocumentModal()">
-              <svg [cIcon]="icons.cilCloudUpload" aria-hidden="true"></svg>
-              Upload document
-            </button>
-          </div>
+        <h3 class="fh-section-label people-label">Managers</h3>
+        @if (!facility.managers.length) {
+          <p class="people-empty">No managers have been added yet.</p>
         }
-        @if (!documents.length) {
-          <c-callout color="secondary" class="empty-state">
-            No documents have been uploaded for this facility.
-            @if (!facility.isTenant) {
-              Upload a document to add one.
+        @for (manager of facility.managers; track manager.id) {
+          <div class="fh-list-item person">
+            <div class="fh-avatar" aria-hidden="true">{{ initials(personName(manager)) }}</div>
+            <div class="person-text">
+              <div class="person-name">{{ personName(manager) }}</div>
+              <div class="muted">{{ manager.emailAddress }}</div>
+            </div>
+            @if (canAdminister) {
+              <div class="person-actions">
+                <button class="fh-btn fh-btn-text danger-text" type="button" (click)="removeManager(manager)">Remove</button>
+              </div>
             }
-          </c-callout>
-        }
-        @if (documents.length) {
-          <div class="table-responsive">
-            <table cTable [striped]="true">
-              <thead>
-                <tr>
-                  <th scope="col">File name</th>
-                  <th scope="col">Type</th>
-                  <th scope="col">Size</th>
-                  <th scope="col">Uploaded at</th>
-                  <th scope="col">Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                @for (document of documents; track document.id) {
-                  <tr>
-                    <td>{{ document.fileName }}</td>
-                    <td>{{ mapDocumentTypeToText(document.type) }}</td>
-                    <td>{{ document.fileSize | filesize }}</td>
-                    <td>{{ document.createdAt | fhDate: true }}</td>
-                    <td>
-                      <button cButton
-                        color="dark"
-                        variant="ghost"
-                        aria-label="Download file"
-                        cPopover="Download file"
-                        cPopoverPlacement="left"
-                        [cPopoverTrigger]="'hover'"
-                        (click)="downloadFile(document)">
-                        <svg [cIcon]="icons.cilCloudDownload" size="lg" aria-hidden="true"></svg>
-                      </button>
-                      |
-                      <button cButton
-                        color="danger"
-                        variant="ghost"
-                        aria-label="Delete file"
-                        cPopoverPlacement="bottom"
-                        [cPopover]="popoverHtml"
-                        [cPopoverTrigger]="'click'"
-                        #deletePopover="cPopover">
-                        <svg [cIcon]="icons.cilTrash" size="lg" aria-hidden="true"></svg>
-                      </button>
-                      <ng-template #popoverHtml>
-                        <h3 class="popover-header">
-                          Confirm delete
-                        </h3>
-                        <div class="popover-body">
-                          <p>Are you sure you want to delete this file? This action is permanent and cannot be reversed.</p>
-                          <div class="popover-actions">
-                            <button cButton color="secondary" (click)="deletePopover.visible.set(false)">Cancel</button>
-                            <button cButton color="danger" (click)="deleteDocument(document); deletePopover.visible.set(false)">Delete</button>
-                          </div>
-                        </div>
-                      </ng-template>
-                    </td>
-                  </tr>
-                }
-              </tbody>
-            </table>
           </div>
         }
-      </c-container>
+      </section>
     }
+
+    <section class="fh-card">
+      <div class="fh-card-header">
+        <h2>Issues</h2>
+        <button class="fh-btn fh-btn-primary" type="button" (click)="showNewIssueModal()">
+          <fh-icon name="plus" [size]="18"></fh-icon>
+          Report issue
+        </button>
+      </div>
+      @if (!issues.length) {
+        <div class="fh-state">
+          <fh-icon name="alert" [size]="28"></fh-icon>
+          <p>No issues have been reported on this facility. Select Report issue to file one.</p>
+        </div>
+      } @else {
+        <div class="fh-table-wrap wide-only">
+          <table class="fh-table">
+            <thead>
+              <tr>
+                <th scope="col">Code</th>
+                <th scope="col">Summary</th>
+                <th scope="col">Location</th>
+                <th scope="col">Status</th>
+                <th scope="col">Occurred</th>
+                <th scope="col">Reported</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (issue of issues; track issue.id) {
+                <tr>
+                  <th scope="row">
+                    <a class="fh-code-link" [routerLink]="['/dashboard/issues', issue.id]">{{ issue.code }}</a>
+                  </th>
+                  <td>
+                    {{ issue.description | truncate: 75 : { trailingString: '...' } }}
+                    <div class="muted text-small">{{ mapIssueCategoryToText(issue.category) }} · {{ issue.priority }} priority</div>
+                  </td>
+                  <td>{{ issue.location | truncate: 25 : { trailingString: '...' } }}</td>
+                  <td>
+                    <span class="status-badge" [ngClass]="getIssueBadgeClass(issue.status)">{{ mapIssueStatusToText(issue.status) }}</span>
+                  </td>
+                  <td class="muted nowrap">{{ issue.occurredAt | fhDate: true }}</td>
+                  <td class="muted nowrap">{{ issue.filedAt | fhDate: true }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        <div class="narrow-only">
+          @for (issue of issues; track issue.id) {
+            <a class="fh-list-item" [routerLink]="['/dashboard/issues', issue.id]">
+              <span class="row-top">
+                <strong class="code">{{ issue.code }}</strong>
+                <span class="status-badge" [ngClass]="getIssueBadgeClass(issue.status)">{{ mapIssueStatusToText(issue.status) }}</span>
+              </span>
+              <span>{{ issue.description }}</span>
+              <span class="muted text-small">{{ issue.location }} · {{ mapIssueCategoryToText(issue.category) }} · {{ issue.priority }} priority</span>
+              <span class="muted text-small">Occurred {{ issue.occurredAt | fhDate: true }}</span>
+            </a>
+          }
+        </div>
+      }
+    </section>
+
+    <section class="fh-card">
+      <div class="fh-card-header">
+        <h2>Documents</h2>
+        @if (!facility.isTenant) {
+          <button class="fh-btn" type="button" (click)="showDocumentModal()">
+            <fh-icon name="upload" [size]="18"></fh-icon>
+            Upload document
+          </button>
+        }
+      </div>
+      @if (!documents.length) {
+        <div class="fh-state">
+          <fh-icon name="file" [size]="28"></fh-icon>
+          <p class="state-title">No documents yet</p>
+          @if (facility.isTenant) {
+            <p>The facility manager has not uploaded anything for this facility.</p>
+          } @else {
+            <p>Upload tenancy agreements, affidavits and tenant information for this facility.</p>
+          }
+        </div>
+      } @else {
+        <div class="fh-table-wrap wide-only">
+          <table class="fh-table fh-table-docs">
+            <thead>
+              <tr>
+                <th scope="col">File name</th>
+                <th scope="col">Type</th>
+                <th scope="col">Size</th>
+                <th scope="col">Uploaded</th>
+                <th scope="col">Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (document of documents; track document.id) {
+                <tr>
+                  <th scope="row" class="file-name">{{ document.fileName }}</th>
+                  <td>{{ mapDocumentTypeToText(document.type) }}</td>
+                  <td class="nowrap">{{ document.fileSize | filesize }}</td>
+                  <td class="muted nowrap">{{ document.createdAt | fhDate: true }}</td>
+                  <td>
+                    <ng-container *ngTemplateOutlet="documentActions; context: { $implicit: document }"></ng-container>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        <div class="narrow-only">
+          @for (document of documents; track document.id) {
+            <div class="fh-list-item document-row">
+              <div class="person-text">
+                <div class="file-name">{{ document.fileName }}</div>
+                <div class="muted text-small">{{ mapDocumentTypeToText(document.type) }} · {{ document.fileSize | filesize }} · {{ document.createdAt | fhDate: true }}</div>
+              </div>
+              <ng-container *ngTemplateOutlet="documentActions; context: { $implicit: document }"></ng-container>
+            </div>
+          }
+        </div>
+      }
+    </section>
   }
 </div>
 
+<ng-template #documentActions let-document>
+  <div class="row-actions">
+    <button class="fh-icon-btn" type="button" [attr.aria-label]="'Download ' + document.fileName" (click)="downloadFile(document)">
+      <fh-icon name="download"></fh-icon>
+    </button>
+    <button class="fh-icon-btn fh-icon-btn-danger" type="button" [attr.aria-label]="'Delete ' + document.fileName" (click)="showDeleteModal(document)">
+      <fh-icon name="trash"></fh-icon>
+    </button>
+  </div>
+</ng-template>
+
 <c-modal backdrop="static" [(visible)]="isEditModalVisible">
   <c-modal-header>
-    <h5 cModalTitle>Edit facility</h5>
+    <h2 cModalTitle>Edit facility</h2>
+    <button class="fh-icon-btn" type="button" aria-label="Cancel" [disabled]="isSavingFacility" (click)="dismissEditModal()">
+      <fh-icon name="close"></fh-icon>
+    </button>
   </c-modal-header>
-
   <c-modal-body>
-    <form cForm>
-      <c-alert
-        fade
-        dismissible
-        color="danger"
-        [(visible)]="hasError">
-        {{ errorMessage }}
-      </c-alert>
-
-      <div class="mb-3">
-        <label cLabel for="edit-facility-name">Facility name</label>
-        <input id="edit-facility-name" cFormControl name="edit-name" [(ngModel)]="editPayload.name">
+    <form class="dialog-form">
+      @if (hasError) {
+        <div class="fh-alert fh-alert-danger" role="alert">{{ errorMessage }}</div>
+      }
+      <div class="fh-field">
+        <label class="fh-label" for="edit-facility-name">Facility name</label>
+        <input id="edit-facility-name" class="fh-input" name="edit-name" [(ngModel)]="editPayload.name">
       </div>
-      <div class="mb-3">
-        <label cLabel for="edit-facility-address">Facility address</label>
-        <input id="edit-facility-address" cFormControl name="edit-address" [(ngModel)]="editPayload.address">
+      <div class="fh-field">
+        <label class="fh-label" for="edit-facility-address">Facility address</label>
+        <input id="edit-facility-address" class="fh-input" name="edit-address" [(ngModel)]="editPayload.address">
       </div>
-      <div class="mb-3">
-        <label cLabel id="edit-facility-location-label">Facility location</label>
-        <div class="map"
+      <div class="fh-field">
+        <span class="fh-label" id="edit-facility-location-label">Facility location</span>
+        <div class="edit-map"
           leaflet
           role="application"
           aria-labelledby="edit-facility-location-label"
+          aria-describedby="edit-facility-location-help"
           [leafletLayers]="editMapLayers"
           [leafletOptions]="getEditMapOptions()"
           (leafletClick)="editMapClicked($event)">
         </div>
-        <div cFormText>
-          Click the map to set the location. Click again to move the marker.
-        </div>
+        <div class="help" id="edit-facility-location-help">Click the map to set the location. Click again to move the marker.</div>
       </div>
     </form>
   </c-modal-body>
-
   <c-modal-footer>
-    <button cButton
-      color="secondary"
-      [disabled]="isSavingFacility"
-      (click)="dismissEditModal()">
-      Cancel
-    </button>
-    <button cButton color="primary"
-      [disabled]="isSavingFacility"
-      (click)="saveFacility()">
-      Save changes
-    </button>
+    <button class="fh-btn" type="button" [disabled]="isSavingFacility" (click)="dismissEditModal()">Cancel</button>
+    <button class="fh-btn fh-btn-primary" type="button" [disabled]="isSavingFacility" (click)="saveFacility()">Save changes</button>
+  </c-modal-footer>
+</c-modal>
+
+<c-modal backdrop="static" [(visible)]="isArchiveModalVisible">
+  <c-modal-header>
+    <h2 cModalTitle>Archive this facility?</h2>
+  </c-modal-header>
+  <c-modal-body>
+    <p class="dialog-text">Its issues and documents will be kept, but it will disappear from the default lists.</p>
+  </c-modal-body>
+  <c-modal-footer>
+    <button class="fh-btn" type="button" [disabled]="isArchiving" (click)="dismissArchiveModal()">Cancel</button>
+    <button class="fh-btn fh-btn-danger" type="button" [disabled]="isArchiving" (click)="archiveFacility()">Archive facility</button>
+  </c-modal-footer>
+</c-modal>
+
+<c-modal backdrop="static" [(visible)]="isDeleteModalVisible">
+  <c-modal-header>
+    <h2 cModalTitle>Delete {{ documentToDelete?.fileName }}?</h2>
+  </c-modal-header>
+  <c-modal-body>
+    <p class="dialog-text">The file is removed permanently and cannot be restored.</p>
+  </c-modal-body>
+  <c-modal-footer>
+    <button class="fh-btn" type="button" (click)="dismissDeleteModal()">Cancel</button>
+    <button class="fh-btn fh-btn-danger" type="button" (click)="deleteSelectedDocument()">Delete document</button>
   </c-modal-footer>
 </c-modal>
 
 <c-modal backdrop="static" [(visible)]="isNewDocModalVisible">
   <c-modal-header>
-    <h5 cModalTitle>Add facility document</h5>
+    <h2 cModalTitle>Upload document</h2>
+    <button class="fh-icon-btn" type="button" aria-label="Cancel" [disabled]="isUploadingDoc" (click)="dismissDocumentModal()">
+      <fh-icon name="close"></fh-icon>
+    </button>
   </c-modal-header>
-
   <c-modal-body>
-    <form cForm>
-      <c-alert
-        fade
-        dismissible
-        color="danger"
-        [(visible)]="hasError">
-        {{ errorMessage }}
-      </c-alert>
-
-      <div class="mb-3">
-        <label cLabel for="facility-document-type">Document type</label>
-        <select id="facility-document-type" cSelect name="document-type" class="mb-3" [(ngModel)]="newDocPayload.type">
+    <form class="dialog-form">
+      @if (hasError) {
+        <div class="fh-alert fh-alert-danger" role="alert">{{ errorMessage }}</div>
+      }
+      <div class="fh-field">
+        <label class="fh-label" for="facility-document-type">Document type</label>
+        <select id="facility-document-type" class="fh-input" name="document-type" [(ngModel)]="newDocPayload.type">
           <option value="Affidavit">Affidavit</option>
           <option value="TenancyAgreement">Tenancy agreement</option>
           <option value="TenantInformationSheet">Tenant information</option>
           <option value="Other">Other</option>
         </select>
       </div>
-      <div class="mb-3">
-        <label cLabel for="facility-document-file">File</label>
-        <input id="facility-document-file" cFormControl
+      <div class="fh-field">
+        <label class="fh-label" for="facility-document-file">File</label>
+        <input id="facility-document-file" class="fh-input"
           type="file"
           name="document-file"
+          aria-describedby="facility-document-file-help"
           accept=".pdf, .doc, .docx, .xls, .xlsx, .jpeg, .jpg, .png"
           (change)="documentSelected($event)"/>
-        <div cFormText>
-          We only support PDF, DOCX, JPG, PNG and XLSX files.
-        </div>
+        <div class="help" id="facility-document-file-help">PDF, DOCX, XLSX, JPG or PNG.</div>
       </div>
     </form>
   </c-modal-body>
-
   <c-modal-footer>
-    <button cButton
-      color="secondary"
-      [disabled]="isUploadingDoc"
-      (click)="dismissDocumentModal()">
-      Cancel
-    </button>
-    <button cButton color="primary"
-      [disabled]="isUploadingDoc"
-      (click)="uploadDocument()">
-      Upload document
-    </button>
+    <button class="fh-btn" type="button" [disabled]="isUploadingDoc" (click)="dismissDocumentModal()">Cancel</button>
+    <button class="fh-btn fh-btn-primary" type="button" [disabled]="isUploadingDoc" (click)="uploadDocument()">Upload document</button>
   </c-modal-footer>
 </c-modal>
 
 <c-modal backdrop="static" [(visible)]="isNewTenantModalVisible">
   <c-modal-header>
-    <h5 cModalTitle>Add facility tenant</h5>
+    <h2 cModalTitle>Add tenant</h2>
+    <button class="fh-icon-btn" type="button" aria-label="Cancel" [disabled]="isCreatingTenant" (click)="dismissNewTenantModal()">
+      <fh-icon name="close"></fh-icon>
+    </button>
   </c-modal-header>
-
   <c-modal-body>
-    <form cForm>
-      <c-alert
-        fade
-        dismissible
-        color="danger"
-        [(visible)]="hasError">
-        {{ errorMessage }}
-      </c-alert>
-
-      <div class="mb-3">
-        <label cLabel for="tenant-full-name">Tenant's full name</label>
-        <input id="tenant-full-name" cFormControl name="full-name" [(ngModel)]="newTenantPayload.name">
+    <form class="dialog-form">
+      @if (hasError) {
+        <div class="fh-alert fh-alert-danger" role="alert">{{ errorMessage }}</div>
+      }
+      <div class="fh-field">
+        <label class="fh-label" for="tenant-full-name">Tenant's full name</label>
+        <input id="tenant-full-name" class="fh-input" name="full-name" [(ngModel)]="newTenantPayload.name">
       </div>
-      <div class="mb-3">
-        <label cLabel for="tenant-email-address">Tenant's email address</label>
-        <input id="tenant-email-address" cFormControl name="email-address" type="email" [(ngModel)]="newTenantPayload.emailAddress">
-        <div cFormText>
-          When this tenancy is registered, the tenant will receive an invite to join the platform.
+      <div class="fh-field">
+        <label class="fh-label" for="tenant-email-address">Tenant's email address</label>
+        <input id="tenant-email-address" class="fh-input" name="email-address" type="email" aria-describedby="tenant-email-help" [(ngModel)]="newTenantPayload.emailAddress">
+        <div class="help" id="tenant-email-help">They receive an invitation to join Facility Hub when you save.</div>
+      </div>
+      <div class="fh-field">
+        <label class="fh-label" for="tenant-phone-number">Tenant's phone number <span class="fh-optional">(optional)</span></label>
+        <input id="tenant-phone-number" class="fh-input" name="phone-number" type="tel" [(ngModel)]="newTenantPayload.phoneNumber">
+      </div>
+      <div class="field-row">
+        <div class="fh-field">
+          <label class="fh-label" for="tenancy-start-date">Tenancy starts</label>
+          <input id="tenancy-start-date" class="fh-input" type="date" name="tenancy-start-date" [(ngModel)]="newTenantPayload.startsAt">
         </div>
-      </div>
-      <div class="mb-3">
-        <label cLabel for="tenant-phone-number">Tenant's phone number</label>
-        <input id="tenant-phone-number" cFormControl name="phone-number" type="tel" [(ngModel)]="newTenantPayload.phoneNumber">
-        <div cFormText>
-          Optional
+        <div class="fh-field">
+          <label class="fh-label" for="tenancy-end-date">Tenancy ends</label>
+          <input id="tenancy-end-date" class="fh-input" type="date" name="tenancy-end-date" [(ngModel)]="newTenantPayload.endsAt">
         </div>
-      </div>
-      <div class="mb-3">
-        <label cLabel for="tenancy-start-date">Tenancy start date</label>
-        <input id="tenancy-start-date" cFormControl type="date" name="tenancy-start-date" [(ngModel)]="newTenantPayload.startsAt">
-      </div>
-      <div class="mb-3">
-        <label cLabel for="tenancy-end-date">Tenancy end date</label>
-        <input id="tenancy-end-date" cFormControl type="date" name="tenancy-end-date" [(ngModel)]="newTenantPayload.endsAt">
-      </div>
-      <div class="mb-3">
-        <label cLabel for="rent-paid-date">Rent paid date</label>
-        <input id="rent-paid-date" cFormControl type="date" name="rent-paid-date" [(ngModel)]="newTenantPayload.paidAt">
+        <div class="fh-field">
+          <label class="fh-label" for="rent-paid-date">Rent paid on</label>
+          <input id="rent-paid-date" class="fh-input" type="date" name="rent-paid-date" [(ngModel)]="newTenantPayload.paidAt">
+        </div>
       </div>
     </form>
   </c-modal-body>
-
   <c-modal-footer>
-    <button cButton
-      color="secondary"
-      [disabled]="isCreatingTenant"
-      (click)="dismissNewTenantModal()">
-      Cancel
-    </button>
-    <button cButton color="primary"
-      [disabled]="isCreatingTenant"
-      (click)="inviteTenant()">
-      Invite tenant
-    </button>
+    <button class="fh-btn" type="button" [disabled]="isCreatingTenant" (click)="dismissNewTenantModal()">Cancel</button>
+    <button class="fh-btn fh-btn-primary" type="button" [disabled]="isCreatingTenant" (click)="inviteTenant()">Invite tenant</button>
   </c-modal-footer>
 </c-modal>
 
 <c-modal backdrop="static" [(visible)]="isTenancyModalVisible">
   <c-modal-header>
-    <h5 cModalTitle>{{ tenancyActionTitle }}</h5>
+    <h2 cModalTitle>{{ tenancyActionTitle }}</h2>
+    <button class="fh-icon-btn" type="button" aria-label="Cancel" [disabled]="isSavingTenancy" (click)="dismissTenancyModal()">
+      <fh-icon name="close"></fh-icon>
+    </button>
   </c-modal-header>
   <c-modal-body>
-    <form cForm>
-      <c-alert fade dismissible color="danger" [(visible)]="hasError">{{ errorMessage }}</c-alert>
+    <form class="dialog-form">
+      @if (hasError) {
+        <div class="fh-alert fh-alert-danger" role="alert">{{ errorMessage }}</div>
+      }
       @switch (tenancyAction) {
         @case ('renew') {
           <p>The new period must start after the current period ends. Previous periods are kept in the tenancy history.</p>
-          <div class="mb-3">
-            <label cLabel for="renew-start-date">New period start date</label>
-            <input id="renew-start-date" cFormControl type="date" name="renew-start-date" [(ngModel)]="renewalPayload.startsAt">
-          </div>
-          <div class="mb-3">
-            <label cLabel for="renew-end-date">New period end date</label>
-            <input id="renew-end-date" cFormControl type="date" name="renew-end-date" [(ngModel)]="renewalPayload.endsAt">
+          <div class="field-row">
+            <div class="fh-field">
+              <label class="fh-label" for="renew-start-date">New period starts</label>
+              <input id="renew-start-date" class="fh-input" type="date" name="renew-start-date" [(ngModel)]="renewalPayload.startsAt">
+            </div>
+            <div class="fh-field">
+              <label class="fh-label" for="renew-end-date">New period ends</label>
+              <input id="renew-end-date" class="fh-input" type="date" name="renew-end-date" [(ngModel)]="renewalPayload.endsAt">
+            </div>
           </div>
         }
         @case ('rent') {
-          <div class="mb-3">
-            <label cLabel for="rent-amount">Total rent for the period</label>
-            <input id="rent-amount" cFormControl type="number" min="0.01" step="0.01" name="rent-amount" [(ngModel)]="rentPayload.amount">
+          <div class="fh-field">
+            <label class="fh-label" for="rent-amount">Total rent for the period</label>
+            <input id="rent-amount" class="fh-input" type="number" min="0.01" step="0.01" name="rent-amount" [(ngModel)]="rentPayload.amount">
           </div>
-          <div class="mb-3">
-            <label cLabel for="rent-currency">Currency code</label>
-            <input id="rent-currency" cFormControl name="rent-currency" maxlength="3" [(ngModel)]="rentPayload.currency">
-            <div cFormText>Three-letter code, for example NGN.</div>
+          <div class="fh-field">
+            <label class="fh-label" for="rent-currency">Currency code</label>
+            <input id="rent-currency" class="fh-input" name="rent-currency" maxlength="3" aria-describedby="rent-currency-help" [(ngModel)]="rentPayload.currency">
+            <div class="help" id="rent-currency-help">Three-letter code, for example NGN.</div>
           </div>
-          <div class="mb-3">
-            <label cLabel for="rent-due-pattern">Payment schedule</label>
-            <select id="rent-due-pattern" cSelect name="rent-due-pattern" [(ngModel)]="rentPayload.duePattern">
+          <div class="fh-field">
+            <label class="fh-label" for="rent-due-pattern">Payment schedule</label>
+            <select id="rent-due-pattern" class="fh-input" name="rent-due-pattern" [(ngModel)]="rentPayload.duePattern">
               @for (pattern of duePatterns; track pattern) {
                 <option [value]="pattern">{{ pattern }}</option>
               }
@@ -563,13 +538,15 @@
           </div>
         }
         @case ('payment') {
-          <div class="mb-3">
-            <label cLabel for="payment-date">Payment date</label>
-            <input id="payment-date" cFormControl type="date" name="payment-date" [(ngModel)]="paymentPayload.date">
-          </div>
-          <div class="mb-3">
-            <label cLabel for="payment-amount">Amount paid ({{ currentPeriod?.currency }})</label>
-            <input id="payment-amount" cFormControl type="number" min="0.01" step="0.01" name="payment-amount" [(ngModel)]="paymentPayload.amount">
+          <div class="field-row">
+            <div class="fh-field">
+              <label class="fh-label" for="payment-date">Payment date</label>
+              <input id="payment-date" class="fh-input" type="date" name="payment-date" [(ngModel)]="paymentPayload.date">
+            </div>
+            <div class="fh-field">
+              <label class="fh-label" for="payment-amount">Amount paid ({{ currentPeriod?.currency }})</label>
+              <input id="payment-amount" class="fh-input" type="number" min="0.01" step="0.01" name="payment-amount" [(ngModel)]="paymentPayload.amount">
+            </div>
           </div>
         }
         @case ('end') {
@@ -579,74 +556,63 @@
     </form>
   </c-modal-body>
   <c-modal-footer>
-    <button cButton color="secondary" [disabled]="isSavingTenancy" (click)="dismissTenancyModal()">Cancel</button>
-    <button cButton [color]="tenancyAction === 'end' ? 'danger' : 'primary'"
+    <button class="fh-btn" type="button" [disabled]="isSavingTenancy" (click)="dismissTenancyModal()">Cancel</button>
+    <button class="fh-btn" type="button" [class.fh-btn-danger]="tenancyAction === 'end'" [class.fh-btn-primary]="tenancyAction !== 'end'"
       [disabled]="isSavingTenancy" (click)="saveTenancy()">{{ tenancyActionTitle }}</button>
   </c-modal-footer>
 </c-modal>
 
 <c-modal backdrop="static" [(visible)]="isReportModalVisible">
   <c-modal-header>
-    <h5 cModalTitle>Report issue</h5>
+    <h2 cModalTitle>Report an issue</h2>
+    <button class="fh-icon-btn" type="button" aria-label="Cancel" [disabled]="isFilingReport" (click)="dismissNewIssueModal()">
+      <fh-icon name="close"></fh-icon>
+    </button>
   </c-modal-header>
-
   <c-modal-body>
-    <form cForm>
-      <c-alert
-        fade
-        dismissible
-        color="danger"
-        [(visible)]="hasError">
-        {{ errorMessage }}
-      </c-alert>
-
-      <div class="mb-3">
-        <label cLabel for="issue-occurrence-date">When did the issue occur?</label>
-        <input id="issue-occurrence-date" cFormControl type="date" name="occurrence-date" [(ngModel)]="newIssuePayload.occurredAt">
+    <form class="dialog-form">
+      @if (hasError) {
+        <div class="fh-alert fh-alert-danger" role="alert">{{ errorMessage }}</div>
+      }
+      <div class="fh-field">
+        <label class="fh-label" for="issue-occurrence-date">When did it happen?</label>
+        <input id="issue-occurrence-date" class="fh-input" type="date" name="occurrence-date" [(ngModel)]="newIssuePayload.occurredAt">
       </div>
-      <div class="mb-3">
-        <label cLabel for="issue-description">Describe the issue</label>
-        <textarea id="issue-description" cFormControl name="issue-description" rows="4" [(ngModel)]="newIssuePayload.description"></textarea>
+      <div class="fh-field">
+        <label class="fh-label" for="issue-description">What is the problem?</label>
+        <textarea id="issue-description" class="fh-input" name="issue-description" rows="4" [(ngModel)]="newIssuePayload.description"></textarea>
       </div>
-      <div class="mb-3">
-        <label cLabel for="issue-location">Where did the issue occur?</label>
-        <input id="issue-location" cFormControl name="issue-location" [(ngModel)]="newIssuePayload.location">
+      <div class="fh-field">
+        <label class="fh-label" for="issue-location">Where in the facility?</label>
+        <input id="issue-location" class="fh-input" name="issue-location" placeholder="For example, kitchen" [(ngModel)]="newIssuePayload.location">
       </div>
-      <div class="mb-3">
-        <label cLabel for="issue-category">Category</label>
-        <select id="issue-category" cSelect name="issue-category" [(ngModel)]="newIssuePayload.category">
-          <option value="">Select a category</option>
-          @for (category of issueCategories; track category) {
-            <option [value]="category">{{ mapIssueCategoryToText(category) }}</option>
-          }
-        </select>
+      <div class="field-row">
+        <div class="fh-field">
+          <label class="fh-label" for="issue-category">Category</label>
+          <select id="issue-category" class="fh-input" name="issue-category" [(ngModel)]="newIssuePayload.category">
+            <option value="">Select a category</option>
+            @for (category of issueCategories; track category) {
+              <option [value]="category">{{ mapIssueCategoryToText(category) }}</option>
+            }
+          </select>
+        </div>
+        <div class="fh-field">
+          <label class="fh-label" for="issue-priority">Priority</label>
+          <select id="issue-priority" class="fh-input" name="issue-priority" [(ngModel)]="newIssuePayload.priority">
+            @for (priority of issuePriorities; track priority) {
+              <option [value]="priority">{{ priority }}</option>
+            }
+          </select>
+        </div>
       </div>
-      <div class="mb-3">
-        <label cLabel for="issue-priority">Priority</label>
-        <select id="issue-priority" cSelect name="issue-priority" [(ngModel)]="newIssuePayload.priority">
-          @for (priority of issuePriorities; track priority) {
-            <option [value]="priority">{{ priority }}</option>
-          }
-        </select>
-      </div>
-      <div class="mb-3">
-        <label cLabel for="issue-remedial-action">Did you take any remedial action?</label>
-        <input id="issue-remedial-action" cFormControl name="remedial-action" [(ngModel)]="newIssuePayload.remedialAction">
+      <div class="fh-field">
+        <label class="fh-label" for="issue-remedial-action">Anything you have done about it so far? <span class="fh-optional">(optional)</span></label>
+        <input id="issue-remedial-action" class="fh-input" name="remedial-action" [(ngModel)]="newIssuePayload.remedialAction">
       </div>
     </form>
   </c-modal-body>
-
   <c-modal-footer>
-    <button cButton
-      color="secondary"
-      [disabled]="isFilingReport"
-      (click)="dismissNewIssueModal()">
-      Cancel
-    </button>
-    <button cButton color="primary"
-      [disabled]="isFilingReport"
-      (click)="reportIssue()">
-      File report
-    </button>
+    <button class="fh-btn" type="button" [disabled]="isFilingReport" (click)="dismissNewIssueModal()">Cancel</button>
+    <button class="fh-btn fh-btn-primary" type="button" [disabled]="isFilingReport" (click)="reportIssue()">File report</button>
   </c-modal-footer>
 </c-modal>

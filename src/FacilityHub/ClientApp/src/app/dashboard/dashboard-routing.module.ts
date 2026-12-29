@@ -34,6 +34,10 @@ const routes: Routes = [
     component: IssueDetailsComponent,
   },
   {
+    path: 'contractors',
+    loadComponent: () => import('./contractors/contractors.component').then(m => m.ContractorsComponent)
+  },
+  {
     path: 'profile',
     component: ProfileComponent,
   },

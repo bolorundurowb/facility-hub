@@ -9,11 +9,13 @@ import {
   mapIssueStatusToBadgeClass,
   mapIssueStatusToText
 } from '../../utils';
+import { Contractor, ContractorsService } from '../../services/contractors.service';
 import { HttpEventType } from '@angular/common/http';
 
 interface TransitionIssuePayload {
   repairCosts?: RepairCosts;
   notes?: string;
+  contractorId?: string;
   repairerName?: string;
   repairerPhoneNumber?: string;
   scheduledRepairDate?: string;
@@ -57,6 +59,9 @@ export class IssueDetailsComponent implements OnInit {
   isUploadingDoc = false;
   newDocPayload: DocumentUploadPayload = {};
 
+  contractors: Contractor[] = [];
+  contractorsLoading = false;
+  contractorLoadError = false;
   isTransitioning = false;
   isTransitionModalVisible = false;
   transitionPayload: TransitionIssuePayload = {};
@@ -113,7 +118,7 @@ export class IssueDetailsComponent implements OnInit {
   selectedPriority?: IssuePriority;
 
   constructor(title: Title, private route: ActivatedRoute, private downloadService: FileDownloadService, private issueService: IssuesService,
-              private notificationService: NotificationService) {
+              private notificationService: NotificationService, private contractorsService: ContractorsService) {
     title.setTitle('Issue details | Facility Hub');
   }
 
@@ -293,6 +298,24 @@ export class IssueDetailsComponent implements OnInit {
       };
     }
     this.isTransitionModalVisible = true;
+    if (this.issue?.status === IssueStatus.VALIDATED) void this.loadContractors();
+  }
+
+  get selectedContractor() {
+    return this.contractors.find(c => c.id === this.transitionPayload.contractorId);
+  }
+
+  async loadContractors() {
+    this.contractorsLoading = true;
+    this.contractorLoadError = false;
+    this.contractors = [];
+    try {
+      this.contractors = (await this.contractorsService.getAll()).filter(c => !c.archived);
+    } catch {
+      this.contractorLoadError = true;
+    } finally {
+      this.contractorsLoading = false;
+    }
   }
 
   dismissTransitionModal() {

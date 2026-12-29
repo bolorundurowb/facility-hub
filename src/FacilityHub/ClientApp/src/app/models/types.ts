@@ -79,6 +79,9 @@ export interface IssueRes extends RepairCosts {
   filerName?: string;
   filedAt: string;
   repairer?: {
+    contractorId?: string;
+    emailAddress?: string;
+    trade?: string;
     name?: string;
     phoneNumber: string;
   };

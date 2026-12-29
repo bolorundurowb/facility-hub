@@ -1,4 +1,4 @@
-﻿using FacilityHub.DataContext;
+using FacilityHub.DataContext;
 using FacilityHub.Enums;
 using FacilityHub.Extensions;
 using FacilityHub.Helpers;
@@ -172,10 +172,10 @@ public class IssueService(
 
     public async Task ScheduleRepair(Issue issue, User manager, string? notes, string? repairerName,
         string? repairerPhoneNumber, DateOnly? scheduledRepairDate, TimeOnly? scheduledRepairStartTime,
-        TimeOnly? scheduledRepairEndTime, RepairCostsReq? costs = null)
+        TimeOnly? scheduledRepairEndTime, RepairCostsReq? costs = null, Contractor? contractor = null)
     {
         issue.ScheduleRepair(manager, notes, repairerName, repairerPhoneNumber, scheduledRepairDate,
-            scheduledRepairStartTime, scheduledRepairEndTime);
+            scheduledRepairStartTime, scheduledRepairEndTime, contractor);
         ApplyRepairCosts(issue, costs);
         await dbContext.SaveChangesAsync();
         await NotifyStatusChanged(issue, manager);

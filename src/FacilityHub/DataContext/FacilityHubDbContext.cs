@@ -7,6 +7,8 @@ namespace FacilityHub.DataContext;
 
 public class FacilityHubDbContext(DbContextOptions<FacilityHubDbContext> options) : DbContext(options)
 {
+    public DbSet<Contractor> Contractors => Set<Contractor>();
+
     public DbSet<Document> Documents => Set<Document>();
 
     public DbSet<Facility> Facilities => Set<Facility>();
@@ -26,6 +28,7 @@ public class FacilityHubDbContext(DbContextOptions<FacilityHubDbContext> options
     {
         modelBuilder.HasPostgresExtension("uuid-ossp");
 
+        modelBuilder.ApplyConfiguration(new ContractorEntityConfiguration());
         modelBuilder.ApplyConfiguration(new DocumentEntityConfiguration());
         modelBuilder.ApplyConfiguration(new FacilityEntityConfiguration());
         modelBuilder.ApplyConfiguration(new FacilityInvitationEntityConfiguration());

@@ -1,4 +1,4 @@
-﻿using FacilityHub.Enums;
+using FacilityHub.Enums;
 using FacilityHub.Models.Data;
 using FacilityHub.Models.DTOs;
 using FacilityHub.Models.Request;
@@ -26,7 +26,8 @@ public interface IIssueService
     Task MarkAsValidated(Issue issue, User manager, string? notes);
 
     Task ScheduleRepair(Issue issue, User manager, string? notes, string? repairerName, string? repairerPhoneNumber,
-        DateOnly? scheduledRepairDate, TimeOnly? scheduledRepairStartTime, TimeOnly? scheduledRepairEndTime, RepairCostsReq? costs = null);
+        DateOnly? scheduledRepairDate, TimeOnly? scheduledRepairStartTime, TimeOnly? scheduledRepairEndTime,
+        RepairCostsReq? costs = null, Contractor? contractor = null);
 
     Task MarkAsDuplicate(Issue issue, User manager, string? notes);
 

@@ -1,9 +1,10 @@
-﻿import { TestBed } from '@angular/core/testing';
+import { TestBed } from '@angular/core/testing';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { IssueDetailsComponent } from './issue-details.component';
 import { HttpResponse } from '@angular/common/http';
 import { Subject } from 'rxjs';
 import { AuthService, IssuesService, NotificationService } from '../../services';
+import { ContractorsService } from '../../services/contractors.service';
 import { IssueStatus, IssueTransitions } from '../../models';
 import { provideTestHttp } from '../../../testing/providers';
 import { aDocument, anIssue } from '../../../testing/data';
@@ -41,6 +42,22 @@ describe('IssueDetailsComponent', () => {
   };
 
   const actions = () => buttonTexts(harness.fixture).filter(text => ACTIONS.includes(text));
+
+  it('selects an active contractor when scheduling a repair', async () => {
+    const contractor = { id: 'c1', name: 'Adebayo Plumbing', trade: 'Plumbing', phoneNumber: '0800',
+      emailAddress: null, notes: null, archived: false };
+    vi.spyOn(TestBed.inject(ContractorsService), 'getAll').mockResolvedValue([
+      contractor, { ...contractor, id: 'c2', archived: true }
+    ]);
+    const component = await open('manager-1', IssueStatus.VALIDATED);
+    await component.loadContractors();
+    expect(component.contractors).toEqual([contractor]);
+    component.transitionPayload.contractorId = contractor.id;
+    expect(component.selectedContractor).toEqual(contractor);
+    const transition = vi.spyOn(issues, 'transition').mockResolvedValue(anIssue({ status: IssueStatus.REPAIR_SCHEDULED }));
+    await component.transitionIssue();
+    expect(transition).toHaveBeenCalledWith('i1', IssueTransitions.SCHEDULE_REPAIR, { contractorId: 'c1' });
+  });
 
   it('loads the issue named in the URL', async () => {
     const component = await open('manager-1');

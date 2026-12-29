@@ -62,6 +62,12 @@ Use `npm run test:coverage` to write a coverage report to `coverage/facilityhub`
 
 Run every test project affected by your change with `dotnet test <path-to-project>`. Tests that use a database may need Docker to be running.
 
+### Releases
+
+Before opening a release pull request from `dev` into `master`, increase `<Version>` in `src/FacilityHub/facilityhub.csproj` using semantic versioning (`major.minor.patch`). This is the version of the complete application, including the web client. The release workflow checks that the version is greater than the one on `master`.
+
+Merging into `master` builds and publishes the application image to GitHub Container Registry and Docker Hub with the full version, major and minor version, and `latest` tags. Once both images are published, the workflow creates the matching Git tag and publishes a GitHub release with generated release notes.
+
 ### Database changes
 
 Generate migrations with the Entity Framework Core tools rather than writing them by hand:

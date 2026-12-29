@@ -72,7 +72,7 @@ The database is not published on a host port. Only the application publishes `HT
 
 ### Use a published image
 
-Pushing a Git tag publishes the application image to GitHub Container Registry and Docker Hub. You can run a versioned image from either registry instead of building locally. In `.env` set, for example:
+Merging a release into `master` publishes the application image to GitHub Container Registry and Docker Hub, creates a Git tag and publishes a GitHub release. You can run a versioned image from either registry instead of building locally. In `.env` set, for example:
 
 ```sh
 FACILITY_HUB_IMAGE=ghcr.io/bolorundurowb/facility-hub:1.0.0

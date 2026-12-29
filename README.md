@@ -15,12 +15,14 @@ Facility Hub is a free and open-source web application for managing facilities. 
 
 ## Features
 
-- **Facilities:** record the name, address and map location of each facility, and find them by name, address or role.
-- **People:** invite owners, managers and tenants by email address.
-- **Tenancies:** keep tenant contact details, tenancy periods and payment dates.
+- **Facilities:** record the name, address and map location of each facility, correct those details later, and archive a facility that is no longer in use. You can search by name, address or role, or open the portfolio map to see the open issue count for each facility and identify facilities whose location still needs adding. Archived facilities keep their issues and documents, but they no longer appear in the default lists.
+- **People:** invite owners, managers and tenants by email address. Owners can remove an owner or demote an owner to manager, and owners and managers can remove managers. A facility cannot be left without an owner.
+- **Tenancies:** keep tenant contact details, tenancy periods and payment dates. Owners, managers and tenants receive automatic lease-expiry emails 30, 14 and 7 days before the current tenancy period ends.
 - **Issues:** let tenants, owners and managers report problems with a priority and category, including on vacant facilities, then follow each one through validation, repair, reopening and closure, with a log of every change and a comment thread for the tenant, owners and managers. Lists can be searched and filtered by status, facility and filed date. Emails tell the right people when an issue changes status.
 - **Documents:** attach files such as tenancy agreements and evidence of an issue.
-- **Dashboard:** see totals for the facilities and issues linked to your account.
+- **Dashboard:** see totals, upcoming lease expiries, open issues by status and age, overdue issues, repaired issues awaiting closure, and average resolution time for the facilities and issues linked to your account.
+
+On the facility details page, owners and managers can renew or end tenancies, set rent terms, record payments and review previous periods and ended tenancies.
 
 ## Technology
 
@@ -31,6 +33,7 @@ Facility Hub is a free and open-source web application for managing facilities. 
 | Database | PostgreSQL with the PostGIS extension |
 | File storage | Cloudinary, local disk or S3-compatible storage |
 | Email | Mailgun, SMTP or log-only |
+| Scheduled jobs | Coravel |
 | Error monitoring | Sentry (optional) |
 
 ## Getting started
@@ -86,6 +89,8 @@ Copy `src/FacilityHub/.env.example` to `src/FacilityHub/.env` and fill in the va
 | `SMTP_PASSWORD` | SMTP password, if the server needs one | |
 | `SMTP_USE_SSL` | Use TLS for SMTP. Defaults to `true`. | `true` |
 | `SENTRY_DSN` | Sentry project address. Leave it empty to turn Sentry off. | |
+| `TOKEN_ISSUER` | Issuer written into login tokens. Defaults to `facilityhub.africa`. | `facilityhub.africa` |
+| `TOKEN_AUDIENCE` | Audience written into login tokens. Defaults to `facilityhub.africa`. | `facilityhub.africa` |
 
 The application checks the settings for the active storage and email providers when it starts, and stops with a message if any required value is missing.
 
@@ -93,7 +98,15 @@ Until storage is configured, document uploads fail. Until email is configured, i
 
 Existing deployments that already set `CLOUDINARY_URL`, `MAILGUN_DOMAIN` and `MAILGUN_API_KEY` keep using Cloudinary and Mailgun.
 
-See [SELF_HOSTING.md](SELF_HOSTING.md) for the provider settings in one place.
+Lease-expiry reminders run at application startup and daily at midnight UTC. Each recipient's delivery attempt is recorded before contacting the email provider to prevent duplicates after restarts. An unsuccessful delivery is logged and the next reminder point can still be sent.
+
+See [SELF_HOSTING.md](SELF_HOSTING.md) for Docker Compose and the provider settings in one place.
+
+To generate a `SECRET`:
+
+```sh
+openssl rand -base64 48
+```
 
 ### 4. Run the application
 
@@ -113,7 +126,9 @@ If the web client does not start by itself, run `npm start` in `src/FacilityHub/
 
 ## Run with Docker
 
-The image contains both the API and the web client. You need to provide a database.
+The supported way to run your own instance is Docker Compose. It starts the application and PostGIS together, keeps data in a named volume, and publishes only the application port. Follow [SELF_HOSTING.md](SELF_HOSTING.md) for installation, settings, upgrades, backups and HTTPS.
+
+The image contains both the API and the web client. You can still build and run it by hand if you already have a database:
 
 ```sh
 docker build -t facility-hub .

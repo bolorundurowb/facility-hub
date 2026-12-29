@@ -1,47 +1,91 @@
-<main class="container">
-  <section class="body">
-    <div class="hero">
-      <div class="title">Turn-key</div>
-      <div class="title">facility</div>
-      <div class="title">management</div>
-      <div class="title">solution</div>
-      <div class="subtitle">
-        Managing facilities is a complex and time-consuming process.
-        We provide a turn-key solution to manage your facility so you can focus on your business.
-        Facility Hub is just like having your own facility manager, but without the overhead.
+<main>
+  <section class="hero">
+    <div class="wrap hero-inner">
+      <div class="hero-text">
+        <span class="pill">For owners, managers and tenants</span>
+        <h1>Every property, tenancy and repair <span class="accent">in one place.</span></h1>
+        <p class="hero-lead">
+          Facility Hub is like having your own facility manager, without the overhead. Record your properties,
+          keep tenancies on file and follow every repair from report to sign-off.
+        </p>
+        <div class="cta">
+          <a class="fh-btn fh-btn-primary fh-btn-lg" routerLink="/auth/register">Get started</a>
+          <a class="fh-btn fh-btn-lg" href="#how">See how it works</a>
+        </div>
       </div>
 
-      <div class="note">
-        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="note-icon" aria-hidden="true">
-          <path stroke-linecap="round" stroke-linejoin="round" d="M9.594 3.94c.09-.542.56-.94 1.11-.94h2.593c.55 0 1.02.398 1.11.94l.213 1.281c.063.374.313.686.645.87.074.04.147.083.22.127.325.196.72.257 1.075.124l1.217-.456a1.125 1.125 0 0 1 1.37.49l1.296 2.247a1.125 1.125 0 0 1-.26 1.431l-1.003.827c-.293.241-.438.613-.43.992a7.723 7.723 0 0 1 0 .255c-.008.378.137.75.43.991l1.004.827c.424.35.534.955.26 1.43l-1.298 2.247a1.125 1.125 0 0 1-1.369.491l-1.217-.456c-.355-.133-.75-.072-1.076.124a6.47 6.47 0 0 1-.22.128c-.331.183-.581.495-.644.869l-.213 1.281c-.09.543-.56.94-1.11.94h-2.594c-.55 0-1.019-.398-1.11-.94l-.213-1.281c-.062-.374-.312-.686-.644-.87a6.52 6.52 0 0 1-.22-.127c-.325-.196-.72-.257-1.076-.124l-1.217.456a1.125 1.125 0 0 1-1.369-.49l-1.297-2.247a1.125 1.125 0 0 1 .26-1.431l1.004-.827c.292-.24.437-.613.43-.991a6.932 6.932 0 0 1 0-.255c.007-.38-.138-.751-.43-.992l-1.004-.827a1.125 1.125 0 0 1-.26-1.43l1.297-2.247a1.125 1.125 0 0 1 1.37-.491l1.216.456c.356.133.751.072 1.076-.124.072-.044.146-.086.22-.128.332-.183.582-.495.644-.869l.214-1.28Z" />
-          <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z" />
-        </svg>
-
-        <span>
-          Sign up now to get exclusive access to our new features.
-        </span>
+      <div class="hero-art">
+        <fh-home-preview></fh-home-preview>
       </div>
-
-      <div class="cta">
-        <a class="btn btn-primary btn-lg me-4" routerLink="/auth/register">Get started</a>
-        <button type="button" class="btn btn-outline-secondary btn-lg" (click)="scrollToHowItWorks()">Learn more</button>
-      </div>
-    </div>
-    <div class="illustration">
-      <img
-        src="assets/images/home-illustration.png"
-        alt="Illustration of a person managing facilities"/>
     </div>
   </section>
 
-  <section id="how-it-works" class="how-it-works">
-    <h2>How Facility Hub helps</h2>
-    <ul>
-      <li>Keep facility names, addresses and map locations in one place.</li>
-      <li>Invite owners, managers and tenants by email.</li>
-      <li>Let tenants report issues, then follow each one through repair and closure.</li>
-      <li>Store tenancy documents and evidence against the facility or issue they belong to.</li>
-    </ul>
-    <a class="btn btn-primary" routerLink="/auth/register">Create an account</a>
+  <section id="roles" class="band">
+    <div class="wrap stack">
+      <div class="intro">
+        <span class="eyebrow">Who it is for</span>
+        <h2>One account, whichever side of the lease you are on</h2>
+      </div>
+      <div class="grid roles">
+        @for (role of roles; track role.title) {
+          <article class="info-card">
+            <span class="role-icon"><fh-icon [name]="role.icon" [size]="24"></fh-icon></span>
+            <h3>{{ role.title }}</h3>
+            <p class="muted">{{ role.summary }}</p>
+            <ul class="ticks">
+              @for (point of role.points; track point) {
+                <li><fh-icon name="check" [size]="16"></fh-icon><span>{{ point }}</span></li>
+              }
+            </ul>
+          </article>
+        }
+      </div>
+    </div>
+  </section>
+
+  <section id="how" class="band band-brand">
+    <div class="wrap stack">
+      <div class="intro">
+        <span class="eyebrow">How it works</span>
+        <h2>From a leaking ceiling to a closed issue, in five clear steps</h2>
+      </div>
+      <ol class="steps">
+        @for (step of steps; track step.title; let i = $index) {
+          <li>
+            <span class="step-number">Step {{ i + 1 }}</span>
+            <span class="step-title">{{ step.title }}</span>
+            <span class="step-text">{{ step.text }}</span>
+          </li>
+        }
+      </ol>
+    </div>
+  </section>
+
+  <section id="features" class="band band-plain">
+    <div class="wrap stack">
+      <div class="intro">
+        <span class="eyebrow">Features</span>
+        <h2>The paperwork and the follow-up, handled</h2>
+      </div>
+      <div class="grid features">
+        @for (feature of features; track feature.title) {
+          <article class="info-card">
+            <fh-icon class="feature-icon" [name]="feature.icon" [size]="26"></fh-icon>
+            <h3>{{ feature.title }}</h3>
+            <p class="muted">{{ feature.text }}</p>
+          </article>
+        }
+      </div>
+    </div>
+  </section>
+
+  <section class="wrap closing">
+    <div class="closing-box">
+      <div class="closing-text">
+        <h2>Set up your first facility today</h2>
+        <p>Sign up now to get exclusive access to our new features.</p>
+      </div>
+      <a class="fh-btn fh-btn-lg closing-btn" routerLink="/auth/register">Get started</a>
+    </div>
   </section>
 </main>

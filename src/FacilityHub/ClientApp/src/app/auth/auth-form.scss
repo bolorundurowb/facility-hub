@@ -1,0 +1,79 @@
+// Shared by the sign-in, register and password pages that render inside the auth shell.
+
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: var(--fh-space-4);
+}
+
+.heading {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+
+  h1 {
+    margin: 0;
+    font: var(--fh-font-weight-heading) var(--fh-font-size-page-title) / 1.2 var(--fh-font-family-heading);
+    color: var(--fh-text);
+  }
+
+  p {
+    margin: 0;
+    font-size: var(--fh-font-size-body);
+    color: var(--fh-muted);
+  }
+}
+
+form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--fh-space-3);
+}
+
+.fh-alert fh-icon {
+  padding-top: 1px;
+}
+
+.help {
+  font-size: var(--fh-font-size-help);
+  line-height: 1.45;
+  color: var(--fh-muted);
+}
+
+.name-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(160px, 100%), 1fr));
+  gap: var(--fh-space-3);
+}
+
+.rules {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(170px, 100%), 1fr));
+  gap: var(--fh-space-1) var(--fh-space-3);
+  font-size: var(--fh-font-size-help);
+  color: var(--fh-muted);
+
+  li {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .is-met {
+    color: var(--fh-mark-ink);
+  }
+}
+
+.auth-switch {
+  margin: 0;
+  font-size: var(--fh-font-size-control);
+  color: var(--fh-muted);
+
+  a {
+    font-weight: 600;
+    color: var(--fh-accent);
+  }
+}

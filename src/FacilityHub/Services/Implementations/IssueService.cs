@@ -19,20 +19,13 @@ public class IssueService(
 {
     public async Task<PagedResult<Issue>> GetAll(Guid userId, IssueListReq query)
     {
-        var managedFacilityIds = await GetManagedFacilityIds(userId);
         var issues = dbContext.Issues
             .AsNoTracking()
             .Include(x => x.Facility)
             .Include(x => x.FiledBy)
             .Include(x => x.FiledBy!.User)
             .Include(x => x.Filer)
-            .Where(x =>
-                // you filed the issue, or you are the tenant it was filed against
-                x.Filer!.Id == userId
-                || x.FiledBy!.User!.Id == userId
-                // or you manage the facility the report is on
-                || managedFacilityIds.Contains(x.Facility.Id)
-            );
+            .VisibleTo(userId);
 
         if (query.Status is { } status)
             issues = issues.Where(x => x.Status == status);
@@ -73,19 +66,12 @@ public class IssueService(
 
     public async Task<List<Issue>> GetAllForFacility(Guid userId, Guid facilityId)
     {
-        var managedFacilityIds = await GetManagedFacilityIds(userId);
         return await dbContext.Issues
             .AsNoTracking()
             .Include(x => x.FiledBy)
             .Include(x => x.Filer)
             .Where(x => x.Facility.Id == facilityId)
-            .Where(x =>
-                // you filed the issue, or you are the tenant it was filed against
-                x.Filer!.Id == userId
-                || x.FiledBy!.User!.Id == userId
-                // or you manage the facility the report is on
-                || managedFacilityIds.Contains(x.Facility.Id)
-            )
+            .VisibleTo(userId)
             .ToListAsync();
     }
 

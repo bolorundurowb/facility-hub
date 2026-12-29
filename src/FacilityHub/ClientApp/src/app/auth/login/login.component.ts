@@ -11,7 +11,7 @@ interface LoginPayload {
 @Component({
     selector: 'fh-auth-login',
     templateUrl: './login.component.html',
-    styleUrl: './login.component.scss',
+    styleUrls: [ '../auth-form.scss', './login.component.scss' ],
     changeDetection: ChangeDetectionStrategy.Eager,
     standalone: false
 })

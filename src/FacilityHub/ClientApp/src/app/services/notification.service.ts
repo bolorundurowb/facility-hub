@@ -1,5 +1,5 @@
 import { EventEmitter, Injectable } from '@angular/core';
-import { NotificationData, ToastType } from '../components';
+import { NotificationData, ToastType } from '../components/notifications.component';
 
 @Injectable({ providedIn: 'root' })
 export class NotificationService {

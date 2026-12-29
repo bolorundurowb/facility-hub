@@ -10,7 +10,7 @@ interface ForgotPasswordPayload {
 @Component({
     selector: 'fh-auth-forgot-password',
     templateUrl: './forgot-password.component.html',
-    styleUrl: './forgot-password.component.scss',
+    styleUrls: [ '../auth-form.scss', './forgot-password.component.scss' ],
     changeDetection: ChangeDetectionStrategy.Eager,
     standalone: false
 })

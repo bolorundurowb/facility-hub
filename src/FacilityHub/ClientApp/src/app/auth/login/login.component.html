@@ -1,33 +1,27 @@
-<h2 class="auth-header">Sign in</h2>
-<form cForm>
-  <c-alert
-    fade
-    dismissible
-    color="danger"
-    [(visible)]="hasError">
-    {{ errorMessage }}
-  </c-alert>
+<div class="heading">
+  <h1>Sign in</h1>
+  <p>Welcome back. Enter your details to continue.</p>
+</div>
 
-  <div class="mb-3">
-    <label cLabel for="login-email-address">Email address</label>
-    <input id="login-email-address" cFormControl name="email-address" type="email" autocomplete="email" [(ngModel)]="payload.emailAddress">
-  </div>
-  <div class="mb-3">
-    <label cLabel for="login-password">Password</label>
-    <input id="login-password" cFormControl name="password" type="password" autocomplete="current-password" [(ngModel)]="payload.password">
-    <div cFormText class="forgot-password-link">
-      <a routerLink="/auth/forgot-password">Forgot password?</a>
+<form (ngSubmit)="login()">
+  @if (hasError) {
+    <div class="fh-alert fh-alert-danger" role="alert">
+      <fh-icon name="alert" [size]="18"></fh-icon>
+      <span>{{ errorMessage }}</span>
     </div>
-  </div>
+  }
 
-  <a class="auth-link" routerLink="/auth/register">Don't have an account? Register now</a>
-
-  <div class="auth-action-row">
-    <button cButton
-            color="primary"
-            [disabled]="isBusy"
-            (click)="login()">
-      Sign in
-    </button>
+  <div class="fh-field">
+    <label class="fh-label" for="login-email-address">Email address</label>
+    <input id="login-email-address" class="fh-input" name="email-address" type="email" autocomplete="email" [(ngModel)]="payload.emailAddress">
   </div>
+  <div class="fh-field">
+    <label class="fh-label" for="login-password">Password</label>
+    <input id="login-password" class="fh-input" name="password" type="password" autocomplete="current-password" [(ngModel)]="payload.password">
+  </div>
+  <a class="forgot-link" routerLink="/auth/forgot-password">Forgot password?</a>
+
+  <button class="fh-btn fh-btn-primary fh-btn-block" type="submit" [disabled]="isBusy">Sign in</button>
 </form>
+
+<p class="auth-switch">New to Facility Hub? <a routerLink="/auth/register">Create an account</a></p>

@@ -1,0 +1,91 @@
+<c-header>
+  <h3 class="page-title">Portfolio map</h3>
+</c-header>
+
+<c-container>
+  <div class="action-row">
+    <a cButton color="secondary" variant="outline" routerLink="/dashboard/facilities">Back to facilities</a>
+  </div>
+
+  @if (isLoading) {
+    <div class="loading" role="status" aria-label="Loading portfolio map">
+      <c-spinner color="primary" variant="grow"></c-spinner>
+    </div>
+  } @else if (loadError) {
+    <c-callout color="danger" class="page-error">
+      <p>{{ loadError }}</p>
+      <button cButton color="primary" (click)="load()">Try again</button>
+    </c-callout>
+  } @else if (!locatedFacilities.length && !missingLocations.length) {
+    <c-callout color="secondary" class="empty-state">
+      You have no facilities to display. Return to facilities to get started.
+    </c-callout>
+  } @else {
+    @if (locatedFacilities.length) {
+      <section aria-labelledby="portfolio-map-heading">
+        <h4 id="portfolio-map-heading" class="section-title">Facility locations</h4>
+        <p class="text-body-secondary">Select a pin to see the facility. Each pin shows its open issue count.</p>
+        <div class="portfolio-map-layout">
+          <div class="portfolio-map-canvas" leaflet
+            role="region" aria-label="Map of your facility locations"
+            [leafletOptions]="mapOptions" [leafletLayers]="mapLayers"
+            (leafletMapReady)="onMapReady($event)">
+          </div>
+          <div class="portfolio-summary" aria-live="polite">
+            @if (selectedFacility; as facility) {
+              <h4 class="section-title">{{ facility.name }}</h4>
+              <p>{{ facility.address }}</p>
+              <p class="fw-semibold">{{ issueCountLabel(facility) }}</p>
+              <a cButton color="primary" [routerLink]="['/dashboard/facilities', facility.id]">Details</a>
+            } @else {
+              <h4 class="section-title">Facility summary</h4>
+              <p>Select a facility on the map or in the list below.</p>
+            }
+          </div>
+        </div>
+        <div class="portfolio-legend" aria-label="Pin legend">
+          <span><span class="portfolio-legend-dot portfolio-pin-clear" aria-hidden="true"></span> No open issues</span>
+          <span><span class="portfolio-legend-dot portfolio-pin-open" aria-hidden="true"></span> Open issues</span>
+        </div>
+        <h4 class="section-title">Mapped facilities ({{ locatedFacilities.length }})</h4>
+        <ul class="portfolio-list">
+          @for (facility of locatedFacilities; track facility.id) {
+            <li>
+              <div>
+                <a [routerLink]="['/dashboard/facilities', facility.id]">{{ facility.name }}</a>
+                <p>{{ facility.address }}</p>
+              </div>
+              <span>{{ issueCountLabel(facility) }}</span>
+              <button cButton color="secondary" variant="outline" (click)="selectFacility(facility, true)"
+                [attr.aria-label]="'Show ' + facility.name + ' on map'">Show on map</button>
+            </li>
+          }
+        </ul>
+      </section>
+    } @else {
+      <c-callout color="secondary">None of your facilities have a saved location yet.</c-callout>
+    }
+
+    @if (missingLocations.length) {
+      <section aria-labelledby="missing-locations-heading" class="portfolio-missing">
+        <h4 id="missing-locations-heading" class="section-title">Facilities without a location ({{ missingLocations.length }})</h4>
+        <ul class="portfolio-list">
+          @for (facility of missingLocations; track facility.id) {
+            <li>
+              <div>
+                <a [routerLink]="['/dashboard/facilities', facility.id]">{{ facility.name }}</a>
+                <p>{{ facility.address }}</p>
+                @if (facility.canEditLocation) {
+                  <p>Add a location using Edit facility on the details page.</p>
+                } @else {
+                  <p>Ask the facility owner or manager to add a location.</p>
+                }
+              </div>
+              <span>{{ issueCountLabel(facility) }}</span>
+            </li>
+          }
+        </ul>
+      </section>
+    }
+  }
+</c-container>

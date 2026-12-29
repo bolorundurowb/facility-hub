@@ -56,8 +56,21 @@ describe('ResetPasswordComponent', () => {
 
       await submit(password, confirmPassword);
 
-      expect(text(harness.fixture, 'c-alert')).toBe(message);
+      expect(text(harness.fixture, '.fh-alert-danger')).toBe(message);
       expect(resetPassword).not.toHaveBeenCalled();
+    });
+
+    it('ticks off each password rule as the user types', async () => {
+      const met = () => Array.from(harness.fixture.nativeElement.querySelectorAll('.rules li.is-met') as NodeListOf<HTMLElement>)
+        .map(li => li.textContent?.replace(/:.*$/, '').trim());
+
+      expect(met()).toEqual([]);
+
+      await typeInto(harness.fixture, 'input[name="password"]', 'secret1');
+      expect(met()).toEqual([ 'A number' ]);
+
+      await typeInto(harness.fixture, 'input[name="password"]', 'Secret1!');
+      expect(met()).toEqual([ 'At least 8 characters', 'A capital letter', 'A number', 'A special character' ]);
     });
 
     it('sends the user and code from the link, then opens the login page after 3 seconds', async () => {
@@ -85,7 +98,7 @@ describe('ResetPasswordComponent', () => {
 
       await submit('Secret1!', 'Secret1!');
 
-      expect(text(harness.fixture, 'c-alert')).toBe('Reset code has expired');
+      expect(text(harness.fixture, '.fh-alert-danger')).toBe('Reset code has expired');
     });
   });
 });

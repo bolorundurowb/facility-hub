@@ -44,18 +44,91 @@
         }
         <div class="facility-name">{{ facility.name }}</div>
         <div class="facility-address">{{ facility.address }}</div>
+        @if (facility.isArchived) {
+          <c-callout color="warning">
+            This facility is archived. Its issues and documents are kept for history, but it no longer appears in the default lists.
+          </c-callout>
+        }
+        @if (canAdminister) {
+          <div class="action-row">
+            <button cButton color="primary" (click)="showEditModal()">
+              <svg [cIcon]="icons.cilPencil" aria-hidden="true"></svg>
+              Edit facility
+            </button>
+            @if (facility.isOwner) {
+              <button cButton
+                color="danger"
+                variant="outline"
+                cPopoverPlacement="bottom"
+                [cPopover]="archivePopover"
+                [cPopoverTrigger]="'click'">
+                <svg [cIcon]="icons.cilBan" aria-hidden="true"></svg>
+                Archive facility
+              </button>
+              <ng-template #archivePopover>
+                <h3 class="popover-header">
+                  Confirm archive
+                </h3>
+                <div class="popover-body">
+                  <p>Archive this facility? Its issues and documents will be kept, but it will disappear from the default lists.</p>
+                  <div class="popover-actions">
+                    <button cButton color="secondary">Cancel</button>
+                    <button cButton color="danger" [disabled]="isArchiving" (click)="archiveFacility()">Archive</button>
+                  </div>
+                </div>
+              </ng-template>
+            }
+          </div>
+        }
+        @if ((facility.isOwner || facility.isManager) && !facility.owners.length) {
+          <c-callout color="warning">
+            This facility has no owner. Invite an owner before it can be archived or its owners can be changed.
+          </c-callout>
+        }
+        @if (facility.isOwner || facility.isManager) {
+          <div class="people">
+            <header>Owners</header>
+            @if (!facility.owners.length) {
+              <div>No owners have been added yet.</div>
+            }
+            @for (owner of facility.owners; track owner.id) {
+              <div class="person-row">
+                <span>{{ personName(owner) }} ({{ owner.emailAddress }})</span>
+                @if (canChangeOwners && facility.owners.length > 1) {
+                  <button cButton color="dark" variant="ghost" (click)="demoteOwner(owner)">Demote to manager</button>
+                  <button cButton color="danger" variant="ghost" (click)="removeOwner(owner)">Remove</button>
+                }
+              </div>
+            }
+            <header>Managers</header>
+            @if (!facility.managers.length) {
+              <div>No managers have been added yet.</div>
+            }
+            @for (manager of facility.managers; track manager.id) {
+              <div class="person-row">
+                <span>{{ personName(manager) }} ({{ manager.emailAddress }})</span>
+                @if (canAdminister) {
+                  <button cButton color="danger" variant="ghost" (click)="removeManager(manager)">Remove</button>
+                }
+              </div>
+            }
+          </div>
+        }
         <div class="tenant">
           <header>Tenant details</header>
           @if (!facility.tenant) {
-            <div class="tenant-action">
-              <button cButton
-                color="primary"
-                variant="ghost"
-                (click)="showNewTenantModal()">
-                <svg [cIcon]="icons.cilUserPlus" aria-hidden="true"></svg>
-                Add tenant details
-              </button>
-            </div>
+            <p>This facility has no current tenant.</p>
+            @if (canAdminister) {
+              <div class="tenant-action">
+                <button cButton
+                  color="primary"
+                  variant="ghost"
+                  (click)="showNewTenantModal()">
+                  <svg [cIcon]="icons.cilUserPlus" aria-hidden="true"></svg>
+                  Add tenant details
+                </button>
+              </div>
+            }
           }
           @if (facility.tenant) {
             <div>Name: <span>{{ facility.tenant.name || '(Not available)' }}</span></div>
@@ -63,7 +136,59 @@
             <div>Phone: <span>{{ facility.tenant.phoneNumber || '(Not available)' }}</span></div>
             <div>Tenancy started: <span>{{ facility.tenant.startsAt | fhDate }}</span></div>
             <div>Tenancy ends: <span>{{ facility.tenant.endsAt | fhDate }}</span></div>
+            @if (currentPeriod; as period) {
+              <div>Rent and payment status</div>
+              <ng-container [ngTemplateOutlet]="rentPeriod" [ngTemplateOutletContext]="{ $implicit: period }"></ng-container>
+            }
+            @if (canAdminister) {
+              <section class="tenancy-actions" aria-label="Tenancy actions">
+                <button cButton color="primary" (click)="showTenancyModal('renew')">Renew tenancy</button>
+                <button cButton color="secondary" variant="outline" (click)="showTenancyModal('rent')">Set rent terms</button>
+                <button cButton color="secondary" variant="outline" [disabled]="currentPeriod?.rentAmount == null"
+                  (click)="showTenancyModal('payment')">Record rent payment</button>
+                <button cButton color="danger" variant="outline" (click)="showTenancyModal('end')">End tenancy</button>
+              </section>
+            }
+            @if ((facility.tenant.periods?.length ?? 0) > 1) {
+              <details class="tenancy-history">
+                <summary>Previous periods</summary>
+                @for (period of facility.tenant.periods?.slice(1); track period.periodStart) {
+                  <p>{{ period.periodStart | fhDate }} – {{ period.periodEnd | fhDate }}</p>
+                  <ng-container [ngTemplateOutlet]="rentPeriod" [ngTemplateOutletContext]="{ $implicit: period }"></ng-container>
+                }
+              </details>
+            }
           }
+          @if (facility.previousTenancies?.length) {
+            <details class="tenancy-history">
+              <summary>Ended tenancies</summary>
+              @for (tenancy of facility.previousTenancies; track tenancy.id) {
+                <h6>{{ tenancy.name }}</h6>
+                <p>Ended {{ tenancy.endedAt | fhDate }}</p>
+                @for (period of tenancy.periods; track period.periodStart) {
+                  <p>{{ period.periodStart | fhDate }} – {{ period.periodEnd | fhDate }}</p>
+                  <ng-container [ngTemplateOutlet]="rentPeriod" [ngTemplateOutletContext]="{ $implicit: period }"></ng-container>
+                }
+              }
+            </details>
+          }
+          <ng-template #rentPeriod let-period>
+            @if (period.rentAmount != null) {
+              <p>Rent for the period: {{ period.rentAmount | number:'1.2-2' }} {{ period.currency }} · {{ period.duePattern }}</p>
+              <p>Recorded payments: {{ totalPaid(period) | number:'1.2-2' }} {{ period.currency }}</p>
+            }
+            <p>Status: {{ paymentStatus(period) }}</p>
+            @if (period.paidAt) {
+              <p>Original payment date: {{ period.paidAt | fhDate }}</p>
+            }
+            @if (period.payments.length) {
+              <ul>
+                @for (payment of period.payments; track $index) {
+                  <li>{{ payment.date | fhDate }} · {{ payment.amount | number:'1.2-2' }} {{ period.currency }}</li>
+                }
+              </ul>
+            }
+          </ng-template>
         </div>
       </c-container>
       <c-container>
@@ -228,6 +353,61 @@
   }
 </div>
 
+<c-modal backdrop="static" [(visible)]="isEditModalVisible">
+  <c-modal-header>
+    <h5 cModalTitle>Edit facility</h5>
+  </c-modal-header>
+
+  <c-modal-body>
+    <form cForm>
+      <c-alert
+        fade
+        dismissible
+        color="danger"
+        [(visible)]="hasError">
+        {{ errorMessage }}
+      </c-alert>
+
+      <div class="mb-3">
+        <label cLabel for="edit-facility-name">Facility name</label>
+        <input id="edit-facility-name" cFormControl name="edit-name" [(ngModel)]="editPayload.name">
+      </div>
+      <div class="mb-3">
+        <label cLabel for="edit-facility-address">Facility address</label>
+        <input id="edit-facility-address" cFormControl name="edit-address" [(ngModel)]="editPayload.address">
+      </div>
+      <div class="mb-3">
+        <label cLabel id="edit-facility-location-label">Facility location</label>
+        <div class="map"
+          leaflet
+          role="application"
+          aria-labelledby="edit-facility-location-label"
+          [leafletLayers]="editMapLayers"
+          [leafletOptions]="getEditMapOptions()"
+          (leafletClick)="editMapClicked($event)">
+        </div>
+        <div cFormText>
+          Click the map to set the location. Click again to move the marker.
+        </div>
+      </div>
+    </form>
+  </c-modal-body>
+
+  <c-modal-footer>
+    <button cButton
+      color="secondary"
+      [disabled]="isSavingFacility"
+      (click)="dismissEditModal()">
+      Cancel
+    </button>
+    <button cButton color="primary"
+      [disabled]="isSavingFacility"
+      (click)="saveFacility()">
+      Save changes
+    </button>
+  </c-modal-footer>
+</c-modal>
+
 <c-modal backdrop="static" [(visible)]="isNewDocModalVisible">
   <c-modal-header>
     <h5 cModalTitle>Add facility document</h5>
@@ -341,6 +521,67 @@
       (click)="inviteTenant()">
       Invite tenant
     </button>
+  </c-modal-footer>
+</c-modal>
+
+<c-modal backdrop="static" [(visible)]="isTenancyModalVisible">
+  <c-modal-header>
+    <h5 cModalTitle>{{ tenancyActionTitle }}</h5>
+  </c-modal-header>
+  <c-modal-body>
+    <form cForm>
+      <c-alert fade dismissible color="danger" [(visible)]="hasError">{{ errorMessage }}</c-alert>
+      @switch (tenancyAction) {
+        @case ('renew') {
+          <p>The new period must start after the current period ends. Previous periods are kept in the tenancy history.</p>
+          <div class="mb-3">
+            <label cLabel for="renew-start-date">New period start date</label>
+            <input id="renew-start-date" cFormControl type="date" name="renew-start-date" [(ngModel)]="renewalPayload.startsAt">
+          </div>
+          <div class="mb-3">
+            <label cLabel for="renew-end-date">New period end date</label>
+            <input id="renew-end-date" cFormControl type="date" name="renew-end-date" [(ngModel)]="renewalPayload.endsAt">
+          </div>
+        }
+        @case ('rent') {
+          <div class="mb-3">
+            <label cLabel for="rent-amount">Total rent for the period</label>
+            <input id="rent-amount" cFormControl type="number" min="0.01" step="0.01" name="rent-amount" [(ngModel)]="rentPayload.amount">
+          </div>
+          <div class="mb-3">
+            <label cLabel for="rent-currency">Currency code</label>
+            <input id="rent-currency" cFormControl name="rent-currency" maxlength="3" [(ngModel)]="rentPayload.currency">
+            <div cFormText>Three-letter code, for example NGN.</div>
+          </div>
+          <div class="mb-3">
+            <label cLabel for="rent-due-pattern">Payment schedule</label>
+            <select id="rent-due-pattern" cSelect name="rent-due-pattern" [(ngModel)]="rentPayload.duePattern">
+              @for (pattern of duePatterns; track pattern) {
+                <option [value]="pattern">{{ pattern }}</option>
+              }
+            </select>
+          </div>
+        }
+        @case ('payment') {
+          <div class="mb-3">
+            <label cLabel for="payment-date">Payment date</label>
+            <input id="payment-date" cFormControl type="date" name="payment-date" [(ngModel)]="paymentPayload.date">
+          </div>
+          <div class="mb-3">
+            <label cLabel for="payment-amount">Amount paid ({{ currentPeriod?.currency }})</label>
+            <input id="payment-amount" cFormControl type="number" min="0.01" step="0.01" name="payment-amount" [(ngModel)]="paymentPayload.amount">
+          </div>
+        }
+        @case ('end') {
+          <p>End the tenancy for {{ facility?.tenant?.name }}? The tenant will lose access to this facility, and their outstanding invitations will expire. Tenancy history and past issues will be retained.</p>
+        }
+      }
+    </form>
+  </c-modal-body>
+  <c-modal-footer>
+    <button cButton color="secondary" [disabled]="isSavingTenancy" (click)="dismissTenancyModal()">Cancel</button>
+    <button cButton [color]="tenancyAction === 'end' ? 'danger' : 'primary'"
+      [disabled]="isSavingTenancy" (click)="saveTenancy()">{{ tenancyActionTitle }}</button>
   </c-modal-footer>
 </c-modal>
 

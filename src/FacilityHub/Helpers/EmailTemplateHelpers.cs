@@ -76,6 +76,22 @@ public static class EmailTemplateHelpers
         return new EmailMessage($"Issue {issueCode} is now {statusLabel}", html);
     }
 
+    public static async Task<EmailMessage> GetLeaseExpiryReminderEmailAsync(string? firstName, string facilityName,
+        DateOnly periodEnd, int daysBeforeExpiry, Guid facilityId)
+    {
+        var payload = new
+        {
+            FirstName = firstName ?? "There",
+            FacilityName = facilityName,
+            PeriodEnd = periodEnd.ToString("d MMMM yyyy", CultureInfo.GetCultureInfo("en-GB")),
+            DaysBeforeExpiry = daysBeforeExpiry,
+            FacilityUrl = $"{FrontendUrl}/dashboard/facilities/{facilityId:D}"
+        };
+
+        var html = await GetTemplateAsync("LeaseExpiryReminder", payload);
+        return new EmailMessage($"Lease expiry reminder for {facilityName}", html);
+    }
+
     private static string DescribeIssueStatus(IssueStatus status) => status switch
     {
         IssueStatus.RepairScheduled => "Repair scheduled",

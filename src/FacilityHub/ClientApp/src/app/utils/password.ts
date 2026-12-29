@@ -10,6 +10,13 @@ export interface PasswordChecks {
   special: boolean;
 }
 
+export const passwordRules: ReadonlyArray<{ key: keyof PasswordChecks; label: string }> = [
+  { key: 'length', label: 'At least 8 characters' },
+  { key: 'capital', label: 'A capital letter' },
+  { key: 'number', label: 'A number' },
+  { key: 'special', label: 'A special character' },
+];
+
 export function getPasswordChecks(password?: string): PasswordChecks {
   const value = password ?? '';
 

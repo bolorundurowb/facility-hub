@@ -1,39 +1,80 @@
 // Shared design values for the web client. Components should use these
 // custom properties rather than choosing their own colours, type sizes or spacing.
+// The dark theme only overrides colours, so every other value lives on :root.
 
 :root {
-  --fh-colour-primary: #2c228c;
-  --fh-colour-primary-hover: #231b70;
-  --fh-colour-primary-contrast: #ffffff;
-  --fh-colour-secondary: #1fa79a;
-  --fh-colour-success: #0f6b4c;
-  --fh-colour-success-contrast: #ffffff;
-  --fh-colour-warning: #8a5a00;
-  --fh-colour-warning-contrast: #ffffff;
-  --fh-colour-danger: #9b1c1c;
-  --fh-colour-danger-contrast: #ffffff;
-  --fh-colour-info: #0b5f8a;
-  --fh-colour-info-contrast: #ffffff;
-  --fh-colour-surface: #ffffff;
-  --fh-colour-surface-muted: #f4f5f8;
-  --fh-colour-border: #c5c9d4;
-  --fh-colour-text: #1f2430;
-  --fh-colour-text-muted: #4a5160;
-  --fh-colour-focus: #2c228c;
+  color-scheme: light;
 
-  --fh-status-filed: #0b5f8a;
-  --fh-status-validated: #2c228c;
-  --fh-status-repair-scheduled: #8a5a00;
-  --fh-status-repaired: #0f6b4c;
-  --fh-status-closed: #3d4454;
-  --fh-status-duplicate: #5c6370;
+  --fh-bg: #f3f4f7;
+  --fh-surface: #ffffff;
+  --fh-raised: #f8f9fb;
+  --fh-field: #ffffff;
+  --fh-border: #dbdfe6;
+  --fh-border-strong: #cfd4de;
+  --fh-border-subtle: #e7eaee;
+  --fh-border-dash: #aab3c5;
+  --fh-text: #212631;
+  --fh-text-2: #323a49;
+  --fh-muted: #4a566d;
+  --fh-placeholder: #6b7489;
+  --fh-btn-bg: #ffffff;
 
-  --fh-font-family: 'Quicksand', sans-serif;
-  --fh-font-size-page-title: 1.5rem;
-  --fh-font-size-section-title: 1.125rem;
-  --fh-font-size-body: 1rem;
-  --fh-font-size-help: 0.875rem;
-  --fh-font-weight-heading: 700;
+  --fh-primary: #2c228c;
+  --fh-primary-hover: #231b70;
+  --fh-primary-contrast: #ffffff;
+  --fh-accent: #2c228c;
+  --fh-accent-hover: #231b70;
+  --fh-accent-strong: #2c228c;
+  --fh-tint: #ecebf8;
+  --fh-tint-border: #cbc8ec;
+  --fh-mark: #1fa79a;
+  --fh-mark-ink: #0f766e;
+  --fh-mark-bg: #dff5f2;
+
+  --fh-info: #0b4a8a;
+  --fh-info-bg: #e0f0ff;
+  --fh-ok: #12672a;
+  --fh-ok-bg: #ddf3e3;
+  --fh-warn: #7a4a00;
+  --fh-warn-bg: #fdf0d5;
+  --fh-danger: #b02a2a;
+  --fh-danger-bg: #fdeaea;
+  --fh-danger-border: #f1b9b9;
+  --fh-danger-solid: #c53030;
+  --fh-closed: #212631;
+  --fh-closed-bg: #d5d9e2;
+
+  --fh-scrim: rgba(33, 38, 49, 0.45);
+  --fh-shadow: rgba(33, 38, 49, 0.25);
+  --fh-hero: #ecebf8;
+  --fh-hero-line: rgba(44, 34, 140, 0.08);
+  --fh-auth-panel: #212631;
+  --fh-map: #e9edf3;
+
+  --fh-status-filed: var(--fh-info);
+  --fh-status-filed-bg: var(--fh-info-bg);
+  --fh-status-validated: var(--fh-accent-strong);
+  --fh-status-validated-bg: var(--fh-tint);
+  --fh-status-repair-scheduled: var(--fh-warn);
+  --fh-status-repair-scheduled-bg: var(--fh-warn-bg);
+  --fh-status-repaired: var(--fh-ok);
+  --fh-status-repaired-bg: var(--fh-ok-bg);
+  --fh-status-closed: var(--fh-closed);
+  --fh-status-closed-bg: var(--fh-closed-bg);
+  --fh-status-duplicate: var(--fh-muted);
+  --fh-status-duplicate-bg: var(--fh-border-subtle);
+
+  --fh-font-family: 'Inter', system-ui, sans-serif;
+  --fh-font-family-heading: 'Space Grotesk', 'Inter', sans-serif;
+  --fh-font-family-landing: 'Plus Jakarta Sans', system-ui, sans-serif;
+  --fh-font-size-page-title: 28px;
+  --fh-font-size-dialog-title: 20px;
+  --fh-font-size-section-title: 17px;
+  --fh-font-size-body: 15px;
+  --fh-font-size-control: 14px;
+  --fh-font-size-help: 13px;
+  --fh-font-size-label: 12px;
+  --fh-font-weight-heading: 600;
   --fh-line-height-body: 1.5;
 
   --fh-space-1: 4px;
@@ -42,8 +83,82 @@
   --fh-space-4: 24px;
   --fh-space-5: 32px;
 
+  --fh-control-height: 44px;
   --fh-radius-control: 6px;
   --fh-radius-card: 12px;
+  --fh-radius-pill: 999px;
 
+  --fh-sidebar-width: 264px;
+  --fh-content-width: 1120px;
+
+  // Older names kept so existing styles follow the new palette.
+  --fh-colour-primary: var(--fh-primary);
+  --fh-colour-primary-hover: var(--fh-primary-hover);
+  --fh-colour-primary-contrast: var(--fh-primary-contrast);
+  --fh-colour-secondary: var(--fh-mark);
+  --fh-colour-success: var(--fh-ok);
+  --fh-colour-success-contrast: #ffffff;
+  --fh-colour-warning: var(--fh-warn);
+  --fh-colour-warning-contrast: #ffffff;
+  --fh-colour-danger: var(--fh-danger);
+  --fh-colour-danger-contrast: #ffffff;
+  --fh-colour-info: var(--fh-info);
+  --fh-colour-info-contrast: #ffffff;
+  --fh-colour-surface: var(--fh-surface);
+  --fh-colour-surface-muted: var(--fh-bg);
+  --fh-colour-border: var(--fh-border-strong);
+  --fh-colour-text: var(--fh-text);
+  --fh-colour-text-muted: var(--fh-muted);
+  --fh-colour-focus: var(--fh-accent);
   --fh-focus-ring: 0 0 0 3px rgba(44, 34, 140, 0.35);
+}
+
+[data-fh-theme='dark'] {
+  color-scheme: dark;
+
+  --fh-bg: #171b24;
+  --fh-surface: #212631;
+  --fh-raised: #2a303d;
+  --fh-field: #1a1f29;
+  --fh-border: #343c4d;
+  --fh-border-strong: #4a556b;
+  --fh-border-subtle: #2b3240;
+  --fh-border-dash: #5b667e;
+  --fh-text: #e8ebf1;
+  --fh-text-2: #c7cedb;
+  --fh-muted: #a0abbe;
+  --fh-placeholder: #8a94a8;
+  --fh-btn-bg: #2a303d;
+
+  --fh-primary: #6b60d7;
+  --fh-primary-hover: #7267da;
+  --fh-accent: #aaa3f3;
+  --fh-accent-hover: #c6c1f9;
+  --fh-accent-strong: #c1bcf7;
+  --fh-tint: #2f2a5e;
+  --fh-tint-border: #4b4585;
+  --fh-mark: #45d6c8;
+  --fh-mark-ink: #45d6c8;
+  --fh-mark-bg: #143b3b;
+
+  --fh-info: #9ccdff;
+  --fh-info-bg: #14304d;
+  --fh-ok: #8ddba2;
+  --fh-ok-bg: #153a24;
+  --fh-warn: #f5c96a;
+  --fh-warn-bg: #3d2e0a;
+  --fh-danger: #ffa3a3;
+  --fh-danger-bg: #45191d;
+  --fh-danger-border: #7d3338;
+  --fh-danger-solid: #d03a3a;
+  --fh-closed: #e8ebf1;
+  --fh-closed-bg: #3a4254;
+
+  --fh-scrim: rgba(5, 8, 14, 0.62);
+  --fh-shadow: rgba(0, 0, 0, 0.55);
+  --fh-hero: #1b1935;
+  --fh-hero-line: rgba(150, 143, 243, 0.1);
+  --fh-map: #1c212b;
+
+  --fh-focus-ring: 0 0 0 3px rgba(170, 163, 243, 0.45);
 }

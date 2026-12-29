@@ -122,6 +122,123 @@ public class FacilityTests
     }
 
     [Fact]
+    public void UpdateDetailsChangesTheNameAddressAndLocation()
+    {
+        var facility = TestData.Facility(location: new LocationDto { Longitude = 3.4, Latitude = 6.5 });
+
+        facility.UpdateDetails("Cedar Court", "2 Marina Road", new LocationDto { Longitude = 3.5, Latitude = 6.6 });
+
+        facility.Name.Must().Be("Cedar Court");
+        facility.Address.Must().Be("2 Marina Road");
+        facility.Location.VerifyNullable().NotBeNull();
+        facility.Location!.X.Must().Be(3.5);
+        facility.Location.Y.Must().Be(6.6);
+    }
+
+    [Fact]
+    public void UpdateDetailsCanClearTheLocation()
+    {
+        var facility = TestData.Facility(location: new LocationDto { Longitude = 3.4, Latitude = 6.5 });
+
+        facility.UpdateDetails("Palm Court", "1 Marina Road", null);
+
+        facility.Location.VerifyNullable().BeNull();
+    }
+
+    [Fact]
+    public void ArchiveMarksTheFacilityWithoutRemovingItsPeople()
+    {
+        var creator = TestData.User();
+        var owner = TestData.User("Olu", "Owner", "olu@example.com");
+        var facility = TestData.Facility(creator);
+        facility.AddOwner(owner);
+
+        facility.Archive();
+
+        facility.IsArchived.Must().BeTrue();
+        facility.Managers.Must().Contain(creator);
+        facility.Owners.Must().Contain(owner);
+    }
+
+    [Fact]
+    public void ArchiveThrowsWhenTheFacilityIsAlreadyArchived()
+    {
+        var facility = TestData.Facility();
+        facility.Archive();
+
+        Ensure.Throws<InvalidOperationException>(() => facility.Archive())
+            .WithMessage("This facility is already archived");
+    }
+
+    [Fact]
+    public void RemoveManagerDropsTheManagerAndIgnoresUnknownUsers()
+    {
+        var creator = TestData.User();
+        var facility = TestData.Facility(creator);
+
+        facility.RemoveManager(Guid.NewGuid()).Must().BeFalse();
+        facility.RemoveManager(creator.Id).Must().BeTrue();
+        facility.Managers.Must().BeEmpty();
+    }
+
+    [Fact]
+    public void RemoveOwnerKeepsAtLeastOneOwner()
+    {
+        var first = TestData.User();
+        var second = TestData.User("Olu", "Owner", "olu@example.com");
+        var facility = TestData.Facility();
+        facility.AddOwner(first);
+        facility.AddOwner(second);
+
+        facility.RemoveOwner(first.Id).Must().BeTrue();
+        facility.Owners.Must().HaveCount(1);
+        facility.Owners.Single().Must().Be(second);
+        Ensure.Throws<InvalidOperationException>(() => facility.RemoveOwner(second.Id))
+            .WithMessage("A facility must have at least one owner");
+        facility.Owners.Must().Contain(second);
+    }
+
+    [Fact]
+    public void RemoveOwnerIgnoresAUserWhoIsNotAnOwner()
+    {
+        var owner = TestData.User();
+        var facility = TestData.Facility();
+        facility.AddOwner(owner);
+
+        facility.RemoveOwner(Guid.NewGuid()).Must().BeFalse();
+        facility.Owners.Must().Contain(owner);
+    }
+
+    [Fact]
+    public void DemoteOwnerTurnsTheOwnerIntoAManager()
+    {
+        var remaining = TestData.User();
+        var demoted = TestData.User("Olu", "Owner", "olu@example.com");
+        var facility = TestData.Facility();
+        facility.AddOwner(remaining);
+        facility.AddOwner(demoted);
+
+        facility.DemoteOwner(demoted.Id).Must().BeTrue();
+
+        facility.Owners.Must().HaveCount(1);
+        facility.Owners.Single().Must().Be(remaining);
+        facility.Managers.Must().Contain(demoted);
+    }
+
+    [Fact]
+    public void DemoteOwnerKeepsAtLeastOneOwner()
+    {
+        var owner = TestData.User();
+        var facility = TestData.Facility();
+        facility.AddOwner(owner);
+
+        Ensure.Throws<InvalidOperationException>(() => facility.DemoteOwner(owner.Id))
+            .WithMessage("A facility must have at least one owner");
+        facility.Owners.Must().Contain(owner);
+        facility.Managers.Must().NotContain(owner);
+    }
+
+    [Fact]
     public void ReportIssueFilesTheIssueAgainstTheCurrentTenant()
     {
         var facility = TestData.Facility();

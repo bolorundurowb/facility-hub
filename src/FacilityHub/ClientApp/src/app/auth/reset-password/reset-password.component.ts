@@ -2,7 +2,7 @@ import { Component, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { Title } from '@angular/platform-browser';
 import { AuthService, NotificationService } from '../../services';
 import { ActivatedRoute, Router } from '@angular/router';
-import { getPasswordChecks, passwordHelpText, passwordMeetsRules, PasswordChecks } from '../../utils';
+import { getPasswordChecks, passwordHelpText, passwordMeetsRules, PasswordChecks, passwordRules } from '../../utils';
 
 interface ResetPasswordPayload {
   userId?: string;
@@ -14,12 +14,13 @@ interface ResetPasswordPayload {
 @Component({
     selector: 'fh-auth-reset-password',
     templateUrl: './reset-password.component.html',
-    styleUrl: './reset-password.component.scss',
+    styleUrls: [ '../auth-form.scss', './reset-password.component.scss' ],
     changeDetection: ChangeDetectionStrategy.Eager,
     standalone: false
 })
 export class ResetPasswordComponent implements OnInit {
   passwordHelpText = passwordHelpText;
+  passwordRules = passwordRules;
 
   isBusy = false;
   hasError = false;

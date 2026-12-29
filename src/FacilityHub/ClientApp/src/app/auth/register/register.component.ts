@@ -2,7 +2,7 @@ import { Component, ChangeDetectionStrategy } from '@angular/core';
 import { Title } from '@angular/platform-browser';
 import { AuthService } from '../../services';
 import { Router } from '@angular/router';
-import { getPasswordChecks, passwordHelpText, passwordMeetsRules, PasswordChecks } from '../../utils';
+import { getPasswordChecks, passwordHelpText, passwordMeetsRules, PasswordChecks, passwordRules } from '../../utils';
 
 interface RegisterPayload {
   firstName?: string;
@@ -15,13 +15,14 @@ interface RegisterPayload {
 @Component({
     selector: 'fh-auth-register',
     templateUrl: './register.component.html',
-    styleUrl: './register.component.scss',
+    styleUrls: [ '../auth-form.scss', './register.component.scss' ],
     changeDetection: ChangeDetectionStrategy.Eager,
     standalone: false
 })
 export class RegisterComponent {
   emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
   passwordHelpText = passwordHelpText;
+  passwordRules = passwordRules;
 
   isBusy = false;
   hasError = false;

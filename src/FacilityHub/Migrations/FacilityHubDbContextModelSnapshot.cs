@@ -103,6 +103,9 @@ namespace FacilityHub.Migrations
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<bool>("IsArchived")
+                        .HasColumnType("boolean");
+
                     b.Property<Point>("Location")
                         .HasColumnType("geometry");
 
@@ -112,6 +115,7 @@ namespace FacilityHub.Migrations
                         .HasColumnType("character varying(256)");
 
                     b.Property<Guid?>("TenantId")
+                        .IsConcurrencyToken()
                         .HasColumnType("uuid");
 
                     b.HasKey("Id");
@@ -274,6 +278,32 @@ namespace FacilityHub.Migrations
                     b.ToTable("IssueComments");
                 });
 
+            modelBuilder.Entity("FacilityHub.Models.Data.LeaseExpiryReminder", b =>
+                {
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateOnly>("PeriodStart")
+                        .HasColumnType("date");
+
+                    b.Property<DateOnly>("PeriodEnd")
+                        .HasColumnType("date");
+
+                    b.Property<int>("DaysBeforeExpiry")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("EmailAddress")
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
+
+                    b.Property<DateTimeOffset>("ClaimedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("TenantId", "PeriodStart", "PeriodEnd", "DaysBeforeExpiry", "EmailAddress");
+
+                    b.ToTable("LeaseExpiryReminders");
+                });
+
             modelBuilder.Entity("FacilityHub.Models.Data.Tenant", b =>
                 {
                     b.Property<Guid>("Id")
@@ -292,6 +322,9 @@ namespace FacilityHub.Migrations
                         .HasMaxLength(256)
                         .HasColumnType("character varying(256)");
 
+                    b.Property<DateTimeOffset?>("EndedAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<List<TenancyHistory>>("History")
                         .IsRequired()
                         .HasColumnType("jsonb");
@@ -305,12 +338,23 @@ namespace FacilityHub.Migrations
                         .HasMaxLength(256)
                         .HasColumnType("character varying(256)");
 
+                    b.Property<Guid?>("PreviousFacilityId")
+                        .HasColumnType("uuid");
+
                     b.Property<Guid?>("UserId")
                         .HasColumnType("uuid");
+
+                    b.Property<uint>("xmin")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
 
                     b.HasKey("Id");
 
                     b.HasIndex("CreatedById");
+
+                    b.HasIndex("PreviousFacilityId");
 
                     b.HasIndex("UserId");
 
@@ -478,6 +522,15 @@ namespace FacilityHub.Migrations
                     b.Navigation("Issue");
                 });
 
+            modelBuilder.Entity("FacilityHub.Models.Data.LeaseExpiryReminder", b =>
+                {
+                    b.HasOne("FacilityHub.Models.Data.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("FacilityHub.Models.Data.Tenant", b =>
                 {
                     b.HasOne("FacilityHub.Models.Data.User", "CreatedBy")
@@ -485,6 +538,11 @@ namespace FacilityHub.Migrations
                         .HasForeignKey("CreatedById")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+
+                    b.HasOne("FacilityHub.Models.Data.Facility", null)
+                        .WithMany("PreviousTenants")
+                        .HasForeignKey("PreviousFacilityId")
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("FacilityHub.Models.Data.User", "User")
                         .WithMany()
@@ -530,6 +588,8 @@ namespace FacilityHub.Migrations
                     b.Navigation("Documents");
 
                     b.Navigation("Issues");
+
+                    b.Navigation("PreviousTenants");
                 });
 
             modelBuilder.Entity("FacilityHub.Models.Data.Issue", b =>

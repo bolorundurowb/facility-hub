@@ -11,6 +11,7 @@ namespace FacilityHub.Services.Implementations;
 public class MailgunEmailService : IEmailService
 {
     private readonly ILogger<MailgunEmailService> _logger;
+    private readonly bool _configured;
 
     public MailgunEmailService(ILogger<MailgunEmailService> logger)
     {
@@ -18,12 +19,23 @@ public class MailgunEmailService : IEmailService
         EnvReader.TryGetStringValue("MAILGUN_API_KEY", out var apiKey);
 
         _logger = logger;
+        _configured = !string.IsNullOrWhiteSpace(domain) && !string.IsNullOrWhiteSpace(apiKey);
+        if (!_configured)
+            return;
+
         var sender = new MailgunSender(domain, apiKey);
         Email.DefaultSender = sender;
     }
 
     public async Task<bool> SendAsync(EmailRecipient recipient, EmailMessage emailMessage)
     {
+        if (!_configured)
+        {
+            _logger.LogError("Email with {Subject} was not sent to '{Email}' because Mailgun is not configured",
+                emailMessage.Subject, recipient.Email);
+            return false;
+        }
+
         try
         {
             var attachments = emailMessage.Attachments

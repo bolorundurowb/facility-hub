@@ -2,7 +2,7 @@ import { Component, OnDestroy, OnInit, ChangeDetectionStrategy } from '@angular/
 import { cilBell } from '@coreui/icons';
 import { Colors } from '@coreui/angular';
 import { Subscription } from 'rxjs';
-import { NotificationService } from '../services';
+import { NotificationService } from '../services/notification.service';
 
 export enum ToastType {
   SUCCESS,

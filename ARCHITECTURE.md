@@ -30,11 +30,12 @@ ASP.NET Core API (src/FacilityHub/)
 
 - **Routing and JSON:** lowercase URLs, string-based enum serialisation, and formatted validation error responses via `ActionContextExtensions`.
 - **Validation:** FluentValidation validators are registered automatically from the assembly and run before controller actions.
-- **Authentication:** stateless JWT bearer tokens (`JwtBearerDefaults`) signed with a symmetric key from `SECRET`. Passwords are hashed with BCrypt in `User`.
+- **Authentication:** stateless JWT bearer tokens (`JwtBearerDefaults`) signed with a symmetric key from `SECRET`. The token issuer and audience default to `facilityhub.africa` and can be changed with `TOKEN_ISSUER` and `TOKEN_AUDIENCE`. Passwords are hashed with BCrypt in `User`.
 - **Mapping:** Mapster (`Mappings.cs`) maps between domain entities and response DTOs.
 - **API documentation:** Swagger / OpenAPI is generated with Swashbuckle and served at `/swagger` in development only.
 - **CORS:** browser requests are accepted from `FRONTEND_URL`. Development also allows the Angular dev server at `https://localhost:44485` and `http://localhost:44485`.
 - **Database migrations:** `DatabaseMigrationService` runs as a hosted service on startup to apply pending Entity Framework Core migrations automatically.
+- **Health:** `GET /health` reports whether the database is reachable and no migrations are pending.
 - **SPA fallback:** unmatched routes fall back to `index.html` so Angular's client-side router can handle them.
 
 ### Controllers
@@ -45,10 +46,10 @@ All API controllers inherit from `ApiController` and map cleanly to the main dom
 | --- | --- |
 | `AuthController` | Registration, sign-in, forgot-password and password reset |
 | `UsersController` | Current user profile and password updates |
-| `FacilitiesController` | Creating and viewing facilities, managing tenants, documents and facility-scoped issues |
+| `FacilitiesController` | Creating, viewing, editing and archiving facilities, managing owners and managers, tenants, documents and facility-scoped issues |
 | `InvitationsController` | Sending and responding to owner, manager and tenant invitations |
 | `IssuesController` | Viewing issues, transitioning issue status, and listing or adding comments |
-| `StatisticsController` | Dashboard summary counts for the signed-in user |
+| `StatisticsController` | Dashboard summary counts and insights for the signed-in user |
 
 ### Services
 
@@ -63,7 +64,7 @@ Business logic lives behind interfaces in `Services/Interfaces/` with implementa
 `FacilityHubDbContext` configures seven main tables (`Users`, `Facilities`, `FacilityInvitations`, `Tenants`, `Issues`, `IssueComments`, `Documents`), using `uuid-ossp` for UUID primary keys and `DateTimeOffsetConverter` to store timestamps consistently.
 
 - **User and Facility:** a user can own many facilities (`Owned`) and manage many facilities (`Managed`) through many-to-many relationships. Facilities store geographic coordinates using PostGIS / NetTopologySuite.
-- **Tenant and TenancyHistory:** a facility can have an active `Tenant` (linked to a `User` once an invitation is accepted) along with tenancy start/end dates and historical records.
+- **Tenant and TenancyHistory:** a facility can have an active `Tenant` (linked to a `User` once an invitation is accepted). Renewals append periods to the tenant's JSON history, including the period's total rent, currency, payment schedule and payment records. Ending or replacing a tenancy moves it into the facility's previous tenancies, preserving its history and the issues it was filed against.
 - **Document:** metadata and storage references attached to facilities or issues.
 - **Issue:** each issue has a short 8-character `Code`, description, location, optional remedial action, priority, category, attached `Documents`, optional `Repairer` contact details, an optional scheduled repair window (date, and optionally start and end times), an append-only `Log` (`IssueLogEntry`) recording every status change, and `IssueComment` entries for conversation that does not change the status.
 
@@ -85,8 +86,11 @@ Validated ──► RepairScheduled ──► Repaired ──► Closed
 - Once an issue is marked repaired, the tenant it was filed against can close it. If the facility had no tenant when the issue was filed, an owner or manager can close it.
 - The tenant who filed the issue can instead reopen a repaired issue. The issue returns to `Filed`, the tenant's reason is recorded in the log, and managers can validate and schedule it again.
 - Status-change emails name the facility and issue code, state the new status and link to the issue. Filing notifies managers and owners. Validation, repair scheduling and marking as repaired notify the user who filed the issue and the tenant it was filed against. Closing confirms to those people and notifies managers and owners. The person who made the change is not emailed, except for the close confirmation. A failed email does not undo the status change.
-- Managers and owners invite contributors, set or replace the tenant, and manage facility documents. A tenant cannot do those things.
-- An invitation can be claimed only by an account whose email address matches the invited address. Replacing a tenant expires any unclaimed tenant invitation for the previous address.
+- Managers and owners invite contributors, set, renew, replace and end tenancies, record and read rent terms and payments, manage facility documents, edit facility details and remove managers. Tenants can see the dates of their current period.
+- Only an owner can archive a facility, remove an owner or demote an owner to manager. Those actions fail if the facility has no owner, and they cannot leave a facility without an owner.
+- Archived facilities keep their issues and documents, but they are omitted from the default facility lists and dashboard counts.
+- Dashboard insights are computed by the statistics service for non-archived facilities connected to the signed-in user. Issue details follow the same issue access rules as the issues list. Insights include current tenancies expiring within the next 60 days, open issues grouped by status, and the average time between filing and closure for issues closed within the last 90 days. Filed and validated issues are overdue after seven full days in the current status. Duplicate issues are excluded from resolution-time measurements.
+- An invitation can be claimed only by an account whose email address matches the invited address. Ending or replacing a tenancy expires its unclaimed tenant invitations.
 - Invitation emails include the invitation ID, claim token, expiry time and instructions for claiming. A tenant without an account is sent that email when they are set on a facility. Re-inviting an address that has already claimed the invitation is rejected.
 
 ## Frontend (`src/FacilityHub/ClientApp/`)
@@ -108,4 +112,4 @@ Cross-cutting behaviour lives in `app/guards/`, `app/interceptors/` and `app/ser
 ## Development and production builds
 
 - **Development:** `dotnet run --project src/FacilityHub` launches the ASP.NET Core API and uses `Microsoft.AspNetCore.SpaProxy` to start and proxy the Angular dev server (`npm start` on `https://localhost:44485`).
-- **Production / Docker:** `facilityhub.csproj` runs `npm install` and `npm run build -- --configuration production` during `dotnet publish`, copying the compiled Angular bundle into `wwwroot/` so the ASP.NET Core server serves both the API and the static client from a single container.
+- **Production / Docker:** `facilityhub.csproj` runs `npm install` and `npm run build -- --configuration production` during `dotnet publish`, copying the compiled Angular bundle into `wwwroot/` so the ASP.NET Core server serves both the API and the static client from a single container. Self-hosted installs use Docker Compose; see [SELF_HOSTING.md](SELF_HOSTING.md).

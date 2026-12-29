@@ -21,11 +21,15 @@ public class Facility : Entity
 
     public Tenant? Tenant { get; private set; }
 
+    public List<Tenant> PreviousTenants { get; private set; } = [];
+
     public List<Document> Documents { get; private set; } = [];
 
     public List<Issue> Issues { get; private set; } = [];
 
     public DateTimeOffset CreatedAt { get; private set; }
+
+    public bool IsArchived { get; private set; }
 
 #pragma warning disable CS8618
     private Facility() { }
@@ -38,8 +42,22 @@ public class Facility : Entity
         CreatedAt = DateTimeOffset.Now;
         Managers = [creator];
 
-        if (location is not null)
-            Location = new Point(location.Longitude, location.Latitude);
+        SetLocation(location);
+    }
+
+    public void UpdateDetails(string name, string address, LocationDto? location)
+    {
+        Name = name;
+        Address = address;
+        SetLocation(location);
+    }
+
+    public void Archive()
+    {
+        if (IsArchived)
+            throw new InvalidOperationException("This facility is already archived");
+
+        IsArchived = true;
     }
 
     public void AddManager(User user)
@@ -63,10 +81,49 @@ public class Facility : Entity
             Owners.Add(user);
     }
 
+    public bool RemoveManager(Guid userId) => Managers.RemoveAll(x => x.Id == userId) > 0;
+
+    public bool RemoveOwner(Guid userId)
+    {
+        if (Owners.All(x => x.Id != userId))
+            return false;
+
+        EnsureAnotherOwnerRemains();
+        Owners.RemoveAll(x => x.Id == userId);
+        return true;
+    }
+
+    public bool DemoteOwner(Guid userId)
+    {
+        var owner = Owners.FirstOrDefault(x => x.Id == userId);
+        if (owner is null)
+            return false;
+
+        EnsureAnotherOwnerRemains();
+        Owners.RemoveAll(x => x.Id == userId);
+        AddManager(owner);
+        return true;
+    }
+
     public Tenant SetTenant(User inviter, User? user, string name, string emailAddress, string? phoneNumber,
         DateOnly startsAt,
-        DateOnly endsAt, DateOnly paidAt) =>
-        Tenant = new Tenant(inviter, name, emailAddress, phoneNumber, startsAt, endsAt, paidAt, user);
+        DateOnly endsAt, DateOnly paidAt)
+    {
+        if (Tenant != null)
+            EndTenancy();
+
+        return Tenant = new Tenant(inviter, name, emailAddress, phoneNumber, startsAt, endsAt, paidAt, user);
+    }
+
+    public void EndTenancy()
+    {
+        if (Tenant == null)
+            throw new InvalidOperationException("There is no current tenancy");
+
+        Tenant.End();
+        PreviousTenants.Add(Tenant);
+        Tenant = null;
+    }
 
     public void AddDocument(Document document) => Documents.Add(document);
 
@@ -79,5 +136,14 @@ public class Facility : Entity
         Issues.Add(issue);
 
         return issue;
+    }
+
+    private void SetLocation(LocationDto? location) =>
+        Location = location is null ? null : new Point(location.Longitude, location.Latitude);
+
+    private void EnsureAnotherOwnerRemains()
+    {
+        if (Owners.Count == 1)
+            throw new InvalidOperationException("A facility must have at least one owner");
     }
 }

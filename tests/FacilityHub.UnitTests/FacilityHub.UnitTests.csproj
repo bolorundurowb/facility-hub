@@ -31,4 +31,9 @@
         <Using Include="Xunit" />
     </ItemGroup>
 
+    <ItemGroup>
+        <!-- ConfigTests changes process-wide environment variables, so collections must not run in parallel. -->
+        <None Update="xunit.runner.json" CopyToOutputDirectory="PreserveNewest" />
+    </ItemGroup>
+
 </Project>

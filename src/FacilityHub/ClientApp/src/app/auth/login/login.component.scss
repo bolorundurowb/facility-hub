@@ -1,3 +1,16 @@
-.forgot-password-link {
-  text-align: end;
+.forgot-link {
+  align-self: flex-end;
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  margin-top: calc(-1 * var(--fh-space-2));
+  font-size: var(--fh-font-size-control);
+  font-weight: 600;
+  color: var(--fh-accent);
+  text-decoration: none;
+
+  &:hover {
+    color: var(--fh-accent-hover);
+    text-decoration: underline;
+  }
 }

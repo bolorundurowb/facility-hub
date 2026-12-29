@@ -16,4 +16,12 @@ public class StatisticsController(IMapper mapper, IStatisticService statService)
         var stats = await statService.Get(userId);
         return Ok(stats);
     }
+
+    [HttpGet("insights")]
+    [ProducesResponseType(typeof(DashboardInsightsDto), 200)]
+    public async Task<IActionResult> GetInsights()
+    {
+        var insights = await statService.GetInsights(User.GetCallerId(), DateTimeOffset.UtcNow);
+        return Ok(insights);
+    }
 }

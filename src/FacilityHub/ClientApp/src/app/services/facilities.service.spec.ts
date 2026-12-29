@@ -19,6 +19,7 @@ describe('FacilitiesService', () => {
 
   it.each([
     [ 'getAll', () => service.getAll(), api ],
+    [ 'getPortfolio', () => service.getPortfolio(), `${api}/portfolio` ],
     [ 'getOne', () => service.getOne('f1'), `${api}/f1` ],
     [ 'getOneDocuments', () => service.getOneDocuments('f1'), `${api}/f1/documents` ],
     [ 'getOneIssues', () => service.getOneIssues('f1'), `${api}/f1/issues` ],

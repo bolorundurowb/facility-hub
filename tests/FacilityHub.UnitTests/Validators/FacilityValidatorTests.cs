@@ -54,6 +54,27 @@ public class FacilityValidatorTests
     }
 
     [Fact]
+    public void UpdateFacilityRequiresANameAndAnAddress()
+    {
+        var result = new UpdateFacilityReqValidator().TestValidate(new UpdateFacilityReq { Name = " ", Address = "" });
+
+        result.ShouldHaveValidationErrorFor(x => x.Name).WithErrorMessage("Name cannot be empty");
+        result.ShouldHaveValidationErrorFor(x => x.Address).WithErrorMessage("Address cannot be empty");
+    }
+
+    [Fact]
+    public void UpdateFacilityValidatesTheLocationWhenThereIsOne() =>
+        new UpdateFacilityReqValidator()
+            .TestValidate(new UpdateFacilityReq
+            {
+                Name = "Palm Court",
+                Address = "1 Marina Road",
+                Location = new LocationDto { Longitude = 0, Latitude = 91 }
+            })
+            .ShouldHaveValidationErrorFor("Location.Latitude")
+            .Only();
+
+    [Fact]
     public void InvitationRequiresAFacilityAndAnEmailAddress()
     {
         var validator = new FacilityInvitationReqValidator();

@@ -86,6 +86,18 @@ public class EmailTests
     }
 
     [Fact]
+    public async Task LeaseExpiryReminderEmailShowsTheExpiryDateFacilityAndLink()
+    {
+        var facilityId = Guid.NewGuid();
+        var email = await EmailTemplateHelpers.GetLeaseExpiryReminderEmailAsync(null, "Palm Court",
+            new DateOnly(2027, 1, 2), 30, facilityId);
+        email.Subject.Must().Be("Lease expiry reminder for Palm Court");
+        email.Content.Must().Contain("<h2>Hey There,</h2>");
+        email.Content.Must().Contain("Palm Court ends on 2 January 2027, in 30 days.");
+        email.Content.Must().Contain($"{TestEnvironment.FrontendUrl}/dashboard/facilities/{facilityId:D}");
+    }
+
+    [Fact]
     public async Task ValuesAreHtmlEncoded()
     {
         var email = await EmailTemplateHelpers.GetFacilityContributorInvitationEmailAsync(null, "Ada",

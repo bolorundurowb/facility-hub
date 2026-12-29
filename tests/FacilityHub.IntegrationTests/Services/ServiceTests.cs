@@ -99,6 +99,20 @@ public class ServiceTests(ApiFixture api) : IntegrationTest(api)
         (found is not null).Must().Be(canReadDocuments);
     }
 
+    [Fact]
+    public async Task ArchivedFacilitiesStayFindableButLeaveTheDefaultList()
+    {
+        var scenario = await CreateScenarioAsync();
+        await scenario.Owner.PostAsync($"/api/facilities/{scenario.FacilityId}/archive").StatusAsync(200);
+
+        var listed = await WithService((IFacilityService x) => x.GetAll(scenario.Owner.Id, new FacilityListReq()));
+        var found = await WithService((IFacilityService x) => x.FindById(scenario.Owner.Id, scenario.FacilityId));
+
+        listed.Items.Must().BeEmpty();
+        found.VerifyNullable().NotBeNull();
+        found!.IsArchived.Must().BeTrue();
+    }
+
     [Theory]
     [InlineData("manager", true)]
     [InlineData("owner", true)]

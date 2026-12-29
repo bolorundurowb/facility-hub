@@ -1,52 +1,52 @@
-<h2 class="auth-header">Register</h2>
-<form cForm>
-  <c-alert
-    fade
-    dismissible
-    color="danger"
-    [(visible)]="hasError">
-    {{ errorMessage }}
-  </c-alert>
+<div class="heading">
+  <h1>Create your account</h1>
+  <p>Start managing your facilities in a few minutes.</p>
+</div>
 
-  <div class="mb-3">
-    <label cLabel for="register-first-name">First name</label>
-    <input id="register-first-name" cFormControl name="first-name" type="text" autocomplete="given-name" [(ngModel)]="payload.firstName">
-  </div>
-  <div class="mb-3">
-    <label cLabel for="register-last-name">Last name</label>
-    <input id="register-last-name" cFormControl name="last-name" type="text" autocomplete="family-name" [(ngModel)]="payload.lastName">
-  </div>
-  <div class="mb-3">
-    <label cLabel for="register-email-address">Email address</label>
-    <input id="register-email-address" cFormControl name="email-address" type="email" autocomplete="email" [(ngModel)]="payload.emailAddress">
-    <div cFormText>
-      We'll never share your email with anyone else.
+<form (ngSubmit)="register()">
+  @if (hasError) {
+    <div class="fh-alert fh-alert-danger" role="alert">
+      <fh-icon name="alert" [size]="18"></fh-icon>
+      <span>{{ errorMessage }}</span>
+    </div>
+  }
+
+  <div class="name-row">
+    <div class="fh-field">
+      <label class="fh-label" for="register-first-name">First name</label>
+      <input id="register-first-name" class="fh-input" name="first-name" type="text" autocomplete="given-name" [(ngModel)]="payload.firstName">
+    </div>
+    <div class="fh-field">
+      <label class="fh-label" for="register-last-name">Last name</label>
+      <input id="register-last-name" class="fh-input" name="last-name" type="text" autocomplete="family-name" [(ngModel)]="payload.lastName">
     </div>
   </div>
-  <div class="mb-3">
-    <label cLabel for="register-password">Password</label>
-    <input id="register-password" cFormControl name="password" type="password" autocomplete="new-password" [(ngModel)]="payload.password">
-    <div cFormText>{{ passwordHelpText }}</div>
-    <ul class="password-requirements">
-      <li [class.is-met]="passwordChecks.length">At least 8 characters</li>
-      <li [class.is-met]="passwordChecks.capital">A capital letter</li>
-      <li [class.is-met]="passwordChecks.number">A number</li>
-      <li [class.is-met]="passwordChecks.special">A special character</li>
+  <div class="fh-field">
+    <label class="fh-label" for="register-email-address">Email address</label>
+    <input id="register-email-address" class="fh-input" name="email-address" type="email" autocomplete="email"
+           aria-describedby="register-email-help" [(ngModel)]="payload.emailAddress">
+    <div id="register-email-help" class="help">We never share your email with anyone else.</div>
+  </div>
+  <div class="fh-field">
+    <label class="fh-label" for="register-password">Password</label>
+    <input id="register-password" class="fh-input" name="password" type="password" autocomplete="new-password"
+           aria-describedby="register-password-help register-password-rules" [(ngModel)]="payload.password">
+    <div id="register-password-help" class="help">{{ passwordHelpText }}</div>
+    <ul id="register-password-rules" class="rules">
+      @for (rule of passwordRules; track rule.key) {
+        <li [class.is-met]="passwordChecks[rule.key]">
+          <fh-icon [name]="passwordChecks[rule.key] ? 'check' : 'minus'" [size]="16"></fh-icon>
+          <span>{{ rule.label }}<span class="fh-visually-hidden">{{ passwordChecks[rule.key] ? ': done' : ': not yet' }}</span></span>
+        </li>
+      }
     </ul>
   </div>
-  <div class="mb-3">
-    <label cLabel for="register-confirm-password">Confirm password</label>
-    <input id="register-confirm-password" cFormControl name="confirm-password" type="password" autocomplete="new-password" [(ngModel)]="payload.confirmPassword">
+  <div class="fh-field">
+    <label class="fh-label" for="register-confirm-password">Confirm password</label>
+    <input id="register-confirm-password" class="fh-input" name="confirm-password" type="password" autocomplete="new-password" [(ngModel)]="payload.confirmPassword">
   </div>
 
-  <a class="auth-link" routerLink="/auth/login">Already have an account? Sign in</a>
-
-  <div class="auth-action-row">
-    <button cButton
-            color="primary"
-            [disabled]="isBusy"
-            (click)="register()">
-      Register
-    </button>
-  </div>
+  <button class="fh-btn fh-btn-primary fh-btn-block" type="submit" [disabled]="isBusy">Create account</button>
 </form>
+
+<p class="auth-switch">Already have an account? <a routerLink="/auth/login">Sign in</a></p>

@@ -2,7 +2,7 @@ import { Inject, Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { asPromise, toHttpParams } from '../utils';
 import { Observable } from 'rxjs';
-import { FacilityListQuery, FacilitySummary, PagedRes } from '../models';
+import { FacilityListQuery, FacilityPortfolioEntry, FacilitySummary, PagedRes, RenewTenancyPayload, RentPaymentPayload, SetRentPayload } from '../models';
 
 @Injectable({
   providedIn: 'root'
@@ -27,6 +27,10 @@ export class FacilitiesService {
 
   getOne(facilityId: string): Promise<any> {
     return asPromise(this.http.get<any>(`${this.apiBaseUrl}/${facilityId}`));
+  }
+
+  getPortfolio(): Promise<FacilityPortfolioEntry[]> {
+    return asPromise(this.http.get<FacilityPortfolioEntry[]>(`${this.apiBaseUrl}/portfolio`));
   }
 
   getOneDocuments(facilityId: string): Promise<any[]> {
@@ -55,5 +59,41 @@ export class FacilitiesService {
 
   create(payload: any): Promise<any> {
     return asPromise(this.http.post<any>(this.apiBaseUrl, payload));
+  }
+
+  update(facilityId: string, payload: any): Promise<any> {
+    return asPromise(this.http.put<any>(`${this.apiBaseUrl}/${facilityId}`, payload));
+  }
+
+  archive(facilityId: string): Promise<any> {
+    return asPromise(this.http.post<any>(`${this.apiBaseUrl}/${facilityId}/archive`, {}));
+  }
+
+  renewTenancy(facilityId: string, payload: RenewTenancyPayload): Promise<any> {
+    return asPromise(this.http.post<any>(`${this.apiBaseUrl}/${facilityId}/tenancy/renew`, payload));
+  }
+
+  setRent(facilityId: string, payload: SetRentPayload): Promise<any> {
+    return asPromise(this.http.put<any>(`${this.apiBaseUrl}/${facilityId}/tenancy/rent`, payload));
+  }
+
+  recordRentPayment(facilityId: string, payload: RentPaymentPayload): Promise<any> {
+    return asPromise(this.http.post<any>(`${this.apiBaseUrl}/${facilityId}/tenancy/payments`, payload));
+  }
+
+  endTenancy(facilityId: string): Promise<any> {
+    return asPromise(this.http.delete<any>(`${this.apiBaseUrl}/${facilityId}/tenancy`));
+  }
+
+  removeManager(facilityId: string, managerId: string): Promise<any> {
+    return asPromise(this.http.delete<any>(`${this.apiBaseUrl}/${facilityId}/managers/${managerId}`));
+  }
+
+  removeOwner(facilityId: string, ownerId: string): Promise<any> {
+    return asPromise(this.http.delete<any>(`${this.apiBaseUrl}/${facilityId}/owners/${ownerId}`));
+  }
+
+  demoteOwner(facilityId: string, ownerId: string): Promise<any> {
+    return asPromise(this.http.post<any>(`${this.apiBaseUrl}/${facilityId}/owners/${ownerId}/demote`, {}));
   }
 }

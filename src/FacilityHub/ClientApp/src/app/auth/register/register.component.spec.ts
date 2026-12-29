@@ -46,8 +46,21 @@ describe('RegisterComponent', () => {
 
     await submit(form);
 
-    expect(text(harness.fixture, 'c-alert')).toBe(message);
+    expect(text(harness.fixture, '.fh-alert-danger')).toBe(message);
     expect(register).not.toHaveBeenCalled();
+  });
+
+  it('ticks off each password rule as the user types', async () => {
+    const met = () => Array.from(harness.fixture.nativeElement.querySelectorAll('.rules li.is-met') as NodeListOf<HTMLElement>)
+      .map(li => li.textContent?.replace(/:.*$/, '').trim());
+
+    expect(met()).toEqual([]);
+
+    await typeInto(harness.fixture, 'input[name="password"]', 'secret1');
+    expect(met()).toEqual([ 'A number' ]);
+
+    await typeInto(harness.fixture, 'input[name="password"]', 'Secret1!');
+    expect(met()).toEqual([ 'At least 8 characters', 'A capital letter', 'A number', 'A special character' ]);
   });
 
   it('stores the session and opens the dashboard after registering', async () => {
@@ -66,6 +79,6 @@ describe('RegisterComponent', () => {
 
     await submit(valid);
 
-    expect(text(harness.fixture, 'c-alert')).toBe('Email address already in use');
+    expect(text(harness.fixture, '.fh-alert-danger')).toBe('Email address already in use');
   });
 });

@@ -12,7 +12,19 @@ public class FacilityRes
 
     public TenantRes? Tenant { get; set; }
 
+    public List<TenantRes>? PreviousTenancies { get; set; }
+
     public LocationDto? Location { get; set; }
 
     public bool IsTenant { get; set; }
+
+    public bool IsOwner { get; set; }
+
+    public bool IsManager { get; set; }
+
+    public bool IsArchived { get; set; }
+
+    public List<UserRes> Owners { get; set; } = [];
+
+    public List<UserRes> Managers { get; set; } = [];
 }

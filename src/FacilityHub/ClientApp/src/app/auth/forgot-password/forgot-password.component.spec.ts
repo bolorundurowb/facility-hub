@@ -30,8 +30,8 @@ describe('ForgotPasswordComponent', () => {
 
     await submit(emailAddress);
 
-    expect(text(harness.fixture, 'c-alert[color="danger"]')).toBe(message);
-    expect(text(harness.fixture, 'c-alert[color="success"]')).toBe('');
+    expect(text(harness.fixture, '.fh-alert-danger')).toBe(message);
+    expect(harness.fixture.nativeElement.querySelector('.fh-alert-success')).toBeNull();
     expect(requestReset).not.toHaveBeenCalled();
   });
 
@@ -41,7 +41,8 @@ describe('ForgotPasswordComponent', () => {
     await submit('ada@example.com');
 
     expect(requestReset).toHaveBeenCalledWith({ emailAddress: 'ada@example.com' });
-    expect(text(harness.fixture, 'c-alert[color="success"]')).toContain('A reset URL has been sent to your email address');
+    expect(text(harness.fixture, '.fh-alert-success')).toContain('a reset link is on its way');
+    expect(harness.fixture.nativeElement.querySelector('.fh-alert-danger')).toBeNull();
   });
 
   it('shows the API error when the request fails', async () => {
@@ -49,7 +50,7 @@ describe('ForgotPasswordComponent', () => {
 
     await submit('ada@example.com');
 
-    expect(text(harness.fixture, 'c-alert[color="danger"]')).toBe('Too many requests');
-    expect(text(harness.fixture, 'c-alert[color="success"]')).toBe('');
+    expect(text(harness.fixture, '.fh-alert-danger')).toBe('Too many requests');
+    expect(harness.fixture.nativeElement.querySelector('.fh-alert-success')).toBeNull();
   });
 });

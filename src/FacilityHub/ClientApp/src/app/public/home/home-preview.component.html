@@ -1,0 +1,36 @@
+<div class="art" aria-hidden="true">
+  <div class="mock place">
+    <div class="map-box">
+      <span class="road road-a"></span>
+      <span class="road road-b"></span>
+      <fh-icon class="pin" name="map-pin" [size]="34"></fh-icon>
+    </div>
+    <div class="place-text">
+      <div class="place-name">Harbour View Apartments</div>
+      <div class="muted">12 Marina Road, Lagos Island</div>
+    </div>
+  </div>
+  <div class="mock issue">
+    <div class="issue-top">
+      <span class="code">Issue 9mbH1NCp</span>
+      <span class="status-badge status-badge-repair-scheduled">Repair scheduled</span>
+    </div>
+    <div class="issue-title">Water leaking from the kitchen ceiling</div>
+    <div class="steps-bar">
+      @for (step of progress; track $index) {
+        <span [class.done]="step"></span>
+      }
+    </div>
+    <ul class="timeline">
+      @for (event of timeline; track event.label) {
+        <li>
+          <span class="dot"></span>
+          <span class="event">
+            <span>{{ event.label }}</span>
+            <span class="muted">{{ event.time }}</span>
+          </span>
+        </li>
+      }
+    </ul>
+  </div>
+</div>

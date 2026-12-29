@@ -1,7 +1,9 @@
 import { Component, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { Title } from '@angular/platform-browser';
 import { AuthService, StatisticsService } from '../../services';
-import { getUserDisplayName } from '../../utils';
+import { IssueStatus } from '../../models';
+import { DashboardInsightsRes } from '../../models/dashboard-insights';
+import { getUserDisplayName, mapIssueStatusToBadgeClass, mapIssueStatusToText } from '../../utils';
 
 interface StatsRes {
   facilitiesRented?: number;
@@ -28,9 +30,15 @@ interface DashboardCard {
 export class HomeComponent implements OnInit {
   isLoading = true;
   loadError: string | undefined;
+  insightsError: string | undefined;
   userName: string | undefined;
   stats: StatsRes = {};
   cards: DashboardCard[] = [];
+  insights?: DashboardInsightsRes;
+
+  readonly issueStatus = IssueStatus;
+  readonly getIssueBadgeClass = mapIssueStatusToBadgeClass;
+  readonly mapIssueStatusToText = mapIssueStatusToText;
 
   constructor(title: Title, private authService: AuthService, private statService: StatisticsService) {
     title.setTitle('Dashboard | Facility Hub');
@@ -44,15 +52,28 @@ export class HomeComponent implements OnInit {
   async load() {
     this.isLoading = true;
     this.loadError = undefined;
+    this.insightsError = undefined;
+    this.insights = undefined;
 
-    try {
-      this.stats = await this.statService.get();
+    const [statistics, insights] = await Promise.allSettled([this.statService.get(), this.statService.getInsights()]);
+    if (statistics.status === 'fulfilled') {
+      this.stats = statistics.value;
       this.cards = this.buildCards();
-    } catch (e: any) {
-      this.loadError = typeof e === 'string' ? e : 'The dashboard figures could not be loaded.';
-    } finally {
-      this.isLoading = false;
+    } else {
+      this.loadError = typeof statistics.reason === 'string' ? statistics.reason : 'The dashboard figures could not be loaded.';
     }
+
+    if (insights.status === 'fulfilled') {
+      this.insights = insights.value;
+    } else {
+      this.insightsError = typeof insights.reason === 'string' ? insights.reason : 'The dashboard insights could not be loaded.';
+    }
+
+    this.isLoading = false;
+  }
+
+  daysText(days: number): string {
+    return `${days} ${days === 1 ? 'day' : 'days'}`;
   }
 
   private buildCards(): DashboardCard[] {

@@ -12,6 +12,8 @@ public class TenantEntityConfiguration : BaseEntityConfiguration<Tenant>
         builder.Property(x => x.History)
             .HasColumnType("jsonb");
 
+        builder.Property<uint>("xmin").IsRowVersion();
+
         base.Configure(builder);
     }
 }

@@ -30,6 +30,14 @@ public class StartupTests(ApiFixture api) : IntegrationTest(api)
     }
 
     [Fact]
+    public async Task HealthEndpointReportsAHealthyDatabase()
+    {
+        var health = await Api.CreateClient().GetAsync("/health").JsonAsync(200);
+
+        health.Text("status").Must().Be("healthy");
+    }
+
+    [Fact]
     public async Task SwaggerDocumentDescribesTheApi()
     {
         var document = await Api.CreateClient().GetAsync("/swagger/v1/swagger.json").JsonAsync(200);

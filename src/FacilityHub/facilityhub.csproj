@@ -2,6 +2,7 @@
 
     <PropertyGroup>
         <TargetFramework>net10.0</TargetFramework>
+        <Version>0.3.0</Version>
         <Nullable>enable</Nullable>
         <IsPackable>false</IsPackable>
         <SpaRoot>ClientApp\</SpaRoot>
@@ -22,6 +23,7 @@
         <PackageReference Include="BCrypt.Net-Next" Version="4.2.0" />
         <PackageReference Include="CloudinaryDotNet" Version="1.29.3" />
         <PackageReference Include="ciu-parser" Version="3.2.0" />
+        <PackageReference Include="Coravel" Version="6.0.2" />
         <PackageReference Include="dotenv.net" Version="4.2.0" />
         <PackageReference Include="FluentEmail.Mailgun" Version="3.0.2" />
         <PackageReference Include="FluentEmail.Smtp" Version="3.0.2" />
@@ -81,6 +83,7 @@
       <EmbeddedResource Include="Templates\FacilityContributorInvitation.hbs" />
       <EmbeddedResource Include="Templates\ForgotPassword.hbs" />
       <EmbeddedResource Include="Templates\IssueStatusChanged.hbs" />
+      <EmbeddedResource Include="Templates\LeaseExpiryReminder.hbs" />
       <None Remove="Templates\RootEmailTemplate.hbs" />
       <EmbeddedResource Include="Templates\PasswordChanged.hbs" />
       <EmbeddedResource Include="Templates\RootEmailTemplate.hbs" />

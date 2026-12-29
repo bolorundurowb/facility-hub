@@ -33,7 +33,7 @@ describe('LoginComponent', () => {
 
     await signIn(emailAddress, password);
 
-    expect(text(harness.fixture, 'c-alert')).toBe(message);
+    expect(text(harness.fixture, '.fh-alert-danger')).toBe(message);
     expect(login).not.toHaveBeenCalled();
   });
 
@@ -53,7 +53,7 @@ describe('LoginComponent', () => {
 
     await signIn('ada@example.com', 'wrong');
 
-    expect(text(harness.fixture, 'c-alert')).toBe('Invalid credentials');
+    expect(text(harness.fixture, '.fh-alert-danger')).toBe('Invalid credentials');
     expect(TestBed.inject(Router).url).toBe('/auth/login');
   });
 

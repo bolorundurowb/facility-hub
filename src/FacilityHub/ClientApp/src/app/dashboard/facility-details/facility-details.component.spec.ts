@@ -29,6 +29,7 @@ describe('FacilityDetailsComponent', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({ providers: provideTestHttp() });
     facilities = TestBed.inject(FacilitiesService);
+    vi.spyOn(TestBed.inject(InvitationsService), 'list').mockResolvedValue([]);
     vi.spyOn(facilities, 'getOneDocuments').mockResolvedValue([ aDocument('d1'), aDocument('d2') ]);
     vi.spyOn(facilities, 'getOneIssues').mockResolvedValue([ anIssue({ id: 'i1' }) ]);
   });
@@ -53,6 +54,21 @@ describe('FacilityDetailsComponent', () => {
     expect(component.issues.map(i => i.id)).toEqual([ 'i1' ]);
   });
 
+  it('totals actual repair costs by currency from visible issues', async () => {
+    vi.mocked(facilities.getOneIssues).mockResolvedValue([
+      anIssue({ actualCost: 100, costCurrency: 'NGN' }),
+      anIssue({ actualCost: 50, costCurrency: 'NGN' }),
+      anIssue({ actualCost: 10, costCurrency: 'GBP' }),
+      anIssue({ estimatedCost: 200, costCurrency: 'NGN' })
+    ]);
+    const component = await open();
+    expect(component.maintenanceSpend).toEqual([
+      { currency: 'NGN', total: 150 },
+      { currency: 'GBP', total: 10 }
+    ]);
+    expect(page()).toContain('150.00');
+  });
+
   it('stops loading when the facility cannot be found', async () => {
     vi.spyOn(facilities, 'getOne').mockRejectedValue('Not found');
     const fixture = TestBed.createComponent(FacilityDetailsComponent);
@@ -67,6 +83,23 @@ describe('FacilityDetailsComponent', () => {
     const component = await open();
 
     expect(component.getMapOptions(facility).center).toEqual(new Leaflet.LatLng(7.2, 5.55));
+  });
+
+  it('displays invitation history and refreshes after a resend', async () => {
+    const invitations = TestBed.inject(InvitationsService);
+    const pending = {
+      id: 'invite1', type: 'FacilityOwner' as const, emailAddress: 'owner@example.com',
+      invitedBy: 'Mary Manager', expiresAt: '2027-01-01T00:00:00Z', status: 'Pending' as const
+    };
+    vi.mocked(invitations.list).mockResolvedValue([pending, { ...pending, id: 'invite2', status: 'Revoked' }]);
+    vi.spyOn(invitations, 'resend').mockResolvedValue(undefined);
+    const component = await open();
+    expect(page()).toContain('owner@example.com');
+    expect(page()).toContain('Revoked');
+    expect(buttonTexts(harness.fixture).filter(text => text === 'Resend')).toHaveLength(1);
+    await component.manageInvitation(pending, 'resend');
+    expect(invitations.resend).toHaveBeenCalledWith('f1', 'invite1');
+    expect(invitations.list).toHaveBeenCalledTimes(2);
   });
 
   describe('actions offered', () => {

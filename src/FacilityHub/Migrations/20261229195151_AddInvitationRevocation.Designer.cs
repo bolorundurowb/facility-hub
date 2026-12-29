@@ -15,8 +15,8 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace FacilityHub.Migrations
 {
     [DbContext(typeof(FacilityHubDbContext))]
-    [Migration("20261229200113_ContractorDirectory")]
-    partial class ContractorDirectory
+    [Migration("20261229195151_AddInvitationRevocation")]
+    partial class AddInvitationRevocation
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -29,49 +29,6 @@ namespace FacilityHub.Migrations
             NpgsqlModelBuilderExtensions.HasPostgresExtension(modelBuilder, "postgis");
             NpgsqlModelBuilderExtensions.HasPostgresExtension(modelBuilder, "uuid-ossp");
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
-
-            modelBuilder.Entity("FacilityHub.Models.Data.Contractor", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid")
-                        .HasDefaultValueSql("uuid_generate_v4()");
-
-                    b.Property<bool>("Archived")
-                        .HasColumnType("boolean");
-
-                    b.Property<string>("EmailAddress")
-                        .HasMaxLength(256)
-                        .HasColumnType("character varying(256)");
-
-                    b.Property<string>("Name")
-                        .IsRequired()
-                        .HasMaxLength(256)
-                        .HasColumnType("character varying(256)");
-
-                    b.Property<string>("Notes")
-                        .HasMaxLength(2048)
-                        .HasColumnType("character varying(2048)");
-
-                    b.Property<Guid>("OwnerId")
-                        .HasColumnType("uuid");
-
-                    b.Property<string>("PhoneNumber")
-                        .IsRequired()
-                        .HasMaxLength(25)
-                        .HasColumnType("character varying(25)");
-
-                    b.Property<string>("Trade")
-                        .IsRequired()
-                        .HasMaxLength(100)
-                        .HasColumnType("character varying(100)");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("OwnerId", "Archived");
-
-                    b.ToTable("Contractors");
-                });
 
             modelBuilder.Entity("FacilityHub.Models.Data.Document", b =>
                 {
@@ -179,6 +136,7 @@ namespace FacilityHub.Migrations
                         .HasDefaultValueSql("uuid_generate_v4()");
 
                     b.Property<Guid>("ClaimToken")
+                        .IsConcurrencyToken()
                         .HasColumnType("uuid");
 
                     b.Property<string>("EmailAddress")
@@ -187,6 +145,7 @@ namespace FacilityHub.Migrations
                         .HasColumnType("character varying(256)");
 
                     b.Property<DateTimeOffset>("ExpiresAt")
+                        .IsConcurrencyToken()
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<Guid>("FacilityId")
@@ -199,6 +158,11 @@ namespace FacilityHub.Migrations
                         .HasColumnType("uuid");
 
                     b.Property<bool>("IsClaimed")
+                        .IsConcurrencyToken()
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("IsRevoked")
+                        .IsConcurrencyToken()
                         .HasColumnType("boolean");
 
                     b.Property<int>("Type")
@@ -475,17 +439,6 @@ namespace FacilityHub.Migrations
                     b.HasIndex("OwnersId");
 
                     b.ToTable("FacilityOwners");
-                });
-
-            modelBuilder.Entity("FacilityHub.Models.Data.Contractor", b =>
-                {
-                    b.HasOne("FacilityHub.Models.Data.User", "Owner")
-                        .WithMany()
-                        .HasForeignKey("OwnerId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
-                    b.Navigation("Owner");
                 });
 
             modelBuilder.Entity("FacilityHub.Models.Data.Document", b =>

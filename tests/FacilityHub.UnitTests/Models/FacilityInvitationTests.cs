@@ -64,6 +64,17 @@ public class FacilityInvitationTests
         _invitation.IsClaimed.Must().BeTrue();
     }
 
+    [Fact]
+    public void RevokedInvitationIsNotPendingAndCannotBeRegenerated()
+    {
+        _invitation.IsPending().Must().BeTrue();
+        _invitation.Revoke();
+        _invitation.IsRevoked.Must().BeTrue();
+        _invitation.IsPending().Must().BeFalse();
+        Ensure.Throws<InvalidOperationException>(_invitation.GenerateClaimDetails);
+        Ensure.Throws<InvalidOperationException>(_invitation.Claim);
+    }
+
     private void SetExpiry(DateTimeOffset expiresAt) =>
         typeof(FacilityInvitation).GetProperty(nameof(FacilityInvitation.ExpiresAt))!.SetValue(_invitation, expiresAt);
 }

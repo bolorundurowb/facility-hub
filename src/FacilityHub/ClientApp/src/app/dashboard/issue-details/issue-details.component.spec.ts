@@ -69,6 +69,26 @@ describe('IssueDetailsComponent', () => {
     expect(harness.routeNativeElement?.textContent).toContain('ISS-001');
   });
 
+  it('saves the estimate, actual cost and invoice as a manager', async () => {
+    const component = await open('manager-1', IssueStatus.REPAIRED);
+    const saved = anIssue({ estimatedCost: 150, actualCost: 125, costCurrency: 'NGN', invoiceDocumentId: 'd1' });
+    const update = vi.spyOn(issues, 'setRepairCosts').mockResolvedValue(saved);
+    component.showCostsModal();
+    component.costs = { estimatedCost: 150, actualCost: 125, costCurrency: 'NGN', invoiceDocumentId: 'd1' };
+    await component.saveCosts();
+    expect(update).toHaveBeenCalledWith('i1', component.costs);
+    expect(component.invoiceDocument?.id).toBe('d1');
+    expect(component.isCostsModalVisible).toBe(false);
+  });
+
+  it('shows recorded costs to tenants without offering editing', async () => {
+    const component = await open('tenant-1');
+    component.issue = anIssue({ actualCost: 125, costCurrency: 'NGN', canManage: false });
+    harness.detectChanges();
+    expect(harness.routeNativeElement?.textContent).toContain('NGN 125.00');
+    expect(buttonTexts(harness.fixture)).not.toContain('Edit costs');
+  });
+
   it('shows comments and adds a new one', async () => {
     vi.mocked(issues.getOneComments).mockResolvedValue([
       { id: 'c1', body: 'The leak started this morning.', authorName: 'Ada Lovelace', createdAt: '2026-12-01T10:00:00Z' },

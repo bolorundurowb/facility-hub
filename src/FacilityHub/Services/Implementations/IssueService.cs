@@ -1,4 +1,4 @@
-﻿using FacilityHub.DataContext;
+using FacilityHub.DataContext;
 using FacilityHub.Enums;
 using FacilityHub.Extensions;
 using FacilityHub.Helpers;
@@ -172,10 +172,11 @@ public class IssueService(
 
     public async Task ScheduleRepair(Issue issue, User manager, string? notes, string? repairerName,
         string? repairerPhoneNumber, DateOnly? scheduledRepairDate, TimeOnly? scheduledRepairStartTime,
-        TimeOnly? scheduledRepairEndTime, Contractor? contractor = null)
+        TimeOnly? scheduledRepairEndTime, RepairCostsReq? costs = null, Contractor? contractor = null)
     {
         issue.ScheduleRepair(manager, notes, repairerName, repairerPhoneNumber, scheduledRepairDate,
             scheduledRepairStartTime, scheduledRepairEndTime, contractor);
+        ApplyRepairCosts(issue, costs);
         await dbContext.SaveChangesAsync();
         await NotifyStatusChanged(issue, manager);
     }
@@ -186,9 +187,10 @@ public class IssueService(
         await dbContext.SaveChangesAsync();
     }
 
-    public async Task MarkAsRepaired(Issue issue, User manager, string? notes)
+    public async Task MarkAsRepaired(Issue issue, User manager, string? notes, RepairCostsReq? costs = null)
     {
         issue.MarkRepaired(manager, notes);
+        ApplyRepairCosts(issue, costs);
         await dbContext.SaveChangesAsync();
         await NotifyStatusChanged(issue, manager);
     }
@@ -198,6 +200,18 @@ public class IssueService(
         issue.Close(tenantUser);
         await dbContext.SaveChangesAsync();
         await NotifyStatusChanged(issue, tenantUser);
+    }
+
+    public async Task SetRepairCosts(Issue issue, RepairCostsReq req)
+    {
+        ApplyRepairCosts(issue, req);
+        await dbContext.SaveChangesAsync();
+    }
+
+    private static void ApplyRepairCosts(Issue issue, RepairCostsReq? costs)
+    {
+        if (costs is not null)
+            issue.SetRepairCosts(costs.EstimatedCost, costs.ActualCost, costs.CostCurrency, costs.InvoiceDocumentId);
     }
 
     public async Task ChangePriority(Issue issue, IssuePriority priority)

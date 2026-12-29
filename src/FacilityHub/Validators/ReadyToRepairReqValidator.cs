@@ -7,6 +7,8 @@ public class ReadyToRepairReqValidator : AbstractValidator<ReadyToRepairReq>
 {
     public ReadyToRepairReqValidator()
     {
+        RuleFor(req => req.RepairCosts!).SetValidator(new RepairCostsReqValidator());
+
         RuleFor(req => req.ScheduledRepairDate)
             .NotNull()
             .When(req => req.ScheduledRepairStartTime is not null || req.ScheduledRepairEndTime is not null)

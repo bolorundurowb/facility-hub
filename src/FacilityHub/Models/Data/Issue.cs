@@ -31,6 +31,14 @@ public class Issue : Entity
 
     public IssueCategory Category { get; private set; }
 
+    public decimal? EstimatedCost { get; private set; }
+
+    public decimal? ActualCost { get; private set; }
+
+    public string? CostCurrency { get; private set; }
+
+    public Guid? InvoiceDocumentId { get; private set; }
+
     public List<Document> Documents { get; set; } = [];
 
     public List<IssueLogEntry> Log { get; private set; } = [];
@@ -83,6 +91,17 @@ public class Issue : Entity
         var comment = new IssueComment(this, author, body);
         Comments.Add(comment);
         return comment;
+    }
+
+    public void SetRepairCosts(decimal? estimatedCost, decimal? actualCost, string? currency, Guid? invoiceDocumentId)
+    {
+        if (estimatedCost < 0 || actualCost < 0)
+            throw new ArgumentOutOfRangeException(nameof(estimatedCost), "Repair costs cannot be negative");
+
+        EstimatedCost = estimatedCost;
+        ActualCost = actualCost;
+        CostCurrency = currency?.ToUpperInvariant();
+        InvoiceDocumentId = invoiceDocumentId;
     }
 
     public void ChangePriority(IssuePriority priority) => Priority = priority;

@@ -307,6 +307,50 @@ public class InvitationTests(ApiFixture api) : IntegrationTest(api)
             .BeSequenceEqual(["EmailAddress", "EndsAt", "FacilityId", "Name", "PaidAt", "StartsAt"]);
     }
 
+    [Fact]
+    public async Task OwnersAndManagersCanListResendAndRevokePendingInvitations()
+    {
+        var scenario = await CreateScenarioAsync();
+        var invitee = await RegisterAsync();
+        await InviteAsync(scenario.Manager, "owner", scenario.FacilityId, invitee.EmailAddress).StatusAsync(204);
+        var original = await FindInvitationAsync(scenario.FacilityId, invitee.EmailAddress);
+        var path = $"/api/invitations/facility/{scenario.FacilityId}";
+
+        foreach (var member in new[] { scenario.Owner, scenario.Manager })
+        {
+            var list = await member.GetAsync(path).JsonAsync(200);
+            var item = list.EnumerateArray().Single(x => x.Id() == original.Id);
+            item.Text("status").Must().Be("Pending");
+            item.Text("type").Must().Be("FacilityOwner");
+            item.Text("emailAddress").Must().Be(invitee.EmailAddress);
+            item.TryGetProperty("claimToken", out _).Must().BeFalse();
+        }
+
+        foreach (var member in new[] { scenario.Tenant, scenario.Stranger })
+        {
+            await member.GetAsync(path).StatusAsync(404);
+            await member.PostAsync($"{path}/{original.Id}/resend", new { }).StatusAsync(404);
+            await member.PostAsync($"{path}/{original.Id}/revoke", new { }).StatusAsync(404);
+        }
+
+        await scenario.Owner.PostAsync($"{path}/{original.Id}/resend", new { }).StatusAsync(204);
+        var resent = await FindInvitationAsync(scenario.FacilityId, invitee.EmailAddress);
+        Api.Emails.SentTo(invitee.EmailAddress).Must().HaveCount(2);
+        AssertInvitationEmailContainsClaimDetails(Api.Emails.SentTo(invitee.EmailAddress).Last().Content, resent);
+        await ValidateAsync(original).StatusAsync(400);
+        await ClaimAsync(invitee, original).StatusAsync(400);
+        await ValidateAsync(resent).StatusAsync(200);
+
+        await scenario.Manager.PostAsync($"{path}/{original.Id}/revoke", new { }).StatusAsync(204);
+        await ValidateAsync(resent).StatusAsync(400);
+        await ClaimAsync(invitee, resent).StatusAsync(400);
+        await scenario.Owner.PostAsync($"{path}/{original.Id}/resend", new { }).StatusAsync(409);
+        await scenario.Owner.PostAsync($"{path}/{original.Id}/revoke", new { }).StatusAsync(409);
+
+        var after = await scenario.Owner.GetAsync(path).JsonAsync(200);
+        after.EnumerateArray().Single(x => x.Id() == original.Id).Text("status").Must().Be("Revoked");
+    }
+
     private static Task<HttpResponseMessage> InviteAsync(ApiUser inviter, string type, Guid facilityId,
         string emailAddress) =>
         inviter.PostAsync($"/api/invitations/{type}", new { facilityId, emailAddress });

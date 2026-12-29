@@ -176,6 +176,7 @@ namespace FacilityHub.Migrations
                         .HasDefaultValueSql("uuid_generate_v4()");
 
                     b.Property<Guid>("ClaimToken")
+                        .IsConcurrencyToken()
                         .HasColumnType("uuid");
 
                     b.Property<string>("EmailAddress")
@@ -184,6 +185,7 @@ namespace FacilityHub.Migrations
                         .HasColumnType("character varying(256)");
 
                     b.Property<DateTimeOffset>("ExpiresAt")
+                        .IsConcurrencyToken()
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<Guid>("FacilityId")
@@ -196,6 +198,11 @@ namespace FacilityHub.Migrations
                         .HasColumnType("uuid");
 
                     b.Property<bool>("IsClaimed")
+                        .IsConcurrencyToken()
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("IsRevoked")
+                        .IsConcurrencyToken()
                         .HasColumnType("boolean");
 
                     b.Property<int>("Type")
@@ -217,6 +224,10 @@ namespace FacilityHub.Migrations
                         .HasColumnType("uuid")
                         .HasDefaultValueSql("uuid_generate_v4()");
 
+                    b.Property<decimal?>("ActualCost")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
                     b.Property<int>("Category")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("integer")
@@ -227,10 +238,18 @@ namespace FacilityHub.Migrations
                         .HasMaxLength(8)
                         .HasColumnType("character varying(8)");
 
+                    b.Property<string>("CostCurrency")
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)");
+
                     b.Property<string>("Description")
                         .IsRequired()
                         .HasMaxLength(4096)
                         .HasColumnType("character varying(4096)");
+
+                    b.Property<decimal?>("EstimatedCost")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
 
                     b.Property<Guid>("FacilityId")
                         .HasColumnType("uuid");
@@ -242,6 +261,9 @@ namespace FacilityHub.Migrations
                         .HasColumnType("uuid");
 
                     b.Property<Guid?>("FilerId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("InvoiceDocumentId")
                         .HasColumnType("uuid");
 
                     b.Property<string>("Location")
@@ -287,6 +309,8 @@ namespace FacilityHub.Migrations
                     b.HasIndex("FiledById");
 
                     b.HasIndex("FilerId");
+
+                    b.HasIndex("InvoiceDocumentId");
 
                     b.ToTable("Issues");
                 });
@@ -549,6 +573,11 @@ namespace FacilityHub.Migrations
                     b.HasOne("FacilityHub.Models.Data.User", "Filer")
                         .WithMany()
                         .HasForeignKey("FilerId");
+
+                    b.HasOne("FacilityHub.Models.Data.Document", null)
+                        .WithMany()
+                        .HasForeignKey("InvoiceDocumentId")
+                        .OnDelete(DeleteBehavior.SetNull);
 
                     b.Navigation("Facility");
 

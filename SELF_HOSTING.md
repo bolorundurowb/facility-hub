@@ -72,11 +72,13 @@ The database is not published on a host port. Only the application publishes `HT
 
 ### Use a published image
 
-After a release, you can run a versioned image from GitHub Container Registry instead of building locally. In `.env` set, for example:
+Pushing a Git tag publishes the application image to GitHub Container Registry and Docker Hub. You can run a versioned image from either registry instead of building locally. In `.env` set, for example:
 
 ```sh
 FACILITY_HUB_IMAGE=ghcr.io/bolorundurowb/facility-hub:1.0.0
 ```
+
+For Docker Hub, use `bolorundurowb/facility-hub:1.0.0` instead.
 
 Then pull and start without rebuilding:
 

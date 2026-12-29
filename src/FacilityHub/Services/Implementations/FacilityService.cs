@@ -202,6 +202,31 @@ public class FacilityService(FacilityHubDbContext dbContext, IMediaHandlerServic
         return document;
     }
 
+    private IQueryable<FacilityInvitation> ManagedInvitations(Guid userId, Guid facilityId) =>
+        dbContext.FacilityInvitations
+            .Where(x => x.Facility.Id == facilityId &&
+                (x.Facility.Owners.Any(y => y.Id == userId) || x.Facility.Managers.Any(y => y.Id == userId)))
+            .Include(x => x.Facility)
+            .Include(x => x.InvitedBy);
+
+    public Task<List<FacilityInvitation>> GetInvitations(Guid userId, Guid facilityId) =>
+        ManagedInvitations(userId, facilityId).OrderByDescending(x => x.InvitedAt).ToListAsync();
+
+    public Task<FacilityInvitation?> FindManagedInvitation(Guid userId, Guid facilityId, Guid invitationId) =>
+        ManagedInvitations(userId, facilityId).FirstOrDefaultAsync(x => x.Id == invitationId);
+
+    public async Task ResendInvitation(FacilityInvitation invitation)
+    {
+        invitation.GenerateClaimDetails();
+        await dbContext.SaveChangesAsync();
+    }
+
+    public async Task RevokeInvitation(FacilityInvitation invitation)
+    {
+        invitation.Revoke();
+        await dbContext.SaveChangesAsync();
+    }
+
     public Task<FacilityInvitation?> FindInvitationById(Guid invitationId)
     {
         return dbContext.FacilityInvitations
@@ -268,6 +293,7 @@ public class FacilityService(FacilityHubDbContext dbContext, IMediaHandlerServic
                 x.Facility.Id == facility.Id
                 && x.EmailAddress == normalizedEmailAddress
                 && x.Type == invitationType
+                && !x.IsRevoked
             );
 
         if (invitation == null)
@@ -354,6 +380,7 @@ public class FacilityService(FacilityHubDbContext dbContext, IMediaHandlerServic
                 x.Facility.Id == facilityId
                 && x.Type == FacilityInvitationType.FacilityTenant
                 && !x.IsClaimed
+                && !x.IsRevoked
             )
             .ToListAsync();
 

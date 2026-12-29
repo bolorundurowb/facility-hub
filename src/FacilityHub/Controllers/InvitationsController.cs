@@ -87,8 +87,7 @@ public class InvitationsController(
     {
         var invitation = await facilityService.FindInvitationById(invitationId);
 
-        if (invitation == null || invitation.ClaimToken != handlingReq.ClaimToken || invitation.IsClaimed ||
-            invitation.IsExpired())
+        if (invitation == null || invitation.ClaimToken != handlingReq.ClaimToken || !invitation.IsPending())
             return BadRequest("Invalid invitation");
 
         return Ok("Invitation valid");
@@ -108,8 +107,8 @@ public class InvitationsController(
 
         var invitation = await facilityService.FindInvitationById(invitationId);
 
-        if (invitation == null || invitation.ClaimToken != handlingReq.ClaimToken || invitation.IsClaimed ||
-            invitation.IsExpired() || !user.EmailAddress.EmailEquals(invitation.EmailAddress))
+        if (invitation == null || invitation.ClaimToken != handlingReq.ClaimToken || !invitation.IsPending() ||
+            !user.EmailAddress.EmailEquals(invitation.EmailAddress))
             return BadRequest("Invalid invitation");
 
         if (invitation.Type == FacilityInvitationType.FacilityTenant &&
@@ -120,6 +119,59 @@ public class InvitationsController(
         try
         {
             await facilityService.ClaimInvitation(invitation, user);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return Conflict("The invitation has changed. Try again.");
+        }
+
+        return NoContent();
+    }
+
+    [HttpGet("facility/{facilityId:guid}")]
+    public async Task<IActionResult> ListInvitations(Guid facilityId)
+    {
+        var userId = User.GetCallerId();
+        if (!await facilityService.IsOwnerOrManager(userId, facilityId))
+            return NotFound("Facility not found");
+
+        var invitations = await facilityService.GetInvitations(userId, facilityId);
+        return Ok(invitations.Select(FacilityInvitationRes.From).ToList());
+    }
+
+    [HttpPost("facility/{facilityId:guid}/{invitationId:guid}/resend")]
+    public Task<IActionResult> ResendInvitation(Guid facilityId, Guid invitationId) =>
+        ManageInvitation(facilityId, invitationId, true);
+
+    [HttpPost("facility/{facilityId:guid}/{invitationId:guid}/revoke")]
+    public Task<IActionResult> RevokeInvitation(Guid facilityId, Guid invitationId) =>
+        ManageInvitation(facilityId, invitationId, false);
+
+    [NonAction]
+    private async Task<IActionResult> ManageInvitation(Guid facilityId, Guid invitationId, bool resend)
+    {
+        var invitation = await facilityService.FindManagedInvitation(User.GetCallerId(), facilityId, invitationId);
+        if (invitation == null)
+            return NotFound("Invitation not found");
+
+        if (!invitation.IsPending())
+            return Conflict("Only pending invitations can be managed");
+
+        if (resend && invitation.Facility.IsArchived)
+            return BadRequest("This facility is archived");
+
+        try
+        {
+            if (resend)
+            {
+                await facilityService.ResendInvitation(invitation);
+                await SendInvitationEmailAsync(invitation.EmailAddress, invitation.InvitedBy,
+                    invitation.Facility, invitation);
+            }
+            else
+            {
+                await facilityService.RevokeInvitation(invitation);
+            }
         }
         catch (DbUpdateConcurrencyException)
         {
@@ -149,14 +201,19 @@ public class InvitationsController(
         if (!await facilityService.IsOwnerOrManager(userId, facility.Id))
             return Forbidden("You cannot invite people to this facility");
 
-        var invitation = await facilityService.InviteContributor(facility, user, invitationType, req.EmailAddress);
+        try
+        {
+            var invitation = await facilityService.InviteContributor(facility, user, invitationType, req.EmailAddress);
+            if (invitation == null)
+                return Conflict("This invitation has already been claimed");
 
-        if (invitation == null)
-            return Conflict("This invitation has already been claimed");
-
-        await SendInvitationEmailAsync(req.EmailAddress, user, facility, invitation);
-
-        return NoContent();
+            await SendInvitationEmailAsync(req.EmailAddress, user, facility, invitation);
+            return NoContent();
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return Conflict("The invitation has changed. Try again.");
+        }
     }
 
     [NonAction]

@@ -133,6 +133,7 @@ namespace FacilityHub.Migrations
                         .HasDefaultValueSql("uuid_generate_v4()");
 
                     b.Property<Guid>("ClaimToken")
+                        .IsConcurrencyToken()
                         .HasColumnType("uuid");
 
                     b.Property<string>("EmailAddress")
@@ -141,6 +142,7 @@ namespace FacilityHub.Migrations
                         .HasColumnType("character varying(256)");
 
                     b.Property<DateTimeOffset>("ExpiresAt")
+                        .IsConcurrencyToken()
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<Guid>("FacilityId")
@@ -153,6 +155,11 @@ namespace FacilityHub.Migrations
                         .HasColumnType("uuid");
 
                     b.Property<bool>("IsClaimed")
+                        .IsConcurrencyToken()
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("IsRevoked")
+                        .IsConcurrencyToken()
                         .HasColumnType("boolean");
 
                     b.Property<int>("Type")

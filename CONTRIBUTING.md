@@ -68,6 +68,8 @@ Before opening a release pull request from `dev` into `master`, increase `<Versi
 
 Merging into `master` builds and publishes the application image to GitHub Container Registry and Docker Hub with the full version, major and minor version, and `latest` tags. Once both images are published, the workflow creates the matching Git tag and publishes a GitHub release with generated release notes.
 
+The release workflow uses the `container-release` GitHub Actions environment, which permits deployments only from the `master` branch. Store `GHCR_TOKEN` and `DOCKERHUB_TOKEN` as environment secrets and remove any repository-level copies. Pull request workflows use read-only repository permissions and require no publishing credentials. Keep the registry tokens scoped to writing the application's images and rotate them when necessary.
+
 ### Database changes
 
 Generate migrations with the Entity Framework Core tools rather than writing them by hand:

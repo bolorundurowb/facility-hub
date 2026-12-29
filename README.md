@@ -19,6 +19,7 @@ Facility Hub is a free and open-source web application for managing facilities. 
 - **People:** invite owners, managers and tenants by email address. Owners can remove an owner or demote an owner to manager, and owners and managers can remove managers. A facility cannot be left without an owner.
 - **Tenancies:** keep tenant contact details, tenancy periods and payment dates. Owners, managers and tenants receive automatic lease-expiry emails 30, 14 and 7 days before the current tenancy period ends.
 - **Issues:** let tenants, owners and managers report problems with a priority and category, including on vacant facilities, then follow each one through validation, repair, reopening and closure, with a log of every change and a comment thread for the tenant, owners and managers. Lists can be searched and filtered by status, facility and filed date. Emails tell the right people when an issue changes status.
+- **Contractors:** keep a private directory of trusted repairers by trade and contact details, assign them when scheduling repairs, and archive old contacts. Each scheduled repair keeps its original contact details.
 - **Documents:** attach files such as tenancy agreements and evidence of an issue.
 - **Dashboard:** see totals, upcoming lease expiries, open issues by status and age, overdue issues, repaired issues awaiting closure, and average resolution time for the facilities and issues linked to your account.
 

@@ -2,6 +2,7 @@
 
 public class ReadyToRepairReq : IssueStatusChangeReq
 {
+    public Guid? ContractorId { get; set; }
     public string? RepairerName { get; set; }
 
     public string? RepairerPhoneNumber { get; set; }

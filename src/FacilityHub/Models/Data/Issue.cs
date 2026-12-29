@@ -99,15 +99,17 @@ public class Issue : Entity
 
     public bool CanScheduleRepair() => Status is IssueStatus.Validated;
 
-    public void ScheduleRepair(User manager, string? notes, string? repairerName, string repairerPhoneNumber,
+    public void ScheduleRepair(User manager, string? notes, string? repairerName, string? repairerPhoneNumber,
         DateOnly? scheduledRepairDate = null, TimeOnly? scheduledRepairStartTime = null,
-        TimeOnly? scheduledRepairEndTime = null)
+        TimeOnly? scheduledRepairEndTime = null, Contractor? contractor = null)
     {
         if (!CanScheduleRepair())
             throw new InvalidOperationException("Only validated issues can be scheduled for repair");
 
         TransitionToStatus(manager, IssueStatus.RepairScheduled, notes);
-        Repairer = new ContactInformation(repairerName, repairerPhoneNumber);
+        Repairer = contractor == null
+            ? new ContactInformation(repairerName, repairerPhoneNumber)
+            : new ContactInformation(contractor.Name, contractor.PhoneNumber, contractor.Id, contractor.EmailAddress, contractor.Trade);
         ScheduledRepairDate = scheduledRepairDate;
         ScheduledRepairStartTime = scheduledRepairStartTime;
         ScheduledRepairEndTime = scheduledRepairEndTime;

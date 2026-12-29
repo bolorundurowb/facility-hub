@@ -88,6 +88,7 @@ public class Startup(IWebHostEnvironment environment)
         config.Scan(Assembly.GetExecutingAssembly());
         services.AddMapster();
 
+        services.AddScoped<IContractorService, ContractorService>();
         services.AddScoped<IDocumentService, DocumentService>();
         services.AddScoped<IEmailService>(services =>
             ProviderSelector.CreateEmailService(services.GetRequiredService<ILoggerFactory>()));

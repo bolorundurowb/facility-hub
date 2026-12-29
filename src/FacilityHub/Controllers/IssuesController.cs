@@ -15,7 +15,7 @@ public class IssuesController(
     IIssueService issueService,
     IUserService userService,
     IMediaHandlerService mediaService,
-    IDocumentService documentService)
+    IDocumentService documentService, IContractorService contractorService)
     : ApiController(mapper)
 {
     [HttpGet("")]
@@ -280,8 +280,15 @@ public class IssuesController(
         if (!issue.CanScheduleRepair())
             return BadRequest("Issue cannot be scheduled for repair");
 
-        await issueService.ScheduleRepair(issue, user, req.Notes, req.RepairerName, req.RepairerPhoneNumber,
-            req.ScheduledRepairDate, req.ScheduledRepairStartTime, req.ScheduledRepairEndTime);
+        var contractor = req.ContractorId.HasValue
+            ? await contractorService.FindActive(userId, req.ContractorId.Value)
+            : null;
+        if (req.ContractorId.HasValue && contractor == null)
+            return NotFound("Contractor not found");
+
+        await issueService.ScheduleRepair(issue, user, req.Notes, req.RepairerName,
+            req.RepairerPhoneNumber,
+            req.ScheduledRepairDate, req.ScheduledRepairStartTime, req.ScheduledRepairEndTime, contractor);
 
         return Ok(await ToIssueRes(issue, userId, user));
     }

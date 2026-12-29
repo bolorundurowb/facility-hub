@@ -118,6 +118,8 @@
         <dl class="fh-detail-grid">
           <div><dt>Name</dt><dd>{{ issue.repairer.name || 'Not given' }}</dd></div>
           <div><dt>Phone number</dt><dd>{{ issue.repairer.phoneNumber || 'Not given' }}</dd></div>
+          @if (issue.repairer.trade) { <div><dt>Trade</dt><dd>{{ issue.repairer.trade }}</dd></div> }
+          @if (issue.repairer.emailAddress) { <div><dt>Email address</dt><dd>{{ issue.repairer.emailAddress }}</dd></div> }
         </dl>
       </section>
     }
@@ -330,6 +332,27 @@
       }
       @if (issue?.status === 'Validated') {
         <div class="fh-field">
+          <label class="fh-label" for="issue-contractor">Contractor</label>
+          <select class="fh-input" name="contractor" id="issue-contractor" [(ngModel)]="transitionPayload.contractorId" [disabled]="contractorsLoading">
+            <option [ngValue]="undefined">{{ contractorsLoading ? 'Loading contractors…' : 'Enter contact manually' }}</option>
+            @for (contractor of contractors; track contractor.id) {
+              <option [value]="contractor.id">{{ contractor.name }} · {{ contractor.trade }}</option>
+            }
+          </select>
+          @if (contractorLoadError) {
+            <div class="fh-alert fh-alert-warning">Could not load contractors. <button type="button" class="fh-btn fh-btn-text" (click)="loadContractors()">Try again</button></div>
+          }
+          <div class="help">Select a saved repairer or enter a one-off contact. <a routerLink="/dashboard/contractors" target="_blank" rel="noopener">Manage contractors</a></div>
+        </div>
+        @if (selectedContractor; as contractor) {
+          <div class="fh-card fh-card-body">
+            <strong>{{ contractor.name }}</strong>
+            <div>{{ contractor.trade }} · {{ contractor.phoneNumber }}</div>
+            @if (contractor.emailAddress) { <div>{{ contractor.emailAddress }}</div> }
+            <div class="help">Contact details will be saved with this repair.</div>
+          </div>
+        } @else {
+        <div class="fh-field">
           <label class="fh-label" for="issue-repairer-name">Repairer name</label>
           <input id="issue-repairer-name" class="fh-input" name="issue-repairer-name" [(ngModel)]="transitionPayload.repairerName"/>
         </div>
@@ -337,6 +360,7 @@
           <label class="fh-label" for="issue-repairer-phone">Repairer phone number</label>
           <input id="issue-repairer-phone" class="fh-input" name="issue-repairer-phone" type="tel" [(ngModel)]="transitionPayload.repairerPhoneNumber"/>
         </div>
+        }
         <div class="fh-field">
           <label class="fh-label" for="issue-scheduled-repair-date">Repair date <span class="fh-optional">(optional)</span></label>
           <input id="issue-scheduled-repair-date" class="fh-input" type="date" name="issue-scheduled-repair-date" aria-describedby="issue-scheduled-repair-help" [(ngModel)]="transitionPayload.scheduledRepairDate"/>

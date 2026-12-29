@@ -90,6 +90,27 @@ describe('FacilityDetailsComponent', () => {
       expect(buttonTexts(harness.fixture)).toContain('Add tenant details');
     });
 
+    it('keeps owner and manager actions from the tenant', async () => {
+      await open({ isTenant: true, isManager: false, tenant: { name: 'Ada', emailAddress: 'ada@example.com' } });
+
+      expect(buttonTexts(harness.fixture)).not.toContain('Edit facility');
+      expect(buttonTexts(harness.fixture)).not.toContain('Archive facility');
+      expect(page()).not.toContain('Owners and managers');
+    });
+
+    it('lets a manager edit the facility but not archive it', async () => {
+      await open();
+
+      expect(buttonTexts(harness.fixture)).toContain('Edit facility');
+      expect(buttonTexts(harness.fixture)).not.toContain('Archive facility');
+    });
+
+    it('lets an owner archive the facility', async () => {
+      await open({ isOwner: true, isManager: false });
+
+      expect(buttonTexts(harness.fixture)).toContain('Archive facility');
+    });
+
     it('shows the tenant instead when there is one', async () => {
       await open({ tenant: { name: 'Ada Lovelace', emailAddress: 'ada@example.com' } });
 
@@ -169,7 +190,7 @@ describe('FacilityDetailsComponent', () => {
   it('opens an issue from its code link', async () => {
     await open();
 
-    (harness.routeNativeElement!.querySelector('a.issue-code-link') as HTMLElement).click();
+    (harness.routeNativeElement!.querySelector('a.fh-code-link') as HTMLElement).click();
     await harness.fixture.whenStable();
 
     expect(TestBed.inject(Router).url).toBe('/dashboard/issues/i1');
@@ -215,6 +236,32 @@ describe('FacilityDetailsComponent', () => {
       expect(download).toHaveBeenCalledWith('https://files.example.com/d1.pdf', 'd1-d1.pdf');
     });
 
+    it('asks before deleting a document and deletes it once confirmed', async () => {
+      vi.spyOn(facilities, 'deleteDocument').mockResolvedValue({ message: 'Document deleted' });
+      const component = await open();
+
+      component.showDeleteModal(aDocument('d2'));
+      expect(component.isDeleteModalVisible).toBe(true);
+      expect(facilities.deleteDocument).not.toHaveBeenCalled();
+
+      await component.deleteSelectedDocument();
+
+      expect(facilities.deleteDocument).toHaveBeenCalledWith('f1', 'd2');
+      expect(component.documents.map(d => d.id)).toEqual([ 'd1' ]);
+      expect(component.isDeleteModalVisible).toBe(false);
+    });
+
+    it('keeps the document when deleting is cancelled', async () => {
+      vi.spyOn(facilities, 'deleteDocument');
+      const component = await open();
+
+      component.showDeleteModal(aDocument('d2'));
+      component.dismissDeleteModal();
+
+      expect(facilities.deleteDocument).not.toHaveBeenCalled();
+      expect(component.documents).toHaveLength(2);
+    });
+
     it('removes a deleted document', async () => {
       vi.spyOn(facilities, 'deleteDocument').mockResolvedValue({ message: 'Document deleted' });
       const component = await open();
@@ -243,6 +290,20 @@ describe('FacilityDetailsComponent', () => {
 
       expect(component.documents).toHaveLength(2);
       expect(showError).toHaveBeenCalledWith('Not allowed');
+    });
+  });
+
+  describe('archiving', () => {
+    it('archives the facility once confirmed and returns to the list', async () => {
+      vi.spyOn(facilities, 'archive').mockResolvedValue({ message: 'Archived' });
+      const component = await open({ isOwner: true });
+
+      component.showArchiveModal();
+      await component.archiveFacility();
+
+      expect(facilities.archive).toHaveBeenCalledWith('f1');
+      expect(component.isArchiveModalVisible).toBe(false);
+      expect(TestBed.inject(Router).url).toBe('/dashboard/facilities');
     });
   });
 

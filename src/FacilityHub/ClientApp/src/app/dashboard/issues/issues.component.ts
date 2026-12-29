@@ -1,14 +1,8 @@
-import { Component, OnInit, ChangeDetectionStrategy } from '@angular/core';
+import { Component, OnDestroy, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { Title } from '@angular/platform-browser';
-import { FacilitiesService, IssuesService } from '../../services';
-import { cilLightbulb } from '@coreui/icons';
+import { FacilitiesService, IssuesService, StatisticsService } from '../../services';
 import { FacilitySummary, IssueRes, IssueStatus } from '../../models';
-import {
-  mapIssueCategoryToText,
-  mapIssuePriorityToColour,
-  mapIssueStatusToBadgeClass,
-  mapIssueStatusToText
-} from '../../utils';
+import { mapIssueCategoryToText, mapIssueStatusToBadgeClass, mapIssueStatusToText } from '../../utils';
 
 @Component({
     selector: 'fh-dashboard-issues',
@@ -17,13 +11,12 @@ import {
     changeDetection: ChangeDetectionStrategy.Eager,
     standalone: false
 })
-export class IssuesComponent implements OnInit {
+export class IssuesComponent implements OnInit, OnDestroy {
   isLoading = true;
   loadError: string | undefined;
 
   issues: Array<IssueRes> = [];
   facilities: FacilitySummary[] = [];
-  icons = { cilLightbulb };
   statuses = Object.values(IssueStatus);
 
   search = '';
@@ -34,14 +27,22 @@ export class IssuesComponent implements OnInit {
   page = 1;
   pageSize = 10;
   totalCount = 0;
+  showMoreFilters = false;
+  isTenant = false;
 
-  constructor(title: Title, private issueService: IssuesService, private facilitiesService: FacilitiesService) {
+  private searchTimer?: ReturnType<typeof setTimeout>;
+
+  constructor(
+    title: Title,
+    private issueService: IssuesService,
+    private facilitiesService: FacilitiesService,
+    private statisticsService: StatisticsService
+  ) {
     title.setTitle('Issues | Facility Hub');
   }
 
   protected readonly getIssueBadgeClass = mapIssueStatusToBadgeClass;
   protected readonly mapIssueStatusToText = mapIssueStatusToText;
-  protected readonly mapIssuePriorityToColour = mapIssuePriorityToColour;
   protected readonly mapIssueCategoryToText = mapIssueCategoryToText;
 
   get pageCount(): number {
@@ -53,6 +54,8 @@ export class IssuesComponent implements OnInit {
   }
 
   async ngOnInit() {
+    void this.loadTenancy();
+
     try {
       await this.loadFacilityOptions();
     } catch {
@@ -60,6 +63,10 @@ export class IssuesComponent implements OnInit {
     }
 
     await this.load();
+  }
+
+  ngOnDestroy() {
+    clearTimeout(this.searchTimer);
   }
 
   async load() {
@@ -88,12 +95,19 @@ export class IssuesComponent implements OnInit {
     }
   }
 
+  onSearchChange() {
+    clearTimeout(this.searchTimer);
+    this.searchTimer = setTimeout(() => this.applyFilters(), 400);
+  }
+
   async applyFilters() {
+    clearTimeout(this.searchTimer);
     this.page = 1;
     await this.load();
   }
 
   async clearFilters() {
+    clearTimeout(this.searchTimer);
     this.search = '';
     this.status = '';
     this.facilityId = '';
@@ -110,6 +124,16 @@ export class IssuesComponent implements OnInit {
 
     this.page = page;
     await this.load();
+  }
+
+  // Only tenants report issues, so the hint is shown to people who rent a facility.
+  private async loadTenancy() {
+    try {
+      const stats = await this.statisticsService.get();
+      this.isTenant = (stats?.facilitiesRented ?? 0) > 0;
+    } catch {
+      this.isTenant = false;
+    }
   }
 
   private async loadFacilityOptions() {

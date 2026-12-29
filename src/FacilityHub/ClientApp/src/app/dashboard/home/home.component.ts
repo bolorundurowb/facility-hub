@@ -1,7 +1,8 @@
 import { Component, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { Title } from '@angular/platform-browser';
-import { AuthService, StatisticsService } from '../../services';
-import { IssueStatus } from '../../models';
+import { AuthService, IssuesService, StatisticsService } from '../../services';
+import { FhIconName } from '../../components';
+import { IssueRes, IssueStatus } from '../../models';
 import { DashboardInsightsRes } from '../../models/dashboard-insights';
 import { getUserDisplayName, mapIssueStatusToBadgeClass, mapIssueStatusToText } from '../../utils';
 
@@ -16,8 +17,11 @@ interface StatsRes {
 
 interface DashboardCard {
   title: string;
+  label: string;
   value: number;
   link: string;
+  icon: FhIconName;
+  isMark?: boolean;
 }
 
 @Component({
@@ -28,64 +32,101 @@ interface DashboardCard {
     standalone: false
 })
 export class HomeComponent implements OnInit {
+  readonly recentIssueCount = 5;
+
   isLoading = true;
   loadError: string | undefined;
-  insightsError: string | undefined;
   userName: string | undefined;
   stats: StatsRes = {};
-  cards: DashboardCard[] = [];
+  facilityCards: DashboardCard[] = [];
+  issueCards: DashboardCard[] = [];
+
+  isLoadingRecentIssues = true;
+  recentIssuesError: string | undefined;
+  recentIssues: IssueRes[] = [];
+
+  isLoadingInsights = true;
+  insightsError: string | undefined;
   insights?: DashboardInsightsRes;
 
-  readonly issueStatus = IssueStatus;
-  readonly getIssueBadgeClass = mapIssueStatusToBadgeClass;
-  readonly mapIssueStatusToText = mapIssueStatusToText;
+  protected readonly issueStatus = IssueStatus;
+  protected readonly getIssueBadgeClass = mapIssueStatusToBadgeClass;
+  protected readonly mapIssueStatusToText = mapIssueStatusToText;
 
-  constructor(title: Title, private authService: AuthService, private statService: StatisticsService) {
+  constructor(title: Title, private authService: AuthService, private statService: StatisticsService,
+    private issuesService: IssuesService) {
     title.setTitle('Dashboard | Facility Hub');
   }
 
   async ngOnInit() {
     this.userName = getUserDisplayName(this.authService.getUser());
-    await this.load();
+    await Promise.all([ this.load(), this.loadRecentIssues(), this.loadInsights() ]);
   }
 
   async load() {
     this.isLoading = true;
     this.loadError = undefined;
+
+    try {
+      this.stats = await this.statService.get();
+      this.buildCards();
+    } catch (e: any) {
+      this.loadError = typeof e === 'string' ? e : 'The dashboard figures could not be loaded.';
+    } finally {
+      this.isLoading = false;
+    }
+  }
+
+  async loadRecentIssues() {
+    this.isLoadingRecentIssues = true;
+    this.recentIssuesError = undefined;
+
+    try {
+      const result = await this.issuesService.getAll({ page: 1, pageSize: this.recentIssueCount });
+      this.recentIssues = result.items;
+    } catch (e: any) {
+      this.recentIssues = [];
+      this.recentIssuesError = typeof e === 'string' ? e : 'Recent issues could not be loaded.';
+    } finally {
+      this.isLoadingRecentIssues = false;
+    }
+  }
+
+  async loadInsights() {
+    this.isLoadingInsights = true;
     this.insightsError = undefined;
-    this.insights = undefined;
 
-    const [statistics, insights] = await Promise.allSettled([this.statService.get(), this.statService.getInsights()]);
-    if (statistics.status === 'fulfilled') {
-      this.stats = statistics.value;
-      this.cards = this.buildCards();
-    } else {
-      this.loadError = typeof statistics.reason === 'string' ? statistics.reason : 'The dashboard figures could not be loaded.';
+    try {
+      this.insights = await this.statService.getInsights();
+    } catch (e: any) {
+      this.insights = undefined;
+      this.insightsError = typeof e === 'string' ? e : 'The dashboard insights could not be loaded.';
+    } finally {
+      this.isLoadingInsights = false;
     }
-
-    if (insights.status === 'fulfilled') {
-      this.insights = insights.value;
-    } else {
-      this.insightsError = typeof insights.reason === 'string' ? insights.reason : 'The dashboard insights could not be loaded.';
-    }
-
-    this.isLoading = false;
   }
 
   daysText(days: number): string {
     return `${days} ${days === 1 ? 'day' : 'days'}`;
   }
 
-  private buildCards(): DashboardCard[] {
-    const cards: DashboardCard[] = [
-      { title: 'Facilities you own', value: this.stats.facilitiesOwned ?? 0, link: '/dashboard/facilities' },
-      { title: 'Facilities you rent', value: this.stats.facilitiesRented ?? 0, link: '/dashboard/facilities' },
-      { title: 'Facilities you manage', value: this.stats.facilitiesManaged ?? 0, link: '/dashboard/facilities' },
-      { title: 'Issues you reported', value: this.stats.issuesFiled ?? 0, link: '/dashboard/issues' },
-      { title: 'Issues you manage', value: this.stats.issuesManaged ?? 0, link: '/dashboard/issues' },
-      { title: 'Issues resolved', value: this.stats.issuesResolved ?? 0, link: '/dashboard/issues' },
-    ];
+  private buildCards() {
+    const facilities = '/dashboard/facilities';
+    const issues = '/dashboard/issues';
 
+    this.facilityCards = this.withFiguresFirst([
+      { title: 'You own', label: 'Facilities you own', value: this.stats.facilitiesOwned ?? 0, link: facilities, icon: 'building' },
+      { title: 'You rent', label: 'Facilities you rent', value: this.stats.facilitiesRented ?? 0, link: facilities, icon: 'building' },
+      { title: 'You manage', label: 'Facilities you manage', value: this.stats.facilitiesManaged ?? 0, link: facilities, icon: 'building' },
+    ]);
+    this.issueCards = this.withFiguresFirst([
+      { title: 'You reported', label: 'Issues you reported', value: this.stats.issuesFiled ?? 0, link: issues, icon: 'alert' },
+      { title: 'You manage', label: 'Issues you manage', value: this.stats.issuesManaged ?? 0, link: issues, icon: 'alert' },
+      { title: 'Resolved', label: 'Issues resolved', value: this.stats.issuesResolved ?? 0, link: issues, icon: 'check', isMark: true },
+    ]);
+  }
+
+  private withFiguresFirst(cards: DashboardCard[]): DashboardCard[] {
     return [
       ...cards.filter(card => card.value > 0),
       ...cards.filter(card => card.value === 0),

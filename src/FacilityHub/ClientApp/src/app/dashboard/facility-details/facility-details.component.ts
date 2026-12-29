@@ -12,14 +12,14 @@ import * as Leaflet from 'leaflet';
 import {
   createMarker,
   getLayers,
+  getUserDisplayName,
   mapDocumentTypeToText,
   mapIssueCategoryToText,
-  mapIssuePriorityToColour,
   mapIssueStatusToBadgeClass,
-  mapIssueStatusToText
+  mapIssueStatusToText,
+  createMarkerIcon,
+  styleMap,
 } from '../../utils';
-import { Location } from '@angular/common';
-import { cilArrowLeft, cilBan, cilCloudDownload, cilCloudUpload, cilNoteAdd, cilPencil, cilTrash, cilUserPlus } from '@coreui/icons';
 import {
   DocumentRes, DocumentType, IssueCategory, IssuePriority, IssueRes, LocationRes,
   RenewTenancyPayload, RentDuePattern, RentPaymentPayload, SetRentPayload, TenancyPeriodRes, TenantRes
@@ -93,7 +93,6 @@ interface FacilityIssuePayload {
 export class FacilityDetailsComponent implements OnInit {
   isLoading = true;
   loadError: string | undefined;
-  icons = { cilCloudUpload, cilNoteAdd, cilCloudDownload, cilTrash, cilArrowLeft, cilUserPlus, cilPencil, cilBan };
 
   facilityId?: string;
   facility?: FacilityDetailsDto;
@@ -128,10 +127,14 @@ export class FacilityDetailsComponent implements OnInit {
   editPayload: FacilityEditPayload = {};
   editMapLayers: Leaflet.Layer[] = [];
 
+  isArchiveModalVisible = false;
   isArchiving = false;
 
+  isDeleteModalVisible = false;
+  documentToDelete?: DocumentRes;
+
   constructor(title: Title, private facilityService: FacilitiesService, private route: ActivatedRoute,
-              private location: Location, private notificationService: NotificationService,
+              private notificationService: NotificationService,
               private downloadService: FileDownloadService, private invitationService: InvitationsService,
               private issueService: IssuesService, private router: Router) {
     title.setTitle('Facility details | Facility Hub');
@@ -140,7 +143,6 @@ export class FacilityDetailsComponent implements OnInit {
   protected readonly mapDocumentTypeToText = mapDocumentTypeToText;
   protected readonly getIssueBadgeClass = mapIssueStatusToBadgeClass;
   protected readonly mapIssueStatusToText = mapIssueStatusToText;
-  protected readonly mapIssuePriorityToColour = mapIssuePriorityToColour;
   protected readonly mapIssueCategoryToText = mapIssueCategoryToText;
   protected readonly issuePriorities = Object.values(IssuePriority);
   protected readonly issueCategories = Object.values(IssueCategory);
@@ -169,10 +171,6 @@ export class FacilityDetailsComponent implements OnInit {
     }
   }
 
-  goBack() {
-    this.location.back();
-  }
-
   get canAdminister() {
     return !!this.facility && !this.facility.isArchived && (this.facility.isOwner || this.facility.isManager);
   }
@@ -182,8 +180,12 @@ export class FacilityDetailsComponent implements OnInit {
   }
 
   personName(person: FacilityPersonDto) {
-    const name = `${person.firstName ?? ''} ${person.lastName ?? ''}`.trim();
-    return name || person.emailAddress;
+    return getUserDisplayName(person);
+  }
+
+  initials(name?: string) {
+    const words = (name ?? '').trim().split(/[\s@.]+/).filter(Boolean);
+    return words.slice(0, 2).map(word => word[0]).join('').toUpperCase();
   }
 
   showEditModal() {
@@ -249,11 +251,22 @@ export class FacilityDetailsComponent implements OnInit {
     this.editMapLayers = [ ...getLayers(), marker ];
   }
 
+  showArchiveModal() {
+    this.isArchiveModalVisible = true;
+  }
+
+  dismissArchiveModal() {
+    if (!this.isArchiving) {
+      this.isArchiveModalVisible = false;
+    }
+  }
+
   async archiveFacility() {
     this.isArchiving = true;
 
     try {
       await this.facilityService.archive(this.facilityId!);
+      this.isArchiveModalVisible = false;
       this.notificationService.showSuccess('Facility archived successfully');
       await this.router.navigate([ 'dashboard', 'facilities' ]);
     } catch (e) {
@@ -305,11 +318,7 @@ export class FacilityDetailsComponent implements OnInit {
       new Leaflet.LatLng(latitude, longitude),
       {
         draggable: true,
-        icon: new Leaflet.Icon({
-          iconSize: [ 50, 50 ],
-          iconAnchor: [ 0, 0 ],
-          iconUrl: 'assets/icons/marker.png',
-        })
+        icon: createMarkerIcon()
       });
     marker.on('dragend', (dragEvent) => {
       const latLng: Leaflet.LatLng = dragEvent.target._latlng;
@@ -378,6 +387,7 @@ export class FacilityDetailsComponent implements OnInit {
   }
 
   onMapReady(map: Leaflet.Map) {
+    styleMap(map);
     if (!this.facility?.location) {
       return;
     }
@@ -397,6 +407,25 @@ export class FacilityDetailsComponent implements OnInit {
       document.url,
       `${document.id}-${document.fileName}`
     );
+  }
+
+  showDeleteModal(document: DocumentRes) {
+    this.documentToDelete = document;
+    this.isDeleteModalVisible = true;
+  }
+
+  dismissDeleteModal() {
+    this.isDeleteModalVisible = false;
+    this.documentToDelete = undefined;
+  }
+
+  async deleteSelectedDocument() {
+    const document = this.documentToDelete;
+    this.dismissDeleteModal();
+
+    if (document) {
+      await this.deleteDocument(document);
+    }
   }
 
   async deleteDocument(document: DocumentRes) {

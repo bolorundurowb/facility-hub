@@ -50,6 +50,17 @@
   --fh-hero-line: rgba(44, 34, 140, 0.08);
   --fh-auth-panel: #212631;
   --fh-map: #e9edf3;
+  --fh-map-line: #dbe1ea;
+  --fh-map-road: #ffffff;
+  --fh-map-empty: #f3f4f7;
+  --fh-shadow-brand: rgba(15, 11, 56, 0.4);
+
+  // Brand bands on the landing page and the sign-in panel look the same in both themes.
+  --fh-brand-band: #2c228c;
+  --fh-brand-band-text: #ffffff;
+  --fh-brand-band-muted: #cfd4de;
+  --fh-brand-band-mark: #45d6c8;
+  --fh-brand-band-soft: #ecebf8;
 
   --fh-status-filed: var(--fh-info);
   --fh-status-filed-bg: var(--fh-info-bg);
@@ -159,6 +170,10 @@
   --fh-hero: #1b1935;
   --fh-hero-line: rgba(150, 143, 243, 0.1);
   --fh-map: #1c212b;
+  --fh-map-line: #272e3b;
+  --fh-map-road: #333b4b;
+  --fh-map-empty: #1c212b;
+  --fh-shadow-brand: rgba(0, 0, 0, 0.55);
 
   --fh-focus-ring: 0 0 0 3px rgba(170, 163, 243, 0.45);
 }

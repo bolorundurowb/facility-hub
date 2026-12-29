@@ -1,11 +1,5 @@
-// The design keeps the indigo brand bands in both themes, so these stay out of the themed tokens.
 :host {
   display: block;
-  --brand-band: #2c228c;
-  --brand-band-text: #ffffff;
-  --brand-band-muted: #cfd4de;
-  --brand-band-mark: #45d6c8;
-  --brand-band-soft: #ecebf8;
 }
 
 h1, h2, h3 { margin: 0; font-weight: 600; }
@@ -62,7 +56,7 @@ p { margin: 0; }
 
 .band { padding: 88px 0; background: var(--fh-bg); }
 .band-plain { background: var(--fh-surface); }
-.band-brand { background: var(--brand-band); color: var(--brand-band-text); }
+.band-brand { background: var(--fh-brand-band); color: var(--fh-brand-band-text); }
 
 // Headings on the brand bands take the band text colour, not the themed heading colour.
 .band-brand :is(h2, h3),
@@ -86,7 +80,7 @@ p { margin: 0; }
   letter-spacing: 0.08em;
   color: var(--fh-accent);
 
-  .band-brand & { color: var(--brand-band-mark); }
+  .band-brand & { color: var(--fh-brand-band-mark); }
 }
 
 .grid { display: grid; gap: 20px; }
@@ -141,18 +135,18 @@ p { margin: 0; }
   grid-template-columns: repeat(auto-fit, minmax(min(190px, 100%), 1fr));
   gap: var(--fh-space-4);
 
-  li { display: flex; flex-direction: column; gap: 10px; padding-top: var(--fh-space-3); border-top: 3px solid var(--brand-band-mark); }
+  li { display: flex; flex-direction: column; gap: 10px; padding-top: var(--fh-space-3); border-top: 3px solid var(--fh-brand-band-mark); }
 }
 
-.step-number { font-size: var(--fh-font-size-control); font-weight: 600; line-height: normal; color: var(--brand-band-muted); }
+.step-number { font-size: var(--fh-font-size-control); font-weight: 600; line-height: normal; color: var(--fh-brand-band-muted); }
 .step-title { font-size: 20px; font-weight: 600; line-height: 1.2; }
-.step-text { font-size: var(--fh-font-size-body); color: var(--brand-band-muted); }
+.step-text { font-size: var(--fh-font-size-body); color: var(--fh-brand-band-muted); }
 
 .closing { padding-top: var(--fh-space-4); padding-bottom: 88px; }
 
 .closing-box {
-  background: var(--brand-band);
-  color: var(--brand-band-text);
+  background: var(--fh-brand-band);
+  color: var(--fh-brand-band-text);
   border-radius: var(--fh-space-4);
   padding: clamp(32px, 6vw, 64px);
   display: flex;
@@ -169,12 +163,12 @@ p { margin: 0; }
   gap: var(--fh-space-2);
 
   h2 { font-size: clamp(26px, 3.2vw, 38px); line-height: 1.15; }
-  p { font-size: 17px; color: var(--brand-band-soft); }
+  p { font-size: 17px; color: var(--fh-brand-band-soft); }
 }
 
 .closing-btn,
 .closing-btn:hover {
-  background: var(--brand-band-text);
-  border-color: var(--brand-band-text);
-  color: var(--brand-band);
+  background: var(--fh-brand-band-text);
+  border-color: var(--fh-brand-band-text);
+  color: var(--fh-brand-band);
 }

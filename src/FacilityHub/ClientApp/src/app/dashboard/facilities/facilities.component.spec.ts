@@ -32,7 +32,7 @@ describe('FacilitiesComponent', () => {
     expect(page()).toContain('Block A');
   });
 
-  it('opens a facility from its Details link', async () => {
+  it('opens a facility from its View details link', async () => {
     const details = harness.routeNativeElement!.querySelector('a[href="/dashboard/facilities/f1"]') as HTMLAnchorElement;
     details.click();
     await harness.fixture.whenStable();
@@ -42,6 +42,52 @@ describe('FacilitiesComponent', () => {
 
   it('centres each map on its facility, with latitude first', () => {
     expect(component.getMapOptions(facility).center).toEqual(new Leaflet.LatLng(7.2, 5.55));
+  });
+
+  it('shows how many facilities there are', () => {
+    expect(text(harness.fixture, '.result-count')).toBe('1 facility');
+  });
+
+  it('filters by search and role', async () => {
+    const getAll = vi.mocked(facilities.getAll);
+    await typeInto(harness.fixture, 'input[name="search"]', ' Block ');
+    const role = harness.routeNativeElement!.querySelector('select[name="role"]') as HTMLSelectElement;
+    role.value = 'owned';
+    role.dispatchEvent(new Event('change'));
+    await harness.fixture.whenStable();
+
+    expect(getAll).toHaveBeenLastCalledWith({ page: 1, pageSize: 10, search: 'Block', role: 'owned' });
+  });
+
+  it('explains when no facility matches the filters', async () => {
+    vi.spyOn(facilities, 'getAll').mockResolvedValue(pageOf([]));
+    component.search = 'Nothing';
+    await component.applyFilters();
+    harness.detectChanges();
+
+    expect(page()).toContain('No facilities match your search.');
+  });
+
+  it('offers to retry when the facilities cannot be loaded', async () => {
+    vi.spyOn(facilities, 'getAll').mockRejectedValueOnce('Server error');
+    await component.load();
+    harness.detectChanges();
+    expect(page()).toContain('Server error');
+
+    await clickButtonLabelled(harness.fixture, 'Try again');
+    await harness.fixture.whenStable();
+    harness.detectChanges();
+
+    expect(page()).toContain('Block A');
+  });
+
+  it('opens the new facility form when asked to by the link', async () => {
+    await harness.navigateByUrl('/dashboard/home');
+    component = await harness.navigateByUrl('/dashboard/facilities?new=true', FacilitiesComponent);
+    await harness.fixture.whenStable();
+
+    expect(component.isNewModalVisible).toBe(true);
+    expect(TestBed.inject(Router).url).toBe('/dashboard/facilities');
   });
 
   describe('creating a facility', () => {
@@ -71,7 +117,7 @@ describe('FacilitiesComponent', () => {
 
       await clickButtonLabelled(harness.fixture, 'Create facility');
 
-      expect(text(harness.fixture, 'c-alert')).toBe('Name is required');
+      expect(text(harness.fixture, '.fh-alert')).toBe('Name is required');
       expect(component.isNewModalVisible).toBe(true);
     });
 

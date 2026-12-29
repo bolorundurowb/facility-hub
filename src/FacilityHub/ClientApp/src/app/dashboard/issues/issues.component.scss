@@ -1,29 +1,121 @@
-.desktop-table {
-  margin-top: var(--fh-space-3);
+.report-hint {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 16px;
+  background: var(--fh-tint);
+  border-radius: var(--fh-radius-card);
+  font-size: var(--fh-font-size-control);
+  color: var(--fh-text-2);
+
+  fh-icon {
+    padding-top: 2px;
+    color: var(--fh-accent);
+  }
+
+  a {
+    font-weight: 600;
+  }
+}
+
+.filters {
+  display: flex;
+  flex-direction: column;
+  gap: var(--fh-space-3);
 }
 
 .filter-row {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--fh-space-3);
-  align-items: flex-end;
-  margin: var(--fh-space-3) 0;
+  align-items: center;
+  gap: 12px;
 }
 
-.filter-field {
-  min-width: 10rem;
-  flex: 1;
+.filter-search {
+  flex: 1 1 260px;
+  max-width: 360px;
+}
+
+.filter-select {
+  flex: 0 1 200px;
+}
+
+.result-count {
+  margin-left: auto;
+  font-size: var(--fh-font-size-control);
+  color: var(--fh-muted);
+}
+
+.more-filters {
+  align-items: flex-end;
+
+  .fh-field {
+    flex: 1 1 180px;
+  }
+}
+
+.cell-meta {
+  display: block;
+  font-size: var(--fh-font-size-help);
+  color: var(--fh-muted);
+}
+
+.date-cell {
+  white-space: nowrap;
+  color: var(--fh-muted);
 }
 
 .filter-actions {
   display: flex;
+  flex-wrap: wrap;
+  gap: var(--fh-space-1);
+}
+
+.issues-table {
+  min-width: 920px;
+
+  th:nth-child(1) { width: 11%; }
+  th:nth-child(2) { width: 24%; }
+  th:nth-child(3) { width: 18%; }
+  th:nth-child(4) { width: 12%; }
+  th:nth-child(5) { width: 13%; }
+  th:nth-child(6) { width: 10%; }
+}
+
+.item-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
   gap: var(--fh-space-2);
+}
+
+.item-code {
+  font-size: var(--fh-font-size-help);
+  font-weight: 600;
+  color: var(--fh-accent);
+}
+
+.item-title {
+  font-weight: 500;
+}
+
+.item-meta {
+  font-size: var(--fh-font-size-help);
+  color: var(--fh-muted);
 }
 
 .pagination-row {
   display: flex;
+  flex-wrap: wrap;
   justify-content: center;
   align-items: center;
   gap: var(--fh-space-3);
-  margin: var(--fh-space-4) 0;
+  font-size: var(--fh-font-size-control);
+  color: var(--fh-muted);
+}
+
+@media (max-width: 767.98px) {
+  .filter-actions {
+    flex-basis: 100%;
+  }
 }

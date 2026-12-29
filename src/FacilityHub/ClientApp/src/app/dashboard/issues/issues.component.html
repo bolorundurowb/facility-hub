@@ -1,146 +1,174 @@
-<div>
-  <c-header>
-    <h3 class="page-title">Issues</h3>
-  </c-header>
+<div class="fh-page">
+  <header class="fh-page-header">
+    <div class="fh-page-header-text">
+      <h1 class="page-title">Issues</h1>
+      <p class="fh-page-subtitle">Issues you reported and issues on facilities you manage.</p>
+    </div>
+  </header>
 
-  <form cForm class="filter-row" (ngSubmit)="applyFilters()">
-    <div class="filter-field">
-      <label cLabel for="issue-search">Search</label>
-      <input cFormControl id="issue-search" name="search" [(ngModel)]="search"
-        placeholder="Code or description">
+  @if (isTenant) {
+    <div class="report-hint">
+      <fh-icon name="info" [size]="18"></fh-icon>
+      <span>
+        To report an issue, open the facility and select Report issue.
+        <a routerLink="/dashboard/facilities">Go to facilities</a>
+      </span>
     </div>
-    <div class="filter-field">
-      <label cLabel for="issue-status">Status</label>
-      <select cSelect id="issue-status" name="status" [(ngModel)]="status">
-        <option value="">All statuses</option>
-        @for (issueStatus of statuses; track issueStatus) {
-          <option [value]="issueStatus">{{ mapIssueStatusToText(issueStatus) }}</option>
+  }
+
+  <form class="filters" role="search" (ngSubmit)="applyFilters()">
+    <div class="filter-row">
+      <div class="filter-search">
+        <label class="fh-visually-hidden" for="issue-search">Search by code, facility or location</label>
+        <input class="fh-input" id="issue-search" type="search" name="search"
+          placeholder="Search by code, facility or location"
+          [(ngModel)]="search" (ngModelChange)="onSearchChange()">
+      </div>
+      <div class="filter-select">
+        <label class="fh-visually-hidden" for="issue-status">Filter by status</label>
+        <select class="fh-input" id="issue-status" name="status" [(ngModel)]="status" (ngModelChange)="applyFilters()">
+          <option value="">All statuses</option>
+          @for (issueStatus of statuses; track issueStatus) {
+            <option [value]="issueStatus">{{ mapIssueStatusToText(issueStatus) }}</option>
+          }
+        </select>
+      </div>
+      @if (!isLoading && !loadError) {
+        <span class="result-count" aria-live="polite">{{ totalCount }} {{ totalCount === 1 ? 'issue' : 'issues' }}</span>
+      }
+      <div class="filter-actions">
+        <button class="fh-btn fh-btn-text" type="button" aria-controls="more-filters"
+          [attr.aria-expanded]="showMoreFilters" (click)="showMoreFilters = !showMoreFilters">
+          {{ showMoreFilters ? 'Fewer filters' : 'More filters' }}
+        </button>
+        @if (hasFilters) {
+          <button class="fh-btn fh-btn-text" type="button" (click)="clearFilters()">Clear filters</button>
         }
-      </select>
+      </div>
     </div>
-    <div class="filter-field">
-      <label cLabel for="issue-facility">Facility</label>
-      <select cSelect id="issue-facility" name="facilityId" [(ngModel)]="facilityId">
-        <option value="">All facilities</option>
-        @for (facility of facilities; track facility.id) {
-          <option [value]="facility.id">{{ facility.name }}</option>
-        }
-      </select>
-    </div>
-    <div class="filter-field">
-      <label cLabel for="issue-filed-from">Filed from</label>
-      <input cFormControl id="issue-filed-from" type="date" name="filedFrom" [(ngModel)]="filedFrom">
-    </div>
-    <div class="filter-field">
-      <label cLabel for="issue-filed-to">Filed to</label>
-      <input cFormControl id="issue-filed-to" type="date" name="filedTo" [(ngModel)]="filedTo">
-    </div>
-    <div class="filter-actions">
-      <button cButton type="submit" color="primary">Search</button>
-      <button cButton type="button" color="secondary" variant="outline" (click)="clearFilters()">Clear</button>
-    </div>
+
+    @if (showMoreFilters) {
+      <div class="filter-row more-filters" id="more-filters">
+        <div class="fh-field">
+          <label class="fh-label" for="issue-facility">Facility</label>
+          <select class="fh-input" id="issue-facility" name="facilityId" [(ngModel)]="facilityId" (ngModelChange)="applyFilters()">
+            <option value="">All facilities</option>
+            @for (facility of facilities; track facility.id) {
+              <option [value]="facility.id">{{ facility.name }}</option>
+            }
+          </select>
+        </div>
+        <div class="fh-field">
+          <label class="fh-label" for="issue-filed-from">Reported from</label>
+          <input class="fh-input" id="issue-filed-from" type="date" name="filedFrom" [(ngModel)]="filedFrom" (ngModelChange)="applyFilters()">
+        </div>
+        <div class="fh-field">
+          <label class="fh-label" for="issue-filed-to">Reported to</label>
+          <input class="fh-input" id="issue-filed-to" type="date" name="filedTo" [(ngModel)]="filedTo" (ngModelChange)="applyFilters()">
+        </div>
+      </div>
+    }
   </form>
 
   @if (isLoading) {
-    <div class="loading">
-      <c-spinner color="primary" variant="grow"></c-spinner>
+    <div class="fh-state" role="status">
+      <span class="fh-spinner" aria-hidden="true"></span>
+      <p>Loading issues</p>
     </div>
   }
 
   @if (!isLoading && loadError) {
-    <c-callout color="danger" class="page-error">
+    <div class="fh-card fh-state" role="alert">
       <p>{{ loadError }}</p>
-      <button cButton color="primary" (click)="load()">Try again</button>
-    </c-callout>
+      <button class="fh-btn fh-btn-primary" type="button" (click)="load()">Try again</button>
+    </div>
   }
 
   @if (!isLoading && !loadError) {
     @if (!issues.length && !hasFilters) {
-      <c-callout color="secondary" class="empty-state">
-        You do not have any reported issues.
-      </c-callout>
+      <div class="fh-card fh-state">
+        <fh-icon name="alert" [size]="28"></fh-icon>
+        <p>You do not have any reported issues. Issues you report or manage will appear here.</p>
+      </div>
     }
     @if (!issues.length && hasFilters) {
-      <c-callout color="secondary" class="empty-state">
-        No issues match your search.
-      </c-callout>
+      <div class="fh-card fh-state">
+        <p>No issues match your search.</p>
+        <button class="fh-btn" type="button" (click)="clearFilters()">Clear filters</button>
+      </div>
     }
-    <c-callout color="secondary">
-      <svg [cIcon]="icons.cilLightbulb" aria-hidden="true"></svg>
-      To report an issue, open the facility and select Report issue.
-    </c-callout>
     @if (issues.length) {
-      <div class="desktop-table table-responsive">
-        <table cTable [striped]="true">
-          <thead>
-            <tr>
-              <th scope="col">Code</th>
-              <th scope="col">Occurred at</th>
-              <th scope="col">Facility</th>
-              <th scope="col">Location</th>
-              <th scope="col">Category</th>
-              <th scope="col">Priority</th>
-              <th scope="col">Status</th>
-              <th scope="col">Reported by</th>
-              <th scope="col">Reported at</th>
-            </tr>
-          </thead>
-          <tbody>
-            @for (issue of issues; track issue.id) {
+      <section class="fh-card" aria-label="Issues">
+        <div class="desktop-table fh-table-wrap">
+          <table class="fh-table issues-table">
+            <thead>
               <tr>
-                <th scope="row">
-                  <a class="issue-code-link" [routerLink]="['/dashboard/issues', issue.id]">{{ issue.code }}</a>
-                </th>
-                <td>{{ issue.occurredAt | fhDate: true }}</td>
-                <td>{{ issue.facilityName }}</td>
-                <td>{{ issue.location | truncate: 25 : { trailingString: '...' } }}</td>
-                <td>{{ mapIssueCategoryToText(issue.category) }}</td>
-                <td>
-                  <c-badge [color]="mapIssuePriorityToColour(issue.priority)">
-                    {{ issue.priority }}
-                  </c-badge>
-                </td>
-                <td>
-                  <span class="status-badge" [ngClass]="getIssueBadgeClass(issue.status)">
-                    {{ mapIssueStatusToText(issue.status) }}
-                  </span>
-                </td>
-                <td>{{ issue.filerName || 'N/A' }}</td>
-                <td>{{ issue.filedAt | fhDate: true }}</td>
+                <th scope="col">Code</th>
+                <th scope="col">Summary</th>
+                <th scope="col">Facility</th>
+                <th scope="col">Location</th>
+                <th scope="col">Status</th>
+                <th scope="col">Reported by</th>
+                <th scope="col">Reported</th>
               </tr>
-            }
-          </tbody>
-        </table>
-      </div>
+            </thead>
+            <tbody>
+              @for (issue of issues; track issue.id) {
+                <tr>
+                  <th scope="row">
+                    <a class="fh-code-link" [routerLink]="['/dashboard/issues', issue.id]">{{ issue.code }}</a>
+                  </th>
+                  <td>
+                    {{ issue.description | truncate: 60 : { trailingString: '...' } }}
+                  </td>
+                  <td>{{ issue.facilityName }}</td>
+                  <td>{{ issue.location | truncate: 25 : { trailingString: '...' } }}</td>
+                  <td>
+                    <span class="status-badge" [ngClass]="getIssueBadgeClass(issue.status)">
+                      {{ mapIssueStatusToText(issue.status) }}
+                    </span>
+                  </td>
+                  <td>{{ issue.filerName || 'Not available' }}</td>
+                  <td class="date-cell">
+                    {{ issue.filedAt | fhDate: true }}
+                    <span class="cell-meta">Occurred {{ issue.occurredAt | fhDate: true }}</span>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
 
-      <div class="mobile-cards issue-cards">
-        @for (issue of issues; track issue.id) {
-          <a class="issue-card" [routerLink]="['/dashboard/issues', issue.id]">
-            <div class="issue-card-header">
-              <strong>{{ issue.code }}</strong>
-              <span class="status-badge" [ngClass]="getIssueBadgeClass(issue.status)">
-                {{ mapIssueStatusToText(issue.status) }}
+        <div class="mobile-cards">
+          @for (issue of issues; track issue.id) {
+            <a class="fh-list-item" [routerLink]="['/dashboard/issues', issue.id]">
+              <span class="item-top">
+                <span class="item-code">{{ issue.code }}</span>
+                <span class="status-badge" [ngClass]="getIssueBadgeClass(issue.status)">
+                  {{ mapIssueStatusToText(issue.status) }}
+                </span>
               </span>
-            </div>
-            <p class="issue-card-meta">{{ issue.facilityName }}</p>
-            <p class="issue-card-meta">{{ issue.location }}</p>
-            <p class="issue-card-meta">{{ mapIssueCategoryToText(issue.category) }} · {{ issue.priority }}</p>
-            <p class="issue-card-meta">Occurred {{ issue.occurredAt | fhDate: true }}</p>
-          </a>
-        }
-      </div>
+              <span class="item-title">{{ issue.description }}</span>
+              <span class="item-meta">{{ issue.facilityName }}@if (issue.location) {, {{ issue.location }}}</span>
+              <span class="item-meta">{{ issue.filedAt | fhDate: true }}</span>
+            </a>
+          }
+        </div>
+      </section>
     }
 
     @if (totalCount > pageSize) {
-      <div class="pagination-row">
-        <button cButton color="secondary" variant="outline" [disabled]="page <= 1" (click)="goToPage(page - 1)">
+      <nav class="pagination-row" aria-label="Issue pages">
+        <button class="fh-btn" type="button" [disabled]="page <= 1" (click)="goToPage(page - 1)">
+          <fh-icon name="arrow-left" [size]="16"></fh-icon>
           Previous
         </button>
-        <span>Page {{ page }} of {{ pageCount }} ({{ totalCount }} issues)</span>
-        <button cButton color="secondary" variant="outline" [disabled]="page >= pageCount" (click)="goToPage(page + 1)">
+        <span>Page {{ page }} of {{ pageCount }}</span>
+        <button class="fh-btn" type="button" [disabled]="page >= pageCount" (click)="goToPage(page + 1)">
           Next
+          <fh-icon name="arrow-right" [size]="16"></fh-icon>
         </button>
-      </div>
+      </nav>
     }
   }
 </div>

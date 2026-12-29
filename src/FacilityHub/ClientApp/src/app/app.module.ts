@@ -6,10 +6,10 @@ import { IconModule, IconSetService } from '@coreui/icons-angular';
 
 import { AppComponent } from './app.component';
 import { AppRoutingModule } from './app-routing.module';
-import { SidebarModule, ToastModule } from '@coreui/angular';
+import { ToastModule } from '@coreui/angular';
 import { AuthInterceptor, ErrorInterceptor } from './interceptors';
 import { LeafletModule } from '@bluehalo/ngx-leaflet';
-import { NotificationsComponent, WidgetComponent } from './components';
+import { NotificationsComponent } from './components';
 
 @NgModule({ declarations: [
         AppComponent,
@@ -20,7 +20,6 @@ import { NotificationsComponent, WidgetComponent } from './components';
         BrowserAnimationsModule,
         IconModule,
         LeafletModule,
-        SidebarModule,
         ToastModule], providers: [
         { provide: HTTP_INTERCEPTORS, useClass: AuthInterceptor, multi: true },
         { provide: HTTP_INTERCEPTORS, useClass: ErrorInterceptor, multi: true },

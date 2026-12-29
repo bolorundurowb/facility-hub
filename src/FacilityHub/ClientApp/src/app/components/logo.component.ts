@@ -5,12 +5,13 @@ import { ThemeService } from '../services/theme.service';
   selector: 'fh-logo',
   template: `
     <img [src]="light || theme.isDark() ? '/assets/logo/white-transparent.svg' : '/assets/logo/main-transparent.svg'"
-         alt="" [style.width.px]="size" [style.height.px]="size">
+         alt="" [style.height.px]="size">
     <span class="name" [style.font-size.px]="textSize">Facility Hub</span>
   `,
   styles: [ `
     :host { display: inline-flex; align-items: center; gap: 10px; }
-    img { object-fit: contain; }
+    /* The mark is taller than it is wide, so size sets the height and the width follows. */
+    img { display: block; width: auto; }
     .name { font-family: var(--fh-font-family-heading); font-weight: 600; }
   ` ],
   changeDetection: ChangeDetectionStrategy.OnPush,

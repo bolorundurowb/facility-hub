@@ -1,107 +1,189 @@
-.facility-name {
-  margin-top: var(--fh-space-3);
-  font-weight: bold;
-  font-size: var(--fh-font-size-page-title);
+.overview {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 20px;
+  align-items: stretch;
 }
 
-.facility-address {
-  margin-top: var(--fh-space-2);
-  margin-bottom: var(--fh-space-3);
-  font-style: italic;
-  color: var(--fh-colour-text-muted);
+.map-card {
+  flex: 1 1 420px;
+  min-width: 0;
+  display: flex;
 }
 
-.facility-image {
-  width: 100%;
-  height: 20rem;
-  object-fit: cover;
+.map-box,
+.no-map {
+  flex: 1;
+  min-height: 300px;
+  background: var(--fh-map);
 }
 
-.facility-header-row {
+.no-map {
+  justify-content: center;
+}
+
+.tenant-card {
+  flex: 1 1 360px;
+  min-width: 0;
+}
+
+.tenant-summary {
   display: flex;
   align-items: center;
-
-  button {
-    margin-right: var(--fh-space-3);
-  }
+  gap: 12px;
+  padding: 16px 20px 4px;
 }
 
-.action-row {
-  display: flex;
-  gap: 0.75rem;
-  margin-bottom: 1rem;
+.tenant-avatar {
+  width: var(--fh-control-height);
+  height: var(--fh-control-height);
+  font-size: 16px;
 }
 
-.map {
-  height: 15rem;
+.tenant-name,
+.person-name,
+.file-name {
+  font-weight: 600;
+  overflow-wrap: anywhere;
 }
 
-.people {
-  font-size: 0.9rem;
-  margin-bottom: 1.2rem;
-
-  header {
-    font-size: 1.1rem;
-    font-weight: bold;
-    margin-top: 0.8rem;
-  }
+.tenant-name {
+  font-size: 16px;
 }
 
-.person-row {
-  display: flex;
+.file-name {
+  font-weight: 500;
+}
+
+.muted {
+  color: var(--fh-muted);
+}
+
+.text-small {
+  font-size: var(--fh-font-size-help);
+}
+
+.nowrap {
+  white-space: nowrap;
+}
+
+.state-title {
+  font-weight: 600;
+  color: var(--fh-text);
+}
+
+.people-alert {
+  margin: 16px 20px 0;
+}
+
+.people-label {
+  padding: 16px 20px 4px;
+}
+
+.people-empty {
+  margin: 0;
+  padding: 8px 20px;
+  color: var(--fh-muted);
+}
+
+.person,
+.document-row {
+  flex-direction: row;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 0.5rem;
-  margin: 0.3rem 0 0.3rem 0.5rem;
+  gap: 12px;
 }
 
-.tenant {
+.person-text {
+  flex: 1 1 160px;
+  min-width: 0;
+}
+
+.person-actions,
+.row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.danger-text {
+  color: var(--fh-danger);
+}
+
+.row-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.code {
+  color: var(--fh-accent);
+}
+
+.help,
+.dialog-text {
+  margin: 0;
+  font-size: var(--fh-font-size-help);
+  color: var(--fh-muted);
+}
+
+.dialog-text {
+  font-size: var(--fh-font-size-body);
+}
+
+.edit-map {
+  height: 240px;
+  border-radius: var(--fh-radius-control);
+}
+
+.tenancy-label {
+  margin: var(--fh-space-4) 20px 0;
+}
+
+.rent-period {
+  margin: var(--fh-space-2) 20px 0;
+  padding: 0;
+  list-style: none;
   font-size: var(--fh-font-size-help);
 
-  header {
-    font-size: var(--fh-font-size-section-title);
-    font-weight: bold;
+  li + li {
+    margin-top: 2px;
   }
-
-  div {
-    font-weight: bold;
-    margin-top: var(--fh-space-1);
-    margin-bottom: var(--fh-space-1);
-    margin-left: var(--fh-space-2);
-
-    span {
-      font-weight: normal;
-    }
-
-    &:last-child {
-      margin-bottom: var(--fh-space-4);
-    }
-  }
-}
-
-.tenant-action {
-  margin-top: var(--fh-space-4);
 }
 
 .tenancy-actions {
   display: flex;
   flex-wrap: wrap;
   gap: var(--fh-space-2);
-  margin-top: var(--fh-space-3);
-  margin-bottom: var(--fh-space-3);
+  margin: var(--fh-space-4) 20px 20px;
 }
 
 .tenancy-history {
-  margin-bottom: var(--fh-space-3);
+  margin: var(--fh-space-4) 20px 20px;
+  padding-top: var(--fh-space-3);
+  border-top: 1px solid var(--fh-border-subtle);
 
   summary {
     cursor: pointer;
-    font-weight: bold;
-    margin-bottom: var(--fh-space-2);
+    font-weight: 600;
+    min-height: 44px;
+    display: flex;
+    align-items: center;
   }
-}
 
-.popover-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: var(--fh-space-2);
+  h3 {
+    margin: var(--fh-space-3) 0 0;
+    font-size: var(--fh-font-size-body);
+    font-weight: 600;
+  }
+
+  .period-dates {
+    margin: var(--fh-space-3) 0 0;
+    font-weight: 500;
+  }
+
+  .rent-period {
+    margin: var(--fh-space-2) 0 0;
+  }
 }

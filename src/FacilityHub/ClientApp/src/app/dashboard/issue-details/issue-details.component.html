@@ -1,297 +1,283 @@
-<div>
-  <c-header>
-    <div class="issue-header-row">
-      <button cButton variant="ghost" color="dark" (click)="goBack()">
-        <svg [cIcon]="icons.cilArrowLeft" aria-hidden="true"></svg>
-        Back
-      </button>
-      <h3 class="page-title">Issue details</h3>
+<div class="fh-page">
+  <header class="fh-page-header">
+    <div class="fh-page-header-text">
+      <a class="fh-back-link" routerLink="/dashboard/issues">
+        <fh-icon name="arrow-left" [size]="16"></fh-icon>
+        Issues
+      </a>
+      <h1 class="page-title">{{ issue ? (issue.description | truncate: 90 : { trailingString: '...' }) : 'Issue details' }}</h1>
+      @if (issue) {
+        <p class="fh-page-subtitle">
+          Issue {{ issue.code }} at
+          @if (issue.facilityId) {
+            <a class="facility-link" [routerLink]="['/dashboard/facilities', issue.facilityId]">{{ issue.facilityName }}</a>
+          } @else {
+            {{ issue.facilityName }}
+          }
+        </p>
+      }
     </div>
-  </c-header>
+    @if (issue && !isLoading && !loadError) {
+      <div class="fh-page-actions">
+        @if (canBeMarkedAsDuplicated()) {
+          <button class="fh-btn" type="button" (click)="showDuplicateModal()">Mark as duplicate</button>
+        }
+        @if (!isTenant) {
+          <button class="fh-btn" type="button" (click)="showPriorityModal()">Change priority</button>
+        }
+        @if (!isTenant && canAdminTransition()) {
+          <button class="fh-btn fh-btn-primary" type="button" (click)="showTransitionModal()">
+            {{ getTransitionButtonText() }}
+            <fh-icon name="arrow-right" [size]="18"></fh-icon>
+          </button>
+        }
+        @if (canClose && isTenant) {
+          <button class="fh-btn" type="button" (click)="showReopenModal()">Reopen issue</button>
+        }
+        @if (canClose) {
+          <button class="fh-btn fh-btn-primary" type="button" (click)="showCloseModal()">Confirm issue resolved</button>
+        }
+      </div>
+    }
+  </header>
 
   @if (isLoading) {
-    <div class="loading">
-      <c-spinner color="primary" variant="grow"></c-spinner>
+    <div class="fh-state" role="status">
+      <span class="fh-spinner" aria-hidden="true"></span>
+      <p>Loading issue</p>
     </div>
   }
 
   @if (!isLoading && loadError) {
-    <c-callout color="danger" class="page-error">
+    <div class="fh-card fh-state" role="alert">
       <p>{{ loadError }}</p>
-      <button cButton color="primary" (click)="load()">Try again</button>
-    </c-callout>
+      <button class="fh-btn fh-btn-primary" type="button" (click)="load()">Try again</button>
+    </div>
   }
 
-  @if (!isLoading && !loadError) {
-    @if (!issue) {
-      <c-callout color="danger">
-        The issue you are trying to view does not exist or you do not have permissions to view it.
-      </c-callout>
-    }
-    @if (issue) {
-      <c-container>
-        @if (transitionAvailable() || !isTenant) {
-          <div class="action-row issue-actions">
-            @if (canBeMarkedAsDuplicated()) {
-              <button cButton
-                color="secondary"
-                (click)="showDuplicateModal()">
-                <svg [cIcon]="icons.cilObjectUngroup" aria-hidden="true"></svg>
-                Mark as duplicate
-              </button>
-            }
-            @if (!isTenant && canAdminTransition()) {
-              <button cButton
-                color="primary"
-                (click)="showTransitionModal()">
-                <svg [cIcon]="icons.cilChevronDoubleRight" aria-hidden="true"></svg>
-                {{ getTransitionButtonText() }}
-              </button>
-            }
-            @if (!isTenant) {
-              <button cButton
-                color="primary"
-                (click)="showPriorityModal()">
-                Change priority
-              </button>
-            }
-            @if (canClose) {
-              <button cButton
-                color="primary"
-                (click)="showCloseModal()">
-                <svg [cIcon]="icons.cilCheck" aria-hidden="true"></svg>
-                Confirm issue resolved
-              </button>
-            }
-            @if (canClose && isTenant) {
-              <button cButton
-                color="danger"
-                (click)="showReopenModal()">
-                <svg [cIcon]="icons.cilChevronDoubleLeft" aria-hidden="true"></svg>
-                Reopen issue
-              </button>
-            }
-          </div>
+  @if (!isLoading && !loadError && !issue) {
+    <div class="fh-alert fh-alert-danger" role="alert">
+      The issue you are trying to view does not exist or you do not have permission to view it.
+    </div>
+  }
+
+  @if (!isLoading && !loadError && issue) {
+    <section class="fh-card">
+      <div class="fh-card-header">
+        <h2>Status</h2>
+        <span class="status-badge status-badge-plain" [ngClass]="getIssueBadgeClass(issue.status)">{{ mapIssueStatusToText(issue.status) }}</span>
+      </div>
+      @if (isDuplicate) {
+        <p class="duplicate-note">This issue repeats another issue, so it does not move through the repair steps.</p>
+      } @else {
+        <ol class="status-steps" aria-label="Progress">
+          @for (step of steps; track step; let index = $index) {
+            <li class="step"
+              [class.done]="index <= currentStep"
+              [class.current]="index === currentStep"
+              [attr.aria-current]="index === currentStep ? 'step' : null">
+              <span class="bar" aria-hidden="true"></span>
+              <span>
+                {{ mapIssueStatusToText(step) }}
+                @if (index < currentStep) {
+                  <span class="fh-visually-hidden">(done)</span>
+                }
+              </span>
+            </li>
+          }
+        </ol>
+      }
+    </section>
+
+    <section class="fh-card">
+      <div class="fh-card-header">
+        <h2>Details</h2>
+      </div>
+      <dl class="fh-detail-grid">
+        <div><dt>Description</dt><dd>{{ issue.description }}</dd></div>
+        <div><dt>Location</dt><dd>{{ issue.location }}</dd></div>
+        <div><dt>Remedial action taken</dt><dd>{{ issue.remedialAction || 'None' }}</dd></div>
+        <div><dt>Occurred</dt><dd>{{ issue.occurredAt | fhDate: true }}</dd></div>
+        @if (issue.filerName) {
+          <div><dt>Reported by</dt><dd>{{ issue.filerName }}</dd></div>
         }
-        <div class="issue">
-          <div>Code: <span>{{ issue.code }}</span></div>
-          <div>Facility: <span>{{ issue.facilityName }}</span></div>
-          <div>Status:
-            <span class="status-badge" [ngClass]="getIssueBadgeClass(issue.status)">
-              {{ mapIssueStatusToText(issue.status) }}
-            </span>
-          </div>
-          <div>Category: <span>{{ mapIssueCategoryToText(issue.category) }}</span></div>
-          <div>Priority:
-            <c-badge [color]="mapIssuePriorityToColour(issue.priority)">{{ issue.priority }}
-            </c-badge>
-          </div>
-          <div>Description: <span>{{ issue.description }}</span></div>
-          <div>Location: <span>{{ issue.location }}</span></div>
-          <div>Remedial actions taken: <span>{{ issue.remedialAction || '(None)' }}</span></div>
-          <div>Occurred at: <span>{{ issue.occurredAt | fhDate: true }}</span></div>
-          @if (issue.scheduledRepairDate) {
-            <div>Scheduled repair: <span>{{ scheduledRepairWindow() }}</span></div>
+        <div><dt>Reported</dt><dd>{{ issue.filedAt | fhDate: true }}</dd></div>
+        <div><dt>Category</dt><dd>{{ mapIssueCategoryToText(issue.category) }}</dd></div>
+        <div><dt>Priority</dt><dd><span class="fh-tag">{{ issue.priority }}</span></dd></div>
+        @if (issue.scheduledRepairDate) {
+          <div><dt>Scheduled repair</dt><dd>{{ scheduledRepairWindow() }}</dd></div>
+        }
+      </dl>
+    </section>
+
+    @if (issue.repairer) {
+      <section class="fh-card">
+        <div class="fh-card-header">
+          <h2>Repairer</h2>
+        </div>
+        <dl class="fh-detail-grid">
+          <div><dt>Name</dt><dd>{{ issue.repairer.name || 'Not given' }}</dd></div>
+          <div><dt>Phone number</dt><dd>{{ issue.repairer.phoneNumber || 'Not given' }}</dd></div>
+        </dl>
+      </section>
+    }
+
+    <section class="fh-card">
+      <div class="fh-card-header">
+        <h2>Documents</h2>
+        <button class="fh-btn" type="button" (click)="showDocumentModal()">
+          <fh-icon name="upload" [size]="18"></fh-icon>
+          {{ uploadLabel }}
+        </button>
+      </div>
+      @if (!documents.length) {
+        <div class="fh-state">
+          <fh-icon name="file" [size]="28"></fh-icon>
+          <p class="state-title">No documents yet</p>
+          @if (isTenant) {
+            <p>Add photos or video that show the problem, so the manager can see it.</p>
+          } @else {
+            <p>Add photos, video or proof of refund for this issue.</p>
           }
         </div>
-      </c-container>
-      @if (issue.repairer) {
-        <c-container>
-          <c-header>
-            <h5 class="section-title">Repairer</h5>
-          </c-header>
-          <div class="issue">
-            <div>Name: <span>{{ issue.repairer.name || 'N/A' }}</span></div>
-            <div>Phone number: <span>{{ issue.repairer.phoneNumber || 'N/A' }}</span></div>
-          </div>
-        </c-container>
-      }
-      <c-container>
-        <c-header>
-          <h5 class="section-title">Documents</h5>
-        </c-header>
-        <div class="action-row">
-          <button cButton color="primary" (click)="showDocumentModal()">
-            <svg [cIcon]="icons.cilCloudUpload" aria-hidden="true"></svg>
-            @if (isTenant) {
-              Provide evidence
-            }
-            @if (!isTenant) {
-              Upload document
-            }
-          </button>
-        </div>
-        @if (!documents.length) {
-          <c-callout color="secondary" class="empty-state">
-            No documents or evidence have been uploaded for this issue. Upload a file to add one.
-          </c-callout>
-        }
-        @if (documents.length) {
-          <div class="table-responsive">
-            <table cTable [striped]="true">
-              <thead>
+      } @else {
+        <div class="fh-table-wrap fh-wide-only">
+          <table class="fh-table fh-table-docs">
+            <thead>
+              <tr>
+                <th scope="col">File name</th>
+                <th scope="col">Type</th>
+                <th scope="col">Size</th>
+                <th scope="col">Uploaded</th>
+                <th scope="col">Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (document of documents; track document.id) {
                 <tr>
-                  <th scope="col">File name</th>
-                  <th scope="col">Type</th>
-                  <th scope="col">Size</th>
-                  <th scope="col">Uploaded at</th>
-                  <th scope="col">Actions</th>
+                  <th scope="row" class="file-name">{{ document.fileName }}</th>
+                  <td>{{ mapDocumentTypeToText(document.type) }}</td>
+                  <td class="nowrap">{{ document.fileSize | filesize }}</td>
+                  <td class="muted nowrap">{{ document.createdAt | fhDate: true }}</td>
+                  <td>
+                    <ng-container *ngTemplateOutlet="documentActions; context: { $implicit: document }"></ng-container>
+                  </td>
                 </tr>
-              </thead>
-              <tbody>
-                @for (document of documents; track document.id) {
-                  <tr>
-                    <td>{{ document.fileName }}</td>
-                    <td>{{ mapDocumentTypeToText(document.type) }}</td>
-                    <td>{{ document.fileSize | filesize }}</td>
-                    <td>{{ document.createdAt | fhDate: true }}</td>
-                    <td>
-                      <button cButton
-                        color="dark"
-                        variant="ghost"
-                        aria-label="Download file"
-                        cPopover="Download file"
-                        cPopoverPlacement="left"
-                        [cPopoverTrigger]="'hover'"
-                        (click)="downloadFile(document)">
-                        <svg [cIcon]="icons.cilCloudDownload" size="lg" aria-hidden="true"></svg>
-                      </button>
-                      |
-                      <button cButton
-                        color="danger"
-                        variant="ghost"
-                        aria-label="Delete file"
-                        cPopoverPlacement="bottom"
-                        [cPopover]="popoverHtml"
-                        [cPopoverTrigger]="'click'"
-                        #deletePopover="cPopover">
-                        <svg [cIcon]="icons.cilTrash" size="lg" aria-hidden="true"></svg>
-                      </button>
-                      <ng-template #popoverHtml>
-                        <h3 class="popover-header">
-                          Confirm delete
-                        </h3>
-                        <div class="popover-body">
-                          <p>Are you sure you want to delete this file? This action is permanent and cannot be reversed.</p>
-                          <div class="popover-actions">
-                            <button cButton color="secondary" (click)="deletePopover.visible.set(false)">Cancel</button>
-                            <button cButton color="danger" (click)="deleteDocument(document); deletePopover.visible.set(false)">Delete</button>
-                          </div>
-                        </div>
-                      </ng-template>
-                    </td>
-                  </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        <div class="fh-narrow-only">
+          @for (document of documents; track document.id) {
+            <div class="fh-list-item document-row">
+              <div class="row-text">
+                <div class="file-name">{{ document.fileName }}</div>
+                <div class="muted text-small">{{ mapDocumentTypeToText(document.type) }} · {{ document.fileSize | filesize }} · {{ document.createdAt | fhDate: true }}</div>
+              </div>
+              <ng-container *ngTemplateOutlet="documentActions; context: { $implicit: document }"></ng-container>
+            </div>
+          }
+        </div>
+      }
+    </section>
+
+    <section class="fh-card">
+      <div class="fh-card-header">
+        <h2>Activity</h2>
+      </div>
+      @if (!logs.length) {
+        <div class="fh-state">
+          <p>No status changes have been logged for this issue yet.</p>
+        </div>
+      } @else {
+        <ol class="timeline">
+          @for (log of logs; track log.loggedAt) {
+            <li class="timeline-item">
+              <span class="dot" aria-hidden="true"></span>
+              <div class="row-text">
+                <div class="timeline-title">
+                  @if (log.transitionedFrom) {
+                    {{ mapIssueStatusToText(log.transitionedFrom) }} to {{ mapIssueStatusToText(log.transitionedTo) }}
+                  } @else {
+                    {{ mapIssueStatusToText(log.transitionedTo) }}
+                  }
+                </div>
+                <div class="muted text-small">{{ log.loggedAt | fhDate: true }}</div>
+                @if (!isTenant && log.notes) {
+                  <div class="timeline-note">Note: {{ log.notes }}</div>
                 }
-              </tbody>
-            </table>
-          </div>
-        }
-      </c-container>
-      <c-container>
-        <c-header>
-          <h5 class="section-title">Comments</h5>
-        </c-header>
-        @if (!comments.length) {
-          <c-callout color="secondary" class="empty-state">
-            No comments have been added to this issue. Add a comment to start the conversation.
-          </c-callout>
-        }
-        @if (comments.length) {
-          <div class="comments">
-            @for (comment of comments; track comment.id) {
-              <div class="comment">
+              </div>
+            </li>
+          }
+        </ol>
+      }
+    </section>
+
+    <section class="fh-card">
+      <div class="fh-card-header">
+        <h2>Comments</h2>
+      </div>
+      @if (!comments.length) {
+        <div class="fh-state">
+          <p>No comments have been added to this issue. Add a comment to start the conversation.</p>
+        </div>
+      } @else {
+        <ol class="timeline">
+          @for (comment of comments; track comment.id) {
+            <li class="timeline-item comment">
+              <div class="row-text">
                 <div class="comment-meta">
-                  <span>{{ comment.authorName || 'Unknown' }}</span>
-                  <span>{{ comment.createdAt | fhDate: true }}</span>
+                  <span class="timeline-title">{{ comment.authorName || 'Unknown' }}</span>
+                  <span class="muted text-small">{{ comment.createdAt | fhDate: true }}</span>
                 </div>
                 <div class="comment-body">{{ comment.body }}</div>
               </div>
-            }
-          </div>
-        }
-        <form cForm class="comment-form">
-          @if (commentError) {
-            <c-alert color="danger">
-              {{ commentError }}
-            </c-alert>
+            </li>
           }
-          <div class="mb-3">
-            <label cLabel for="issue-comment">Add a comment</label>
-            <textarea id="issue-comment" cFormControl
-              rows="3"
-              name="issue-comment"
-              [(ngModel)]="commentBody"></textarea>
-          </div>
-          <button cButton
-            type="button"
-            color="primary"
-            [disabled]="isAddingComment || !commentBody.trim()"
-            (click)="addComment()">
-            <svg [cIcon]="icons.cilNoteAdd" aria-hidden="true"></svg>
-            Add comment
-          </button>
-        </form>
-      </c-container>
-      <c-container>
-        <c-header>
-          <h5 class="section-title">Logs</h5>
-        </c-header>
-        @if (!logs.length) {
-          <c-callout color="secondary" class="empty-state">
-            No status changes have been logged for this issue yet.
-          </c-callout>
+        </ol>
+      }
+      <form class="fh-card-body fh-dialog-form comment-form" (ngSubmit)="addComment()">
+        @if (commentError) {
+          <div class="fh-alert fh-alert-danger" role="alert">{{ commentError }}</div>
         }
-        @if (logs.length) {
-          <div class="table-responsive">
-            <table cTable [striped]="true">
-              <thead>
-                <tr>
-                  <th scope="col">Previous status</th>
-                  <th scope="col">New status</th>
-                  <th scope="col">Logged at</th>
-                  @if (!isTenant) {
-                    <th scope="col">Notes</th>
-                  }
-                </tr>
-              </thead>
-              <tbody>
-                @for (log of logs; track log.loggedAt) {
-                  <tr>
-                    <td>{{ log.transitionedFrom ? mapIssueStatusToText(log.transitionedFrom) : 'N/A' }}</td>
-                    <td>{{ mapIssueStatusToText(log.transitionedTo) }}</td>
-                    <td>{{ log.loggedAt | fhDate: true }}</td>
-                    @if (!isTenant) {
-                      <td>{{ (log.notes || 'N/A') | truncate: 25 : { trailingString: '...' } }}</td>
-                    }
-                  </tr>
-                }
-              </tbody>
-            </table>
-          </div>
-        }
-      </c-container>
-    }
+        <div class="fh-field">
+          <label class="fh-label" for="issue-comment">Add a comment</label>
+          <textarea id="issue-comment" class="fh-input" rows="3" name="issue-comment" [(ngModel)]="commentBody"></textarea>
+        </div>
+        <div>
+          <button class="fh-btn fh-btn-primary" type="submit" [disabled]="isAddingComment || !commentBody.trim()">Add comment</button>
+        </div>
+      </form>
+    </section>
   }
 </div>
 
+<ng-template #documentActions let-document>
+  <div class="row-actions">
+    <button class="fh-icon-btn" type="button" [attr.aria-label]="'Download ' + document.fileName" (click)="downloadFile(document)">
+      <fh-icon name="download"></fh-icon>
+    </button>
+    <button class="fh-icon-btn fh-icon-btn-danger" type="button" [attr.aria-label]="'Delete ' + document.fileName" (click)="showDeleteModal(document)">
+      <fh-icon name="trash"></fh-icon>
+    </button>
+  </div>
+</ng-template>
+
 <c-modal backdrop="static" [(visible)]="isNewDocModalVisible">
   <c-modal-header>
-    <h5 cModalTitle>Add issue document</h5>
+    <h2 cModalTitle>{{ uploadLabel }}</h2>
+    <button class="fh-icon-btn" type="button" aria-label="Cancel" [disabled]="isUploadingDoc" (click)="dismissDocumentModal()">
+      <fh-icon name="close"></fh-icon>
+    </button>
   </c-modal-header>
-
   <c-modal-body>
-    <form cForm>
-      <c-alert
-        fade
-        dismissible
-        color="danger"
-        [(visible)]="hasError">
-        {{ errorMessage }}
-      </c-alert>
-
-      <div class="mb-3">
-        <label cLabel for="issue-document-type">Document type</label>
-        <select id="issue-document-type" cSelect name="document-type" class="mb-3" [(ngModel)]="newDocPayload.type">
+    <form class="fh-dialog-form">
+      @if (hasError) {
+        <div class="fh-alert fh-alert-danger" role="alert">{{ errorMessage }}</div>
+      }
+      <div class="fh-field">
+        <label class="fh-label" for="issue-document-type">Document type</label>
+        <select id="issue-document-type" class="fh-input" name="document-type" [(ngModel)]="newDocPayload.type">
           <option value="IssueEvidence">Issue evidence</option>
           @if (!isTenant) {
             <option value="RefundProof">Refund proof</option>
@@ -299,185 +285,127 @@
           <option value="Other">Other</option>
         </select>
       </div>
-      <div class="mb-3">
-        <label cLabel for="issue-document-file">File</label>
-        <input id="issue-document-file" cFormControl
+      <div class="fh-field">
+        <label class="fh-label" for="issue-document-file">File</label>
+        <input id="issue-document-file" class="fh-input"
           type="file"
           name="document-file"
+          aria-describedby="issue-document-file-help"
           accept=".pdf, .doc, .docx, .xls, .xlsx, .jpeg, .jpg, .png, .mp4, .hevc, .avi"
           (change)="documentSelected($event)"/>
-        <div cFormText>
-          We only support PDF, DOCX, JPG, PNG, MP4, HEVC, AVI and XLSX files.
-        </div>
+        <div class="help" id="issue-document-file-help">PDF, DOCX, XLSX, JPG, PNG, MP4, HEVC or AVI.</div>
       </div>
     </form>
   </c-modal-body>
-
   <c-modal-footer>
-    <button cButton
-      color="secondary"
-      [disabled]="isUploadingDoc"
-      (click)="dismissDocumentModal()">
-      Cancel
-    </button>
-    <button cButton color="primary"
-      [disabled]="isUploadingDoc"
-      (click)="uploadDocument()">
-      Upload document
-    </button>
+    <button class="fh-btn" type="button" [disabled]="isUploadingDoc" (click)="dismissDocumentModal()">Cancel</button>
+    <button class="fh-btn fh-btn-primary" type="button" [disabled]="isUploadingDoc" (click)="uploadDocument()">{{ uploadLabel }}</button>
+  </c-modal-footer>
+</c-modal>
+
+<c-modal backdrop="static" [(visible)]="isDeleteModalVisible">
+  <c-modal-header>
+    <h2 cModalTitle>Delete {{ documentToDelete?.fileName }}?</h2>
+  </c-modal-header>
+  <c-modal-body>
+    <p class="dialog-text">The file is removed permanently and cannot be restored.</p>
+  </c-modal-body>
+  <c-modal-footer>
+    <button class="fh-btn" type="button" (click)="dismissDeleteModal()">Cancel</button>
+    <button class="fh-btn fh-btn-danger" type="button" (click)="deleteSelectedDocument()">Delete document</button>
   </c-modal-footer>
 </c-modal>
 
 <c-modal backdrop="static" [(visible)]="isTransitionModalVisible">
   <c-modal-header>
-    <h5 cModalTitle>{{ getTransitionButtonText() }}</h5>
+    <h2 cModalTitle>{{ getTransitionButtonText() }}</h2>
+    <button class="fh-icon-btn" type="button" aria-label="Cancel" [disabled]="isTransitioning" (click)="dismissTransitionModal()">
+      <fh-icon name="close"></fh-icon>
+    </button>
   </c-modal-header>
-
   <c-modal-body>
-    <form cForm>
-      <c-alert
-        fade
-        dismissible
-        color="danger"
-        [(visible)]="hasError">
-        {{ errorMessage }}
-      </c-alert>
-
+    <form class="fh-dialog-form">
+      @if (hasError) {
+        <div class="fh-alert fh-alert-danger" role="alert">{{ errorMessage }}</div>
+      }
       @if (issue?.status === 'Validated') {
-        <div class="mb-3">
-          <label cLabel for="issue-repairer-name">Repairer name</label>
-          <input id="issue-repairer-name" cFormControl
-            name="issue-repairer-name"
-            [(ngModel)]="transitionPayload.repairerName"/>
+        <div class="fh-field">
+          <label class="fh-label" for="issue-repairer-name">Repairer name</label>
+          <input id="issue-repairer-name" class="fh-input" name="issue-repairer-name" [(ngModel)]="transitionPayload.repairerName"/>
         </div>
-        <div class="mb-3">
-          <label cLabel for="issue-repairer-phone">Repairer phone number</label>
-          <input id="issue-repairer-phone" cFormControl
-            name="issue-repairer-phone"
-            type="tel"
-            [(ngModel)]="transitionPayload.repairerPhoneNumber"/>
+        <div class="fh-field">
+          <label class="fh-label" for="issue-repairer-phone">Repairer phone number</label>
+          <input id="issue-repairer-phone" class="fh-input" name="issue-repairer-phone" type="tel" [(ngModel)]="transitionPayload.repairerPhoneNumber"/>
         </div>
-        <div class="mb-3">
-          <label cLabel for="issue-scheduled-repair-date">Scheduled repair date</label>
-          <input id="issue-scheduled-repair-date" cFormControl
-            type="date"
-            name="issue-scheduled-repair-date"
-            [(ngModel)]="transitionPayload.scheduledRepairDate"/>
-          <div cFormText>
-            Optional. The date the repair is planned for.
+        <div class="fh-field">
+          <label class="fh-label" for="issue-scheduled-repair-date">Repair date <span class="fh-optional">(optional)</span></label>
+          <input id="issue-scheduled-repair-date" class="fh-input" type="date" name="issue-scheduled-repair-date" aria-describedby="issue-scheduled-repair-help" [(ngModel)]="transitionPayload.scheduledRepairDate"/>
+          <div class="help" id="issue-scheduled-repair-help">The date the repair is planned for.</div>
+        </div>
+        <div class="fh-field-row">
+          <div class="fh-field">
+            <label class="fh-label" for="issue-scheduled-repair-start-time">Start time <span class="fh-optional">(optional)</span></label>
+            <input id="issue-scheduled-repair-start-time" class="fh-input" type="time" name="issue-scheduled-repair-start-time" [(ngModel)]="transitionPayload.scheduledRepairStartTime"/>
           </div>
-        </div>
-        <div class="mb-3">
-          <label cLabel for="issue-scheduled-repair-start-time">Scheduled repair start time</label>
-          <input id="issue-scheduled-repair-start-time" cFormControl
-            type="time"
-            name="issue-scheduled-repair-start-time"
-            [(ngModel)]="transitionPayload.scheduledRepairStartTime"/>
-          <div cFormText>
-            Optional
-          </div>
-        </div>
-        <div class="mb-3">
-          <label cLabel for="issue-scheduled-repair-end-time">Scheduled repair end time</label>
-          <input id="issue-scheduled-repair-end-time" cFormControl
-            type="time"
-            name="issue-scheduled-repair-end-time"
-            [(ngModel)]="transitionPayload.scheduledRepairEndTime"/>
-          <div cFormText>
-            Optional
+          <div class="fh-field">
+            <label class="fh-label" for="issue-scheduled-repair-end-time">End time <span class="fh-optional">(optional)</span></label>
+            <input id="issue-scheduled-repair-end-time" class="fh-input" type="time" name="issue-scheduled-repair-end-time" [(ngModel)]="transitionPayload.scheduledRepairEndTime"/>
           </div>
         </div>
       }
-
-      <div class="mb-3">
-        <label cLabel for="issue-transition-notes">Notes</label>
-        <textarea id="issue-transition-notes" cFormControl
-          rows="4"
-          name="issue-notes"
-          [(ngModel)]="transitionPayload.notes"></textarea>
-        <div cFormText>
-          Any details you'd like to associate with this status change
-        </div>
+      <div class="fh-field">
+        <label class="fh-label" for="issue-transition-notes">Notes <span class="fh-optional">(optional)</span></label>
+        <textarea id="issue-transition-notes" class="fh-input" rows="4" name="issue-notes" aria-describedby="issue-transition-notes-help" [(ngModel)]="transitionPayload.notes"></textarea>
+        <div class="help" id="issue-transition-notes-help">Anything you want to record with this status change.</div>
       </div>
     </form>
   </c-modal-body>
-
   <c-modal-footer>
-    <button cButton
-      color="secondary"
-      [disabled]="isTransitioning"
-      (click)="dismissTransitionModal()">
-      Cancel
-    </button>
-    <button cButton color="primary"
-      [disabled]="isTransitioning"
-      (click)="transitionIssue()">
-      {{ getTransitionButtonText() }}
-    </button>
+    <button class="fh-btn" type="button" [disabled]="isTransitioning" (click)="dismissTransitionModal()">Cancel</button>
+    <button class="fh-btn fh-btn-primary" type="button" [disabled]="isTransitioning" (click)="transitionIssue()">{{ getTransitionButtonText() }}</button>
   </c-modal-footer>
 </c-modal>
 
 <c-modal backdrop="static" [(visible)]="isDuplicateModalVisible">
   <c-modal-header>
-    <h5 cModalTitle>Mark as duplicate</h5>
+    <h2 cModalTitle>Mark as duplicate</h2>
+    <button class="fh-icon-btn" type="button" aria-label="Cancel" [disabled]="isTransitioning" (click)="dismissDuplicateModal()">
+      <fh-icon name="close"></fh-icon>
+    </button>
   </c-modal-header>
-
   <c-modal-body>
-    <form cForm>
-      <c-alert
-        fade
-        dismissible
-        color="danger"
-        [(visible)]="hasError">
-        {{ errorMessage }}
-      </c-alert>
-
-      <div class="mb-3">
-        <label cLabel for="issue-duplicate-notes">Notes</label>
-        <textarea id="issue-duplicate-notes" cFormControl
-          rows="4"
-          name="issue-notes"
-          [(ngModel)]="transitionPayload.notes"></textarea>
-        <div cFormText>
-          Any details you'd like to associate with this status change
-        </div>
+    <form class="fh-dialog-form">
+      @if (hasError) {
+        <div class="fh-alert fh-alert-danger" role="alert">{{ errorMessage }}</div>
+      }
+      <div class="fh-field">
+        <label class="fh-label" for="issue-duplicate-notes">Notes <span class="fh-optional">(optional)</span></label>
+        <textarea id="issue-duplicate-notes" class="fh-input" rows="4" name="issue-notes" aria-describedby="issue-duplicate-notes-help" [(ngModel)]="transitionPayload.notes"></textarea>
+        <div class="help" id="issue-duplicate-notes-help">Say which issue this one repeats.</div>
       </div>
     </form>
   </c-modal-body>
-
   <c-modal-footer>
-    <button cButton
-      color="secondary"
-      [disabled]="isTransitioning"
-      (click)="dismissDuplicateModal()">
-      Cancel
-    </button>
-    <button cButton color="primary"
-      [disabled]="isTransitioning"
-      (click)="markAsDuplicate()">
-      Mark as duplicate
-    </button>
+    <button class="fh-btn" type="button" [disabled]="isTransitioning" (click)="dismissDuplicateModal()">Cancel</button>
+    <button class="fh-btn fh-btn-primary" type="button" [disabled]="isTransitioning" (click)="markAsDuplicate()">Mark as duplicate</button>
   </c-modal-footer>
 </c-modal>
 
 <c-modal backdrop="static" [(visible)]="isPriorityModalVisible">
   <c-modal-header>
-    <h5 cModalTitle>Change priority</h5>
+    <h2 cModalTitle>Change priority</h2>
+    <button class="fh-icon-btn" type="button" aria-label="Cancel" [disabled]="isUpdatingPriority" (click)="dismissPriorityModal()">
+      <fh-icon name="close"></fh-icon>
+    </button>
   </c-modal-header>
-
   <c-modal-body>
-    <form cForm>
-      <c-alert
-        fade
-        dismissible
-        color="danger"
-        [(visible)]="hasError">
-        {{ errorMessage }}
-      </c-alert>
-
-      <div class="mb-3">
-        <label cLabel for="issue-change-priority">Priority</label>
-        <select id="issue-change-priority" cSelect name="issue-priority" [(ngModel)]="selectedPriority">
+    <form class="fh-dialog-form">
+      @if (hasError) {
+        <div class="fh-alert fh-alert-danger" role="alert">{{ errorMessage }}</div>
+      }
+      <div class="fh-field">
+        <label class="fh-label" for="issue-change-priority">Priority</label>
+        <select id="issue-change-priority" class="fh-input" name="issue-priority" [(ngModel)]="selectedPriority">
           @for (priority of issuePriorities; track priority) {
             <option [value]="priority">{{ priority }}</option>
           }
@@ -485,102 +413,52 @@
       </div>
     </form>
   </c-modal-body>
-
   <c-modal-footer>
-    <button cButton
-      color="secondary"
-      [disabled]="isUpdatingPriority"
-      (click)="dismissPriorityModal()">
-      Cancel
-    </button>
-    <button cButton color="primary"
-      [disabled]="isUpdatingPriority"
-      (click)="updatePriority()">
-      Update priority
-    </button>
+    <button class="fh-btn" type="button" [disabled]="isUpdatingPriority" (click)="dismissPriorityModal()">Cancel</button>
+    <button class="fh-btn fh-btn-primary" type="button" [disabled]="isUpdatingPriority" (click)="updatePriority()">Update priority</button>
   </c-modal-footer>
 </c-modal>
 
 <c-modal backdrop="static" [(visible)]="isCloseModalVisible">
   <c-modal-header>
-    <h5 cModalTitle>Confirm issue resolved</h5>
+    <h2 cModalTitle>Confirm issue resolved</h2>
   </c-modal-header>
-
   <c-modal-body>
-    <form cForm>
-      <c-alert
-        fade
-        dismissible
-        color="danger"
-        [(visible)]="hasError">
-        {{ errorMessage }}
-      </c-alert>
-
-      <div class="mb-3">
-        You are closing this issue to confirm that the problems described have been resolved to your satisfaction.
-      </div>
-    </form>
+    <div class="fh-dialog-form">
+      @if (hasError) {
+        <div class="fh-alert fh-alert-danger" role="alert">{{ errorMessage }}</div>
+      }
+      <p class="dialog-text">Closing this issue confirms the problem has been fixed to your satisfaction.</p>
+    </div>
   </c-modal-body>
-
   <c-modal-footer>
-    <button cButton
-      color="secondary"
-      [disabled]="isTransitioning"
-      (click)="dismissCloseModal()">
-      Cancel
-    </button>
-    <button cButton color="primary"
-      [disabled]="isTransitioning"
-      (click)="markAsClosed()">
-      Mark as resolved
-    </button>
+    <button class="fh-btn" type="button" [disabled]="isTransitioning" (click)="dismissCloseModal()">Cancel</button>
+    <button class="fh-btn fh-btn-primary" type="button" [disabled]="isTransitioning" (click)="markAsClosed()">Mark as resolved</button>
   </c-modal-footer>
 </c-modal>
 
 <c-modal backdrop="static" [(visible)]="isReopenModalVisible">
   <c-modal-header>
-    <h5 cModalTitle>Reopen issue</h5>
+    <h2 cModalTitle>Reopen issue</h2>
+    <button class="fh-icon-btn" type="button" aria-label="Cancel" [disabled]="isTransitioning" (click)="dismissReopenModal()">
+      <fh-icon name="close"></fh-icon>
+    </button>
   </c-modal-header>
-
   <c-modal-body>
-    <form cForm>
-      <c-alert
-        fade
-        dismissible
-        color="danger"
-        [(visible)]="hasError">
-        {{ errorMessage }}
-      </c-alert>
-
-      <div class="mb-3">
-        You are reopening this issue because the repair did not resolve the problem.
-      </div>
-      <div class="mb-3">
-        <label cLabel for="issue-reopen-reason">Reason</label>
-        <textarea cFormControl
-          id="issue-reopen-reason"
-          rows="4"
-          name="issue-reopen-reason"
-          [(ngModel)]="reopenReason"></textarea>
-        <div cFormText>
-          Explain why the issue is not resolved.
-        </div>
+    <form class="fh-dialog-form">
+      @if (hasError) {
+        <div class="fh-alert fh-alert-danger" role="alert">{{ errorMessage }}</div>
+      }
+      <p class="dialog-text">You are reopening this issue because the repair did not resolve the problem.</p>
+      <div class="fh-field">
+        <label class="fh-label" for="issue-reopen-reason">Reason</label>
+        <textarea id="issue-reopen-reason" class="fh-input" rows="4" name="issue-reopen-reason" aria-describedby="issue-reopen-reason-help" [(ngModel)]="reopenReason"></textarea>
+        <div class="help" id="issue-reopen-reason-help">Explain why the issue is not resolved.</div>
       </div>
     </form>
   </c-modal-body>
-
   <c-modal-footer>
-    <button cButton
-      color="secondary"
-      [disabled]="isTransitioning"
-      (click)="dismissReopenModal()">
-      Cancel
-    </button>
-    <button cButton color="danger"
-      [disabled]="isTransitioning"
-      (click)="reopenIssue()">
-      Reopen issue
-    </button>
+    <button class="fh-btn" type="button" [disabled]="isTransitioning" (click)="dismissReopenModal()">Cancel</button>
+    <button class="fh-btn fh-btn-danger" type="button" [disabled]="isTransitioning" (click)="reopenIssue()">Reopen issue</button>
   </c-modal-footer>
 </c-modal>
-

@@ -1,5 +1,5 @@
 import { Component, OnInit, ChangeDetectionStrategy } from '@angular/core';
-import { DocumentRes, DocumentUploadPayload, IssueCommentRes, IssuePriority, IssueRes, IssueStatus, IssueTransitions } from '../../models';
+import { DocumentRes, DocumentUploadPayload, IssueCommentRes, IssuePriority, RepairCosts, IssueRes, IssueStatus, IssueTransitions } from '../../models';
 import { Title } from '@angular/platform-browser';
 import { ActivatedRoute } from '@angular/router';
 import { FileDownloadService, IssuesService, NotificationService } from '../../services';
@@ -12,6 +12,7 @@ import {
 import { HttpEventType } from '@angular/common/http';
 
 interface TransitionIssuePayload {
+  repairCosts?: RepairCosts;
   notes?: string;
   repairerName?: string;
   repairerPhoneNumber?: string;
@@ -67,6 +68,45 @@ export class IssueDetailsComponent implements OnInit {
 
   isDeleteModalVisible = false;
   documentToDelete?: DocumentRes;
+
+  isCostsModalVisible = false;
+  isSavingCosts = false;
+  costs: RepairCosts = {};
+
+  get invoiceDocument(): DocumentRes | undefined {
+    return this.documents.find(document => document.id === this.issue?.invoiceDocumentId);
+  }
+
+  showCostsModal() {
+    this.costs = {
+      estimatedCost: this.issue?.estimatedCost,
+      actualCost: this.issue?.actualCost,
+      costCurrency: this.issue?.costCurrency,
+      invoiceDocumentId: this.issue?.invoiceDocumentId
+    };
+    this.hasError = false;
+    this.isCostsModalVisible = true;
+  }
+
+  async saveCosts() {
+    this.isSavingCosts = true;
+    this.hasError = false;
+    try {
+      this.issue = await this.issueService.setRepairCosts(this.issueId!, {
+        ...this.costs,
+        costCurrency: this.costs.costCurrency?.trim() || null,
+        invoiceDocumentId: this.costs.invoiceDocumentId || null
+      });
+      this.applyIssuePermissions();
+      this.isCostsModalVisible = false;
+      this.notificationService.showSuccess('Repair costs updated');
+    } catch (e) {
+      this.hasError = true;
+      this.errorMessage = e as string;
+    } finally {
+      this.isSavingCosts = false;
+    }
+  }
 
   isPriorityModalVisible = false;
   isUpdatingPriority = false;
@@ -222,6 +262,9 @@ export class IssueDetailsComponent implements OnInit {
       const response = await this.issueService.deleteDocument(this.issueId!, document.id);
 
       this.documents = this.documents.filter(doc => doc.id !== document.id);
+      if (this.issue?.invoiceDocumentId === document.id) {
+        this.issue.invoiceDocumentId = null;
+      }
 
       this.notificationService.showSuccess(response.message);
     } catch (e) {
@@ -241,6 +284,14 @@ export class IssueDetailsComponent implements OnInit {
     this.hasError = false;
     this.errorMessage = undefined;
     this.transitionPayload = {};
+    if (this.issue?.status === IssueStatus.VALIDATED || this.issue?.status === IssueStatus.REPAIR_SCHEDULED) {
+      this.transitionPayload.repairCosts = {
+        estimatedCost: this.issue.estimatedCost,
+        actualCost: this.issue.actualCost,
+        costCurrency: this.issue.costCurrency,
+        invoiceDocumentId: this.issue.invoiceDocumentId
+      };
+    }
     this.isTransitionModalVisible = true;
   }
 
@@ -476,6 +527,14 @@ export class IssueDetailsComponent implements OnInit {
       delete payload.scheduledRepairEndTime;
     }
 
+    const costs = payload.repairCosts;
+    if (costs) {
+      costs.costCurrency = costs.costCurrency?.trim() || null;
+      costs.invoiceDocumentId = costs.invoiceDocumentId || null;
+      if (costs.estimatedCost == null && costs.actualCost == null && !costs.costCurrency && !costs.invoiceDocumentId) {
+        delete payload.repairCosts;
+      }
+    }
     return payload;
   }
 

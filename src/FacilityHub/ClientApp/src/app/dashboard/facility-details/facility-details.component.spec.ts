@@ -53,6 +53,21 @@ describe('FacilityDetailsComponent', () => {
     expect(component.issues.map(i => i.id)).toEqual([ 'i1' ]);
   });
 
+  it('totals actual repair costs by currency from visible issues', async () => {
+    vi.mocked(facilities.getOneIssues).mockResolvedValue([
+      anIssue({ actualCost: 100, costCurrency: 'NGN' }),
+      anIssue({ actualCost: 50, costCurrency: 'NGN' }),
+      anIssue({ actualCost: 10, costCurrency: 'GBP' }),
+      anIssue({ estimatedCost: 200, costCurrency: 'NGN' })
+    ]);
+    const component = await open();
+    expect(component.maintenanceSpend).toEqual([
+      { currency: 'NGN', total: 150 },
+      { currency: 'GBP', total: 10 }
+    ]);
+    expect(page()).toContain('150.00');
+  });
+
   it('stops loading when the facility cannot be found', async () => {
     vi.spyOn(facilities, 'getOne').mockRejectedValue('Not found');
     const fixture = TestBed.createComponent(FacilityDetailsComponent);

@@ -110,6 +110,26 @@
       </dl>
     </section>
 
+    <section class="fh-card">
+      <div class="fh-card-header">
+        <h2>Repair costs</h2>
+        @if (!isTenant) {
+          <button class="fh-btn" type="button" (click)="showCostsModal()">Edit costs</button>
+        }
+      </div>
+      <dl class="fh-detail-grid">
+        <div><dt>Estimated cost</dt><dd>{{ issue.estimatedCost != null ? (issue.costCurrency + ' ' + (issue.estimatedCost | number:'1.2-2')) : 'Not recorded' }}</dd></div>
+        <div><dt>Actual cost</dt><dd>{{ issue.actualCost != null ? (issue.costCurrency + ' ' + (issue.actualCost | number:'1.2-2')) : 'Not recorded' }}</dd></div>
+        <div><dt>Invoice or receipt</dt><dd>
+          @if (invoiceDocument; as document) {
+            <button class="fh-btn" type="button" (click)="downloadFile(document)">{{ document.fileName }}</button>
+          } @else {
+            Not linked
+          }
+        </dd></div>
+      </dl>
+    </section>
+
     @if (issue.repairer) {
       <section class="fh-card">
         <div class="fh-card-header">
@@ -353,6 +373,34 @@
           </div>
         </div>
       }
+      @if (transitionPayload.repairCosts; as repairCosts) {
+        <div class="fh-field-row">
+          <div class="fh-field">
+            @if (issue?.status === 'Validated') {
+              <label class="fh-label" for="transition-estimate">Estimated cost <span class="fh-optional">(optional)</span></label>
+              <input class="fh-input" id="transition-estimate" name="estimate" type="number" min="0" step="0.01" [(ngModel)]="repairCosts.estimatedCost"/>
+            } @else {
+              <label class="fh-label" for="transition-actual">Actual cost <span class="fh-optional">(optional)</span></label>
+              <input class="fh-input" id="transition-actual" name="actual" type="number" min="0" step="0.01" [(ngModel)]="repairCosts.actualCost"/>
+            }
+          </div>
+          <div class="fh-field">
+            <label class="fh-label" for="transition-currency">Currency code</label>
+            <input class="fh-input" id="transition-currency" name="currency" maxlength="3" placeholder="e.g. NGN" [(ngModel)]="repairCosts.costCurrency"/>
+          </div>
+        </div>
+        @if (issue?.status === 'RepairScheduled') {
+          <div class="fh-field">
+            <label class="fh-label" for="transition-invoice">Invoice or receipt <span class="fh-optional">(optional)</span></label>
+            <select class="fh-input" id="transition-invoice" name="invoice" [(ngModel)]="repairCosts.invoiceDocumentId">
+              <option [ngValue]="null">No document linked</option>
+              @for (document of documents; track document.id) {
+                <option [value]="document.id">{{ document.fileName }}</option>
+              }
+            </select>
+          </div>
+        }
+      }
       <div class="fh-field">
         <label class="fh-label" for="issue-transition-notes">Notes <span class="fh-optional">(optional)</span></label>
         <textarea id="issue-transition-notes" class="fh-input" rows="4" name="issue-notes" aria-describedby="issue-transition-notes-help" [(ngModel)]="transitionPayload.notes"></textarea>
@@ -460,5 +508,41 @@
   <c-modal-footer>
     <button class="fh-btn" type="button" [disabled]="isTransitioning" (click)="dismissReopenModal()">Cancel</button>
     <button class="fh-btn fh-btn-danger" type="button" [disabled]="isTransitioning" (click)="reopenIssue()">Reopen issue</button>
+  </c-modal-footer>
+</c-modal>
+
+<c-modal backdrop="static" [(visible)]="isCostsModalVisible">
+  <c-modal-header><h2 cModalTitle>Edit repair costs</h2></c-modal-header>
+  <c-modal-body>
+    <form class="fh-dialog-form">
+      @if (hasError) {
+        <div class="fh-alert fh-alert-danger" role="alert">{{ errorMessage }}</div>
+      }
+      <div class="fh-field">
+        <label class="fh-label" for="repair-estimate">Estimated cost</label>
+        <input class="fh-input" id="repair-estimate" name="estimate" type="number" min="0" step="0.01" [(ngModel)]="costs.estimatedCost"/>
+      </div>
+      <div class="fh-field">
+        <label class="fh-label" for="repair-actual">Actual cost</label>
+        <input class="fh-input" id="repair-actual" name="actual" type="number" min="0" step="0.01" [(ngModel)]="costs.actualCost"/>
+      </div>
+      <div class="fh-field">
+        <label class="fh-label" for="repair-currency">Currency code</label>
+        <input class="fh-input" id="repair-currency" name="currency" maxlength="3" placeholder="e.g. NGN" [(ngModel)]="costs.costCurrency"/>
+      </div>
+      <div class="fh-field">
+        <label class="fh-label" for="repair-invoice">Invoice or receipt <span class="fh-optional">(optional)</span></label>
+        <select class="fh-input" id="repair-invoice" name="invoice" [(ngModel)]="costs.invoiceDocumentId">
+          <option [ngValue]="null">No document linked</option>
+          @for (document of documents; track document.id) {
+            <option [value]="document.id">{{ document.fileName }}</option>
+          }
+        </select>
+      </div>
+    </form>
+  </c-modal-body>
+  <c-modal-footer>
+    <button class="fh-btn" type="button" [disabled]="isSavingCosts" (click)="isCostsModalVisible = false">Cancel</button>
+    <button class="fh-btn fh-btn-primary" type="button" [disabled]="isSavingCosts" (click)="saveCosts()">Save costs</button>
   </c-modal-footer>
 </c-modal>

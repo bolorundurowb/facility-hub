@@ -99,6 +99,16 @@ export class FacilityDetailsComponent implements OnInit {
   documents: Array<DocumentRes> = [];
   issues: Array<IssueRes> = [];
 
+  get maintenanceSpend(): { currency: string; total: number }[] {
+    const totals = new Map<string, number>();
+    for (const issue of this.issues) {
+      if (issue.actualCost != null && issue.costCurrency) {
+        totals.set(issue.costCurrency, (totals.get(issue.costCurrency) ?? 0) + issue.actualCost);
+      }
+    }
+    return Array.from(totals, ([currency, total]) => ({ currency, total }));
+  }
+
   hasError = false;
   errorMessage?: string;
 

@@ -43,6 +43,14 @@ public class IssueRes
 
     public TimeOnly? ScheduledRepairEndTime { get; set; }
 
+    public decimal? EstimatedCost { get; set; }
+
+    public decimal? ActualCost { get; set; }
+
+    public string? CostCurrency { get; set; }
+
+    public Guid? InvoiceDocumentId { get; set; }
+
     public bool CanClose { get; set; }
 
     public bool CanManage { get; set; }

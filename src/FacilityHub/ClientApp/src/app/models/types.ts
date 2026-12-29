@@ -55,7 +55,14 @@ export interface LocationRes {
   latitude: number
 }
 
-export interface IssueRes {
+export interface RepairCosts {
+  estimatedCost?: number | null;
+  actualCost?: number | null;
+  costCurrency?: string | null;
+  invoiceDocumentId?: string | null;
+}
+
+export interface IssueRes extends RepairCosts {
   id: string;
   code: string;
   facilityId?: string;

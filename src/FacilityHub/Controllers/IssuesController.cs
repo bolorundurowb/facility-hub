@@ -204,6 +204,27 @@ public class IssuesController(
         return Created(Mapper.Map<IssueCommentRes>(comment));
     }
 
+    [HttpPatch("{issueId:guid}/repair-costs")]
+    [ProducesResponseType(typeof(IssueRes), 200)]
+    public async Task<IActionResult> SetRepairCosts(Guid issueId, [FromBody] RepairCostsReq req)
+    {
+        var userId = User.GetCallerId();
+        var issue = await issueService.FindById(userId, issueId);
+
+        if (issue == null)
+            return NotFound("Issue not found");
+
+        if (!await facilityService.IsOwnerOrManager(userId, issue.Facility.Id))
+            return Forbidden("You cannot manage this issue");
+
+        if (req.InvoiceDocumentId is { } documentId &&
+            await issueService.FindDocument(userId, issueId, documentId) == null)
+            return NotFound("Invoice document not found on this issue");
+
+        await issueService.SetRepairCosts(issue, req);
+        return Ok(await ToIssueRes(issue, userId, await userService.FindById(userId)));
+    }
+
     [HttpPatch("{issueId:guid}/priority")]
     [ProducesResponseType(typeof(IssueRes), 200)]
     [ProducesResponseType(typeof(GenericRes), 403)]
@@ -280,8 +301,12 @@ public class IssuesController(
         if (!issue.CanScheduleRepair())
             return BadRequest("Issue cannot be scheduled for repair");
 
+        if (req.RepairCosts?.InvoiceDocumentId is { } documentId &&
+            await issueService.FindDocument(userId, issueId, documentId) == null)
+            return NotFound("Invoice document not found on this issue");
+
         await issueService.ScheduleRepair(issue, user, req.Notes, req.RepairerName, req.RepairerPhoneNumber,
-            req.ScheduledRepairDate, req.ScheduledRepairStartTime, req.ScheduledRepairEndTime);
+            req.ScheduledRepairDate, req.ScheduledRepairStartTime, req.ScheduledRepairEndTime, req.RepairCosts);
 
         return Ok(await ToIssueRes(issue, userId, user));
     }
@@ -318,7 +343,7 @@ public class IssuesController(
     [ProducesResponseType(typeof(IssueRes), 200)]
     [ProducesResponseType(typeof(GenericRes), 400)]
     [ProducesResponseType(typeof(GenericRes), 404)]
-    public async Task<IActionResult> MarkAsRepaired(Guid issueId, [FromBody] IssueStatusChangeReq req)
+    public async Task<IActionResult> MarkAsRepaired(Guid issueId, [FromBody] CompleteRepairReq req)
     {
         var userId = User.GetCallerId();
         var user = await userService.FindById(userId);
@@ -337,7 +362,11 @@ public class IssuesController(
         if (!issue.CanMarkAsRepaired())
             return BadRequest("Issue cannot be marked as repaired");
 
-        await issueService.MarkAsRepaired(issue, user, req.Notes);
+        if (req.RepairCosts?.InvoiceDocumentId is { } documentId &&
+            await issueService.FindDocument(userId, issueId, documentId) == null)
+            return NotFound("Invoice document not found on this issue");
+
+        await issueService.MarkAsRepaired(issue, user, req.Notes, req.RepairCosts);
 
         return Ok(await ToIssueRes(issue, userId, user));
     }

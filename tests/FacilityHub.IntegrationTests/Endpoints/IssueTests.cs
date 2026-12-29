@@ -8,6 +8,58 @@ namespace FacilityHub.IntegrationTests.Endpoints;
 public class IssueTests(ApiFixture api) : IntegrationTest(api)
 {
     [Fact]
+    public async Task CostsCanBeRecordedDuringSchedulingAndCompletion()
+    {
+        var scenario = await CreateScenarioAsync();
+        var path = $"/api/issues/{await ReportIssueAsync(scenario.Tenant, scenario.FacilityId)}";
+        await scenario.Owner.PatchAsync($"{path}/validate", new { }).StatusAsync(200);
+        var scheduled = await scenario.Owner.PatchAsync($"{path}/schedule-repair", new
+        {
+            repairCosts = new { estimatedCost = 100m, costCurrency = "NGN" }
+        }).JsonAsync(200);
+        scheduled.GetProperty("estimatedCost").GetDecimal().Must().Be(100m);
+        var invoice = await scenario.Manager.UploadAsync($"{path}/documents", "invoice.pdf", "Other").JsonAsync(201);
+        var completed = await scenario.Manager.PatchAsync($"{path}/mark-as-repaired", new
+        {
+            repairCosts = new { estimatedCost = 100m, actualCost = 120m, costCurrency = "NGN", invoiceDocumentId = invoice.Id() }
+        }).JsonAsync(200);
+        completed.GetProperty("actualCost").GetDecimal().Must().Be(120m);
+        completed.GetProperty("invoiceDocumentId").GetGuid().Must().Be(invoice.Id());
+        var stored = await scenario.Owner.GetAsync(path).JsonAsync(200);
+        stored.GetProperty("invoiceDocumentId").GetGuid().Must().Be(invoice.Id());
+
+        await scenario.Manager.DeleteAsync($"{path}/documents/{invoice.Id()}").StatusAsync(200);
+        stored = await scenario.Owner.GetAsync(path).JsonAsync(200);
+        stored.GetProperty("invoiceDocumentId").ValueKind.Must().Be(JsonValueKind.Null);
+        await scenario.Manager.PatchAsync($"{path}/repair-costs", new
+        {
+            actualCost = 120m, costCurrency = "NGN", invoiceDocumentId = Guid.NewGuid()
+        }).StatusAsync(404);
+    }
+
+    [Fact]
+    public async Task RepairCostsAreValidatedAndRestrictedToOwnersAndManagers()
+    {
+        var scenario = await CreateScenarioAsync();
+        var path = $"/api/issues/{await ReportIssueAsync(scenario.Tenant, scenario.FacilityId)}";
+        var costs = new { estimatedCost = 125.50m, actualCost = 100m, costCurrency = "ngn" };
+
+        await scenario.Tenant.PatchAsync($"{path}/repair-costs", costs).StatusAsync(403);
+        await scenario.Stranger.PatchAsync($"{path}/repair-costs", costs).StatusAsync(404);
+        await scenario.Owner.PatchAsync($"{path}/repair-costs",
+            new { actualCost = -1m, costCurrency = "NGN" }).StatusAsync(412);
+        await scenario.Manager.PatchAsync($"{path}/repair-costs", costs).StatusAsync(200);
+
+        var issue = await scenario.Owner.GetAsync(path).JsonAsync(200);
+        issue.GetProperty("estimatedCost").GetDecimal().Must().Be(125.50m);
+        issue.GetProperty("actualCost").GetDecimal().Must().Be(100m);
+        issue.Text("costCurrency").Must().Be("NGN");
+
+        var issues = await scenario.Tenant.GetAsync($"/api/facilities/{scenario.FacilityId}/issues").JsonAsync(200);
+        issues.EnumerateArray().Single().GetProperty("actualCost").GetDecimal().Must().Be(100m);
+    }
+
+    [Fact]
     public async Task IssueGoesFromReportToClosure()
     {
         var scenario = await CreateScenarioAsync();

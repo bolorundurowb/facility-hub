@@ -2,7 +2,7 @@ import { Inject, Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { asPromise, toHttpParams } from '../utils';
 import { Observable } from 'rxjs';
-import { IssueListQuery, IssueRes, IssueTransitions, PagedRes } from '../models';
+import { IssueListQuery, RepairCosts, IssueRes, IssueTransitions, PagedRes } from '../models';
 
 @Injectable({
   providedIn: 'root'
@@ -71,6 +71,10 @@ export class IssuesService {
 
   transition(issueId: string, nextStatus: IssueTransitions, payload: any): Promise<any> {
     return asPromise(this.http.patch(`${this.apiBaseUrl}/${issueId}/${nextStatus}`, payload));
+  }
+
+  setRepairCosts(issueId: string, costs: RepairCosts): Promise<IssueRes> {
+    return asPromise(this.http.patch<IssueRes>(`${this.apiBaseUrl}/${issueId}/repair-costs`, costs));
   }
 
   updatePriority(issueId: string, priority: string): Promise<any> {

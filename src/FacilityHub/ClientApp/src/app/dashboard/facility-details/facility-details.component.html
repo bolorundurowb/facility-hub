@@ -202,6 +202,43 @@
       </section>
     }
 
+    @if (facility.isOwner || facility.isManager) {
+      <section class="fh-card">
+        <div class="fh-card-header">
+          <h2>Invitations</h2>
+        </div>
+        @if (isLoadingInvitations) {
+          <div class="fh-state" role="status">Loading invitations…</div>
+        } @else if (invitationError) {
+          <div class="fh-alert fh-alert-danger" role="alert">{{ invitationError }}</div>
+          <button class="fh-btn" type="button" (click)="loadInvitations()">Try again</button>
+        } @else if (!invitations.length) {
+          <p class="people-empty">No invitations have been sent.</p>
+        } @else {
+          @for (invitation of invitations; track invitation.id) {
+            <div class="fh-list-item person">
+              <div class="person-text">
+                <div class="person-name">{{ invitation.emailAddress }}</div>
+                <div>{{ invitationRole(invitation) }} · {{ invitation.status }}</div>
+                <div class="muted">Invited by {{ invitation.invitedBy }}</div>
+                <div class="muted">Expires {{ invitation.expiresAt | date:'medium' }}</div>
+              </div>
+              @if (invitation.status === 'Pending') {
+                <div class="person-actions">
+                  @if (canAdminister) {
+                    <button class="fh-btn" type="button" [disabled]="isManagingInvitation"
+                            (click)="manageInvitation(invitation, 'resend')">Resend</button>
+                  }
+                  <button class="fh-btn fh-btn-text danger-text" type="button" [disabled]="isManagingInvitation"
+                          (click)="invitationToRevoke = invitation">Revoke</button>
+                </div>
+              }
+            </div>
+          }
+        }
+      </section>
+    }
+
     <section class="fh-card">
       <div class="fh-card-header">
         <h2>Issues</h2>
@@ -614,5 +651,19 @@
   <c-modal-footer>
     <button class="fh-btn" type="button" [disabled]="isFilingReport" (click)="dismissNewIssueModal()">Cancel</button>
     <button class="fh-btn fh-btn-primary" type="button" [disabled]="isFilingReport" (click)="reportIssue()">File report</button>
+  </c-modal-footer>
+</c-modal>
+
+<c-modal backdrop="static" [visible]="!!invitationToRevoke">
+  <c-modal-header>
+    <h2 cModalTitle>Revoke invitation</h2>
+  </c-modal-header>
+  <c-modal-body>
+    The invitation sent to {{ invitationToRevoke?.emailAddress }} will no longer work.
+  </c-modal-body>
+  <c-modal-footer>
+    <button class="fh-btn" type="button" [disabled]="isManagingInvitation" (click)="invitationToRevoke = undefined">Cancel</button>
+    <button class="fh-btn fh-btn-danger" type="button" [disabled]="isManagingInvitation"
+            (click)="manageInvitation(invitationToRevoke!, 'revoke')">Revoke invitation</button>
   </c-modal-footer>
 </c-modal>

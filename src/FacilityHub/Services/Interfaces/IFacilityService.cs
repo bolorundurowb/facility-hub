@@ -36,6 +36,10 @@ public interface IFacilityService
         IUploadResult details);
 
     Task<FacilityInvitation?> FindInvitationById(Guid invitationId);
+    Task<List<FacilityInvitation>> GetInvitations(Guid userId, Guid facilityId);
+    Task<FacilityInvitation?> FindManagedInvitation(Guid userId, Guid facilityId, Guid invitationId);
+    Task ResendInvitation(FacilityInvitation invitation);
+    Task RevokeInvitation(FacilityInvitation invitation);
 
     Task<(Tenant Tenant, FacilityInvitation? Invitation)> SetTenant(Facility facility, User inviter, User? user,
         string name, string emailAddress, string? phoneNumber, DateOnly startsAt, DateOnly endsAt, DateOnly paidAt);

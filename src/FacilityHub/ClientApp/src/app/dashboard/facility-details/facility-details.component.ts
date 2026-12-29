@@ -25,6 +25,7 @@ import {
   RenewTenancyPayload, RentDuePattern, RentPaymentPayload, SetRentPayload, TenancyPeriodRes, TenantRes
 } from '../../models';
 import { HttpEventType } from '@angular/common/http';
+import { FacilityInvitation } from '../../services/invitations.service';
 
 interface FacilityPersonDto {
   id: string;
@@ -98,6 +99,11 @@ export class FacilityDetailsComponent implements OnInit {
   facility?: FacilityDetailsDto;
   documents: Array<DocumentRes> = [];
   issues: Array<IssueRes> = [];
+  invitations: FacilityInvitation[] = [];
+  invitationError?: string;
+  isLoadingInvitations = false;
+  isManagingInvitation = false;
+  invitationToRevoke?: FacilityInvitation;
 
   hasError = false;
   errorMessage?: string;
@@ -163,11 +169,46 @@ export class FacilityDetailsComponent implements OnInit {
       this.issues = await this.facilityService.getOneIssues(facilityId);
 
       this.facilityId = facilityId;
+      await this.loadInvitations();
     } catch (e: any) {
       this.facility = undefined;
       this.loadError = typeof e === 'string' ? e : 'The facility could not be loaded.';
     } finally {
       this.isLoading = false;
+    }
+  }
+
+  async loadInvitations() {
+    this.invitations = [];
+    this.invitationError = undefined;
+    if (!this.facility?.isOwner && !this.facility?.isManager) {
+      return;
+    }
+    this.isLoadingInvitations = true;
+    try {
+      this.invitations = await this.invitationService.list(this.facilityId!);
+    } catch (e) {
+      this.invitationError = typeof e === 'string' ? e : 'Invitations could not be loaded.';
+    } finally {
+      this.isLoadingInvitations = false;
+    }
+  }
+
+  invitationRole(invitation: FacilityInvitation) {
+    return { FacilityOwner: 'Owner', FacilityManager: 'Manager', FacilityTenant: 'Tenant' }[invitation.type];
+  }
+
+  async manageInvitation(invitation: FacilityInvitation, action: 'resend' | 'revoke') {
+    this.isManagingInvitation = true;
+    try {
+      await this.invitationService[action](this.facilityId!, invitation.id);
+      this.notificationService.showSuccess(action === 'resend' ? 'Invitation resent' : 'Invitation revoked');
+    } catch (e) {
+      this.notificationService.showError(e as string);
+    } finally {
+      this.invitationToRevoke = undefined;
+      await this.loadInvitations();
+      this.isManagingInvitation = false;
     }
   }
 
@@ -513,6 +554,7 @@ export class FacilityDetailsComponent implements OnInit {
       }
       this.isTenancyModalVisible = false;
       this.notificationService.showSuccess('Tenancy updated successfully');
+      await this.loadInvitations();
     } catch (e) {
       this.errorMessage = e as string;
       this.hasError = true;
@@ -548,6 +590,7 @@ export class FacilityDetailsComponent implements OnInit {
 
       this.dismissNewTenantModal();
       this.notificationService.showSuccess('Tenant successfully registered');
+      await this.loadInvitations();
     } catch (e) {
       this.errorMessage = e as string;
       this.hasError = true;

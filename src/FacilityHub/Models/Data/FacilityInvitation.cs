@@ -12,6 +12,7 @@ public class FacilityInvitation : Entity
     public Guid ClaimToken { get; private set; }
 
     public bool IsClaimed { get; private set; }
+    public bool IsRevoked { get; private set; }
 
     [StringLength(256)]
     public string EmailAddress { get; private set; }
@@ -41,16 +42,32 @@ public class FacilityInvitation : Entity
 
     public void GenerateClaimDetails()
     {
-        if (IsClaimed)
+        if (IsClaimed || IsRevoked)
             throw new InvalidOperationException();
 
         ClaimToken = Guid.NewGuid();
         ExpiresAt = DateTimeOffset.UtcNow.AddDays(7);
     }
 
-    public bool IsExpired() => ExpiresAt < DateTimeOffset.UtcNow;
+    public bool IsExpired() => ExpiresAt <= DateTimeOffset.UtcNow;
+
+    public bool IsPending() => !IsClaimed && !IsRevoked && !IsExpired();
+
+    public void Revoke()
+    {
+        if (!IsPending())
+            throw new InvalidOperationException();
+
+        IsRevoked = true;
+    }
 
     public void Expire() => ExpiresAt = DateTimeOffset.UtcNow.AddMinutes(-1);
 
-    public void Claim() => IsClaimed = true;
+    public void Claim()
+    {
+        if (IsRevoked)
+            throw new InvalidOperationException();
+
+        IsClaimed = true;
+    }
 }

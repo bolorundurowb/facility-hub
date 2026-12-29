@@ -240,6 +240,17 @@
     }
 
     <section class="fh-card">
+      <div class="fh-card-header"><h2>Maintenance spend</h2></div>
+      <dl class="fh-detail-grid">
+        @for (spend of maintenanceSpend; track spend.currency) {
+          <div><dt>{{ spend.currency }}</dt><dd>{{ spend.total | number:'1.2-2' }}</dd></div>
+        } @empty {
+          <div><dt>Actual repair costs</dt><dd>No costs recorded</dd></div>
+        }
+      </dl>
+    </section>
+
+    <section class="fh-card">
       <div class="fh-card-header">
         <h2>Issues</h2>
         <button class="fh-btn fh-btn-primary" type="button" (click)="showNewIssueModal()">

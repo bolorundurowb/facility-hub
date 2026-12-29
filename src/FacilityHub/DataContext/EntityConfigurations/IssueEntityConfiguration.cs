@@ -25,6 +25,13 @@ public class IssueEntityConfiguration : BaseEntityConfiguration<Issue>
             .HasDefaultValue(IssueCategory.Other)
             .HasSentinel((IssueCategory)(-1));
 
+        builder.Property(x => x.EstimatedCost).HasPrecision(18, 2);
+        builder.Property(x => x.ActualCost).HasPrecision(18, 2);
+        builder.Property(x => x.CostCurrency).HasMaxLength(3);
+        builder.HasOne<Document>().WithMany()
+            .HasForeignKey(x => x.InvoiceDocumentId)
+            .OnDelete(DeleteBehavior.SetNull);
+
         base.Configure(builder);
     }
 }

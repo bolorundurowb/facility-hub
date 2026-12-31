@@ -1,4 +1,4 @@
-﻿using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations;
 using FacilityHub.Enums;
 using shortid;
 
@@ -10,6 +10,9 @@ public class Issue : Entity
         GenOptions = new(useNumbers: true, useSpecialCharacters: false, length: 8);
 
     public Facility Facility { get; private set; }
+    public Guid? MaintenanceScheduleId { get; private set; }
+    public MaintenanceSchedule? MaintenanceSchedule { get; private set; }
+    public DateOnly? MaintenanceDueDate { get; private set; }
 
     [StringLength(8)]
     public string Code { get; private set; }
@@ -63,7 +66,7 @@ public class Issue : Entity
     private Issue() { }
 #pragma warning restore CS8618
 
-    public Issue(Facility facility, User filer, DateTimeOffset occurredAt, string description, string location,
+    public Issue(Facility facility, User? filer, DateTimeOffset occurredAt, string description, string location,
         string? remedialAction, IssuePriority priority, IssueCategory category)
     {
         Facility = facility;
@@ -83,6 +86,17 @@ public class Issue : Entity
         Code = ShortId.Generate(GenOptions);
         Log = [new(null, Status, null)];
     }
+
+    public static Issue ForMaintenance(MaintenanceSchedule schedule) =>
+        new(schedule.Facility, null,
+            new DateTimeOffset(schedule.NextDueDate.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero),
+            schedule.TaskName, schedule.Facility.Name, null, schedule.Priority, schedule.Category)
+        {
+            FiledBy = null,
+            MaintenanceSchedule = schedule,
+            MaintenanceScheduleId = schedule.Id,
+            MaintenanceDueDate = schedule.NextDueDate
+        };
 
     public void AddDocument(Document document) => Documents.Add(document);
 
@@ -142,6 +156,7 @@ public class Issue : Entity
             throw new InvalidOperationException("Only freshly filed issues can be marked as duplicate");
 
         TransitionToStatus(manager, IssueStatus.Duplicate, notes);
+        AdvanceMaintenance();
     }
 
     public bool CanMarkAsRepaired() => Status is IssueStatus.RepairScheduled;
@@ -152,11 +167,20 @@ public class Issue : Entity
     public bool CanClose(User user) =>
         Status is IssueStatus.Repaired
         && (user.Id == FiledBy?.User?.Id
-            // A vacant facility has no tenant to confirm the repair, so an owner or manager may close it.
+            // A vacant facility or planned maintenance issue has no reporting tenant to confirm the repair.
             || (FiledBy is null && IsOwnerOrManager(user)));
 
-    public void Close(User user) =>
+    public void Close(User user)
+    {
         TransitionToStatus(user, IssueStatus.Closed, null);
+        AdvanceMaintenance();
+    }
+
+    private void AdvanceMaintenance()
+    {
+        if (MaintenanceDueDate is { } due)
+            MaintenanceSchedule?.Advance(due);
+    }
 
     public bool CanReopen(User tenantUser) => Status is IssueStatus.Repaired && tenantUser.Id == FiledBy?.User?.Id;
 

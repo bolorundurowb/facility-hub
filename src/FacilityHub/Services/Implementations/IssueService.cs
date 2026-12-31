@@ -79,6 +79,7 @@ public class IssueService(
     {
         var managedFacilityIds = await GetManagedFacilityIds(userId);
         return await dbContext.Issues
+            .Include(x => x.MaintenanceSchedule)
             .Include(x => x.Facility)
             .ThenInclude(x => x.Owners)
             .Include(x => x.Facility)

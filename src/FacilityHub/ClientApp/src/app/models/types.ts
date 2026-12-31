@@ -63,6 +63,8 @@ export interface RepairCosts {
 }
 
 export interface IssueRes extends RepairCosts {
+  maintenanceScheduleId?: string;
+  maintenanceDueDate?: string;
   id: string;
   code: string;
   facilityId?: string;
@@ -174,4 +176,18 @@ export enum IssueCategory {
   STRUCTURAL = 'Structural',
   APPLIANCES = 'Appliances',
   OTHER = 'Other',
+}
+
+export interface MaintenanceSchedulePayload {
+  taskName: string;
+  category: IssueCategory;
+  priority: IssuePriority;
+  intervalMonths: number;
+  startDate: string;
+}
+
+export interface MaintenanceSchedule extends MaintenanceSchedulePayload {
+  id: string;
+  nextDueDate: string;
+  isPaused: boolean;
 }

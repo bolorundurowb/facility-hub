@@ -1,4 +1,4 @@
-﻿using FacilityHub.DataContext.Converters;
+using FacilityHub.DataContext.Converters;
 using FacilityHub.DataContext.EntityConfigurations;
 using FacilityHub.Models.Data;
 using Microsoft.EntityFrameworkCore;
@@ -20,6 +20,8 @@ public class FacilityHubDbContext(DbContextOptions<FacilityHubDbContext> options
     public DbSet<IssueComment> IssueComments => Set<IssueComment>();
     public DbSet<LeaseExpiryReminder> LeaseExpiryReminders => Set<LeaseExpiryReminder>();
 
+    public DbSet<MaintenanceSchedule> MaintenanceSchedules => Set<MaintenanceSchedule>();
+
     public DbSet<Tenant> Tenants => Set<Tenant>();
 
     public DbSet<User> Users => Set<User>();
@@ -37,6 +39,9 @@ public class FacilityHubDbContext(DbContextOptions<FacilityHubDbContext> options
         modelBuilder.ApplyConfiguration(new LeaseExpiryReminderEntityConfiguration());
         modelBuilder.ApplyConfiguration(new TenantEntityConfiguration());
         modelBuilder.ApplyConfiguration(new UserEntityConfiguration());
+
+        modelBuilder.Entity<MaintenanceSchedule>().Property(x => x.Id).HasDefaultValueSql("uuid_generate_v4()");
+        modelBuilder.Entity<Issue>().HasIndex(x => new { x.MaintenanceScheduleId, x.MaintenanceDueDate }).IsUnique();
 
         base.OnModelCreating(modelBuilder);
     }

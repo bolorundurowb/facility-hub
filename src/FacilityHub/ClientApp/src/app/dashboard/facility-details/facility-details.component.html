@@ -250,6 +250,95 @@
       </dl>
     </section>
 
+    @if (canAdminister) {
+      <section class="fh-card">
+        <div class="fh-card-header">
+          <h2>Maintenance schedules</h2>
+          <button class="fh-btn fh-btn-primary" type="button" (click)="showScheduleForm = !showScheduleForm">
+            {{ showScheduleForm ? 'Cancel' : 'Add schedule' }}
+          </button>
+        </div>
+        @if (showScheduleForm) {
+          <form class="fh-card-body fh-dialog-form" #scheduleForm="ngForm" (ngSubmit)="createSchedule()">
+            <div class="fh-field">
+              <label class="fh-label" for="maintenance-name">Task name</label>
+              <input class="fh-input" id="maintenance-name" name="taskName" [(ngModel)]="schedulePayload.taskName" required maxlength="256">
+            </div>
+            <div class="fh-field-row">
+              <div class="fh-field">
+                <label class="fh-label" for="maintenance-category">Category</label>
+                <select class="fh-input" id="maintenance-category" name="category" [(ngModel)]="schedulePayload.category">
+                  @for (category of issueCategories; track category) {
+                    <option [ngValue]="category">{{ mapIssueCategoryToText(category) }}</option>
+                  }
+                </select>
+              </div>
+              <div class="fh-field">
+                <label class="fh-label" for="maintenance-priority">Priority</label>
+                <select class="fh-input" id="maintenance-priority" name="priority" [(ngModel)]="schedulePayload.priority">
+                  @for (priority of issuePriorities; track priority) {
+                    <option [ngValue]="priority">{{ priority }}</option>
+                  }
+                </select>
+              </div>
+            </div>
+            <div class="fh-field-row">
+              <div class="fh-field">
+                <label class="fh-label" for="maintenance-frequency">Frequency</label>
+                <select class="fh-input" id="maintenance-frequency" name="frequency" [(ngModel)]="scheduleFrequency">
+                  <option [ngValue]="1">Monthly</option>
+                  <option [ngValue]="3">Quarterly</option>
+                  <option [ngValue]="12">Annually</option>
+                  <option [ngValue]="0">Custom interval</option>
+                </select>
+              </div>
+              @if (!scheduleFrequency) {
+                <div class="fh-field">
+                  <label class="fh-label" for="maintenance-interval">Interval (months)</label>
+                  <input class="fh-input" type="number" id="maintenance-interval" name="intervalMonths"
+                    [(ngModel)]="schedulePayload.intervalMonths" required min="1" max="120" step="1">
+                </div>
+              }
+              <div class="fh-field">
+                <label class="fh-label" for="maintenance-start">Start date</label>
+                <input class="fh-input" type="date" id="maintenance-start" name="startDate" [(ngModel)]="schedulePayload.startDate" required>
+              </div>
+            </div>
+            <button class="fh-btn fh-btn-primary" type="submit" [disabled]="scheduleForm.invalid || isManagingSchedule">Create schedule</button>
+          </form>
+        }
+        @if (scheduleError) {
+          <div class="fh-card-body" role="alert">
+            {{ scheduleError }}
+            <button class="fh-btn" type="button" (click)="loadSchedules()">Try again</button>
+          </div>
+        } @else {
+          @for (schedule of schedules; track schedule.id) {
+            <div class="fh-list-item">
+              <strong>{{ schedule.taskName }}</strong>
+              <span class="muted">{{ mapIssueCategoryToText(schedule.category) }} · {{ schedule.priority }} priority · Every {{ schedule.intervalMonths }} month(s)</span>
+              <span>Next due {{ schedule.nextDueDate | fhDate }} · {{ schedule.isPaused ? 'Paused' : 'Active' }}</span>
+              <div class="tenancy-actions">
+                <button class="fh-btn" type="button" (click)="manageSchedule(schedule, 'pause')" [disabled]="isManagingSchedule">
+                  {{ schedule.isPaused ? 'Resume' : 'Pause' }}
+                </button>
+                <button class="fh-btn fh-btn-text danger-text" type="button" (click)="scheduleToDelete = schedule" [disabled]="isManagingSchedule">Delete</button>
+              </div>
+              @if (scheduleToDelete?.id === schedule.id) {
+                <div class="fh-alert fh-alert-warning" role="alert">Delete this schedule? Existing issues will be kept.</div>
+                <div class="tenancy-actions">
+                  <button class="fh-btn" type="button" (click)="scheduleToDelete = undefined" [disabled]="isManagingSchedule">Cancel</button>
+                  <button class="fh-btn fh-btn-danger" type="button" (click)="manageSchedule(schedule, 'delete')" [disabled]="isManagingSchedule">Delete schedule</button>
+                </div>
+              }
+            </div>
+          } @empty {
+            <div class="fh-state"><p>No maintenance schedules yet.</p></div>
+          }
+        }
+      </section>
+    }
+
     <section class="fh-card">
       <div class="fh-card-header">
         <h2>Issues</h2>
@@ -283,6 +372,7 @@
                     <a class="fh-code-link" [routerLink]="['/dashboard/issues', issue.id]">{{ issue.code }}</a>
                   </th>
                   <td>
+                    @if (issue.maintenanceScheduleId) { <div class="muted text-small">Planned maintenance</div> }
                     {{ issue.description | truncate: 75 : { trailingString: '...' } }}
                     <div class="muted text-small">{{ mapIssueCategoryToText(issue.category) }} · {{ issue.priority }} priority</div>
                   </td>
@@ -305,6 +395,7 @@
                 <span class="status-badge" [ngClass]="getIssueBadgeClass(issue.status)">{{ mapIssueStatusToText(issue.status) }}</span>
               </span>
               <span>{{ issue.description }}</span>
+              @if (issue.maintenanceScheduleId) { <span class="muted text-small">Planned maintenance</span> }
               <span class="muted text-small">{{ issue.location }} · {{ mapIssueCategoryToText(issue.category) }} · {{ issue.priority }} priority</span>
               <span class="muted text-small">Occurred {{ issue.occurredAt | fhDate: true }}</span>
             </a>

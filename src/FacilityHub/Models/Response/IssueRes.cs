@@ -1,4 +1,4 @@
-﻿using FacilityHub.Enums;
+using FacilityHub.Enums;
 using FacilityHub.Models.Data;
 
 namespace FacilityHub.Models.Response;
@@ -6,6 +6,9 @@ namespace FacilityHub.Models.Response;
 public class IssueRes
 {
     public Guid Id { get; set; }
+
+    public Guid? MaintenanceScheduleId { get; set; }
+    public DateOnly? MaintenanceDueDate { get; set; }
 
     public Guid? FacilityId { get; set; }
 

@@ -1,4 +1,4 @@
-﻿import { TestBed } from '@angular/core/testing';
+import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import * as Leaflet from 'leaflet';
@@ -7,6 +7,7 @@ import { HttpResponse } from '@angular/common/http';
 import { Subject } from 'rxjs';
 import { FacilitiesService, FileDownloadService, InvitationsService, IssuesService, NotificationService } from '../../services';
 import { provideTestHttp } from '../../../testing/providers';
+import { IssueCategory, IssuePriority } from '../../models';
 import { aDocument, anIssue } from '../../../testing/data';
 import { buttonTexts } from '../../../testing/dom';
 
@@ -30,6 +31,7 @@ describe('FacilityDetailsComponent', () => {
     TestBed.configureTestingModule({ providers: provideTestHttp() });
     facilities = TestBed.inject(FacilitiesService);
     vi.spyOn(TestBed.inject(InvitationsService), 'list').mockResolvedValue([]);
+    vi.spyOn(facilities, 'getMaintenanceSchedules').mockResolvedValue([]);
     vi.spyOn(facilities, 'getOneDocuments').mockResolvedValue([ aDocument('d1'), aDocument('d2') ]);
     vi.spyOn(facilities, 'getOneIssues').mockResolvedValue([ anIssue({ id: 'i1' }) ]);
   });
@@ -52,6 +54,47 @@ describe('FacilityDetailsComponent', () => {
     expect(page()).toContain('Block A');
     expect(component.documents.map(d => d.id)).toEqual([ 'd1', 'd2' ]);
     expect(component.issues.map(i => i.id)).toEqual([ 'i1' ]);
+  });
+
+  it('lists planned maintenance and lets a manager create, pause and delete a schedule', async () => {
+    const payload = {
+      taskName: 'Inspect boiler', category: IssueCategory.HEATING_AND_COOLING,
+      priority: IssuePriority.HIGH, intervalMonths: 3, startDate: '2035-01-31'
+    };
+    const schedule = { ...payload, id: 's1', nextDueDate: payload.startDate, isPaused: false };
+    vi.mocked(facilities.getMaintenanceSchedules).mockResolvedValue([schedule]);
+    vi.mocked(facilities.getOneIssues).mockResolvedValue([anIssue({ maintenanceScheduleId: schedule.id })]);
+    vi.spyOn(facilities, 'createMaintenanceSchedule').mockResolvedValue(schedule);
+    vi.spyOn(facilities, 'pauseMaintenanceSchedule').mockResolvedValue(undefined);
+    vi.spyOn(facilities, 'deleteMaintenanceSchedule').mockResolvedValue(undefined);
+
+    const component = await open();
+    expect(page()).toContain('Inspect boiler');
+    expect(page()).toContain('Planned maintenance');
+    expect(page()).toContain('Active');
+
+    component.schedulePayload = payload;
+    component.scheduleFrequency = 3;
+    await component.createSchedule();
+    expect(facilities.createMaintenanceSchedule).toHaveBeenCalledWith('f1', payload);
+
+    vi.mocked(facilities.getMaintenanceSchedules).mockResolvedValue([{ ...schedule, isPaused: true }]);
+    await component.manageSchedule(schedule, 'pause');
+    harness.detectChanges();
+    expect(facilities.pauseMaintenanceSchedule).toHaveBeenCalledWith('f1', 's1', true);
+    expect(page()).toContain('Paused');
+
+    vi.mocked(facilities.getMaintenanceSchedules).mockResolvedValue([]);
+    await component.manageSchedule(schedule, 'delete');
+    harness.detectChanges();
+    expect(facilities.deleteMaintenanceSchedule).toHaveBeenCalledWith('f1', 's1');
+    expect(page()).toContain('No maintenance schedules yet.');
+  });
+
+  it('hides maintenance schedule management from tenants', async () => {
+    await open({ isManager: false, isTenant: true });
+    expect(facilities.getMaintenanceSchedules).not.toHaveBeenCalled();
+    expect(page()).not.toContain('Maintenance schedules');
   });
 
   it('totals actual repair costs by currency from visible issues', async () => {

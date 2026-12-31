@@ -1,4 +1,4 @@
-﻿using FacilityHub.Models.Data;
+using FacilityHub.Models.Data;
 using FacilityHub.Models.DTOs;
 using FacilityHub.Models.Response;
 using Mapster;
@@ -44,6 +44,7 @@ public class Mappings : IRegister
             {
                 vm.FacilityId = model.Facility?.Id;
                 vm.FacilityName = model.Facility?.Name;
+                vm.IsBuildingWide = model.Facility?.IsBuilding == true && model.FiledBy == null;
 
                 vm.FilerTenantId = model.FiledBy?.Id;
                 vm.FilerUserId = model.Filer?.Id ?? model.FiledBy?.User?.Id;

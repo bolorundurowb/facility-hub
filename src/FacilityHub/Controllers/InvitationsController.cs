@@ -1,4 +1,4 @@
-﻿using FacilityHub.Enums;
+using FacilityHub.Enums;
 using FacilityHub.Extensions;
 using FacilityHub.Helpers;
 using FacilityHub.Models.Data;
@@ -58,6 +58,9 @@ public class InvitationsController(
 
         if (facility.IsArchived)
             return BadRequest("This facility is archived");
+
+        if (facility.IsBuilding)
+            return BadRequest("Tenancies must be assigned to individual units.");
 
         var user = await userService.FindByEmail(req.EmailAddress);
         try
@@ -200,6 +203,9 @@ public class InvitationsController(
 
         if (!await facilityService.IsOwnerOrManager(userId, facility.Id))
             return Forbidden("You cannot invite people to this facility");
+
+        if (facility.IsArchived)
+            return BadRequest("This facility is archived");
 
         try
         {

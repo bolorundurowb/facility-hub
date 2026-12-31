@@ -26,6 +26,8 @@ public class LeaseExpiryReminderService(
             .ThenInclude(x => x!.User)
             .Include(x => x.Managers)
             .Include(x => x.Owners)
+            .Include(x => x.Parent).ThenInclude(x => x!.Owners)
+            .Include(x => x.Parent).ThenInclude(x => x!.Managers)
             .ToListAsync();
 
         foreach (var facility in facilities)
@@ -78,7 +80,7 @@ public class LeaseExpiryReminderService(
 
     private static IEnumerable<ReminderRecipient> RecipientsFor(Facility facility, Tenant tenant)
     {
-        var recipients = facility.Managers.Concat(facility.Owners)
+        var recipients = facility.EffectiveManagers().Concat(facility.EffectiveOwners())
             .Select(user => new ReminderRecipient(user.EmailAddress, user.FullName(), user.FirstName))
             .Append(new ReminderRecipient(tenant.User?.EmailAddress ?? tenant.EmailAddress,
                 tenant.User?.FullName() ?? tenant.Name, tenant.User?.FirstName ?? tenant.Name.SplitName().FirstName));

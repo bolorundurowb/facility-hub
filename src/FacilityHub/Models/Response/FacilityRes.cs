@@ -1,10 +1,18 @@
-﻿using FacilityHub.Models.DTOs;
+using FacilityHub.Models.DTOs;
 
 namespace FacilityHub.Models.Response;
 
 public class FacilityRes
 {
     public Guid Id { get; set; }
+
+    public Guid? ParentId { get; set; }
+    public string? ParentName { get; set; }
+    public bool CanViewParent { get; set; }
+    public bool IsBuilding { get; set; }
+    public List<FacilityUnitDto> Units { get; set; } = [];
+    public List<UserRes> InheritedOwners { get; set; } = [];
+    public List<UserRes> InheritedManagers { get; set; } = [];
 
     public string Name { get; set; } = null!;
 

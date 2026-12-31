@@ -8,6 +8,17 @@
       <h1 class="page-title">{{ facility?.name || 'Facility details' }}</h1>
       @if (facility) {
         <p class="fh-page-subtitle">{{ facility.address }}</p>
+        @if (facility.parentId) {
+          <p class="fh-page-subtitle">Unit in
+            @if (facility.canViewParent) {
+              <a [routerLink]="['/dashboard/facilities', facility.parentId]">{{ facility.parentName }}</a>
+            } @else {
+              {{ facility.parentName }}
+            }
+          </p>
+        } @else if (facility.isBuilding) {
+          <p class="fh-page-subtitle">Building · {{ facility.units?.length ?? 0 }} units</p>
+        }
       }
     </div>
     @if (canAdminister) {
@@ -66,6 +77,7 @@
         }
       </section>
 
+      @if (!facility.isBuilding) {
       <section class="fh-card tenant-card">
         <div class="fh-card-header">
           <h2>Tenant</h2>
@@ -149,21 +161,63 @@
           </ul>
         </ng-template>
       </section>
+      }
     </div>
+
+    @if (facility.isBuilding || canAddUnit) {
+      <section class="fh-card">
+        <div class="fh-card-header">
+          <h2>Units</h2>
+          @if (canAddUnit) {
+            <button class="fh-btn fh-btn-primary" type="button" (click)="showUnitForm = !showUnitForm">
+              {{ showUnitForm ? 'Cancel' : 'Add unit' }}
+            </button>
+          }
+        </div>
+        @if (showUnitForm) {
+          <form class="fh-card-body fh-dialog-form" #unitForm="ngForm" (ngSubmit)="createUnit()">
+            <div class="fh-field">
+              <label class="fh-label" for="unit-name">Unit name</label>
+              <input class="fh-input" id="unit-name" name="unitName" [(ngModel)]="unitPayload.name" maxlength="256" required>
+            </div>
+            <div class="fh-field">
+              <label class="fh-label" for="unit-address">Unit address (optional)</label>
+              <input class="fh-input" id="unit-address" name="unitAddress" [(ngModel)]="unitPayload.address" maxlength="1024"
+                [placeholder]="facility.address">
+            </div>
+            <p class="muted text-small">The unit uses the building's address and map location unless specified. You can edit the unit afterwards.</p>
+            <button class="fh-btn fh-btn-primary" type="submit" [disabled]="unitForm.invalid || isCreatingUnit">Create unit</button>
+          </form>
+        }
+        @if (facility.units?.length) {
+          <dl class="fh-detail-grid">
+            <div><dt>Open unit issues</dt><dd>{{ unitOpenIssues }}</dd></div>
+          </dl>
+          @for (unit of facility.units; track unit.id) {
+            <a class="fh-list-item" [routerLink]="['/dashboard/facilities', unit.id]">
+              <strong>{{ unit.name }}</strong>
+              <span class="muted">{{ unit.isArchived ? 'Archived' : unit.isOccupied ? 'Occupied' : 'Vacant' }} · {{ unit.openIssueCount }} open issues</span>
+            </a>
+          }
+        } @else {
+          <div class="fh-state"><p>Add units to manage individual tenancies and shared building issues.</p></div>
+        }
+      </section>
+    }
 
     @if (facility.isOwner || facility.isManager) {
       <section class="fh-card">
         <div class="fh-card-header">
           <h2>Owners and managers</h2>
         </div>
-        @if (!facility.owners.length) {
+        @if (!facility.owners.length && !facility.inheritedOwners?.length) {
           <div class="fh-alert fh-alert-warning people-alert" role="status">
             <fh-icon name="alert"></fh-icon>
             This facility has no owner. Invite an owner before it can be archived or its owners can be changed.
           </div>
         }
         <h3 class="fh-section-label people-label">Owners</h3>
-        @if (!facility.owners.length) {
+        @if (!facility.owners.length && !facility.inheritedOwners?.length) {
           <p class="people-empty">No owners have been added yet.</p>
         }
         @for (owner of facility.owners; track owner.id) {
@@ -173,7 +227,7 @@
               <div class="person-name">{{ personName(owner) }}</div>
               <div class="muted">{{ owner.emailAddress }}</div>
             </div>
-            @if (canChangeOwners && facility.owners.length > 1) {
+            @if (canChangeOwners && (facility.owners.length > 1 || facility.inheritedOwners?.length)) {
               <div class="person-actions">
                 <button class="fh-btn" type="button" (click)="demoteOwner(owner)">Demote to manager</button>
                 <button class="fh-btn fh-btn-text danger-text" type="button" (click)="removeOwner(owner)">Remove</button>
@@ -181,8 +235,13 @@
             }
           </div>
         }
+        @for (owner of facility.inheritedOwners; track owner.id) {
+          <div class="fh-list-item person">
+            <div class="person-text"><strong>{{ personName(owner) }}</strong><div class="muted">{{ owner.emailAddress }} · Building owner</div></div>
+          </div>
+        }
         <h3 class="fh-section-label people-label">Managers</h3>
-        @if (!facility.managers.length) {
+        @if (!facility.managers.length && !facility.inheritedManagers?.length) {
           <p class="people-empty">No managers have been added yet.</p>
         }
         @for (manager of facility.managers; track manager.id) {
@@ -197,6 +256,11 @@
                 <button class="fh-btn fh-btn-text danger-text" type="button" (click)="removeManager(manager)">Remove</button>
               </div>
             }
+          </div>
+        }
+        @for (manager of facility.inheritedManagers; track manager.id) {
+          <div class="fh-list-item person">
+            <div class="person-text"><strong>{{ personName(manager) }}</strong><div class="muted">{{ manager.emailAddress }} · Building manager</div></div>
           </div>
         }
       </section>
@@ -252,7 +316,7 @@
 
     <section class="fh-card">
       <div class="fh-card-header">
-        <h2>Issues</h2>
+        <h2>{{ facility.isBuilding ? 'Building and unit issues' : 'Issues' }}</h2>
         <button class="fh-btn fh-btn-primary" type="button" (click)="showNewIssueModal()">
           <fh-icon name="plus" [size]="18"></fh-icon>
           Report issue
@@ -283,6 +347,8 @@
                     <a class="fh-code-link" [routerLink]="['/dashboard/issues', issue.id]">{{ issue.code }}</a>
                   </th>
                   <td>
+                    @if (issue.facilityId && issue.facilityId !== facility.id) { <div class="muted text-small">{{ issue.facilityName }}</div> }
+                    @if (issue.isBuildingWide) { <div class="muted text-small">Building-wide issue</div> }
                     {{ issue.description | truncate: 75 : { trailingString: '...' } }}
                     <div class="muted text-small">{{ mapIssueCategoryToText(issue.category) }} · {{ issue.priority }} priority</div>
                   </td>
@@ -305,6 +371,8 @@
                 <span class="status-badge" [ngClass]="getIssueBadgeClass(issue.status)">{{ mapIssueStatusToText(issue.status) }}</span>
               </span>
               <span>{{ issue.description }}</span>
+              @if (issue.isBuildingWide) { <span class="muted text-small">Building-wide issue</span> }
+              @if (issue.facilityId && issue.facilityId !== facility.id) { <span class="muted text-small">{{ issue.facilityName }}</span> }
               <span class="muted text-small">{{ issue.location }} · {{ mapIssueCategoryToText(issue.category) }} · {{ issue.priority }} priority</span>
               <span class="muted text-small">Occurred {{ issue.occurredAt | fhDate: true }}</span>
             </a>

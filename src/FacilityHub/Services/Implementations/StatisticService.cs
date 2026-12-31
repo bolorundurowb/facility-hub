@@ -1,5 +1,6 @@
-﻿using FacilityHub.DataContext;
+using FacilityHub.DataContext;
 using FacilityHub.Enums;
+using FacilityHub.Extensions;
 using FacilityHub.Models.DTOs;
 using FacilityHub.Services.Interfaces;
 using Microsoft.EntityFrameworkCore;
@@ -21,17 +22,15 @@ public class StatisticService(FacilityHubDbContext dbContext) : IStatisticServic
         var issQuery = dbContext.Issues.AsNoTracking();
 
         var rented = await facQuery.Where(x => !x.IsArchived && x.Tenant!.User!.Id == userId).CountAsync();
-        var owned = await facQuery.Where(x => !x.IsArchived && x.Owners.Any(y => y.Id == userId)).CountAsync();
-        var managed = await facQuery.Where(x => !x.IsArchived && x.Managers.Any(y => y.Id == userId)).CountAsync();
+        var owned = await facQuery.Where(x => !x.IsArchived).OwnedBy(userId).CountAsync();
+        var managed = await facQuery.Where(x => !x.IsArchived).ManagedBy(userId).CountAsync();
 
         var issuesFiled = await issQuery.Where(x => x.Filer!.Id == userId).CountAsync();
-        var issuesManaged = await issQuery.Where(x =>
-            x.Facility.Managers.Any(y => y.Id == userId) || x.Facility.Owners.Any(y => y.Id == userId)).CountAsync();
-        var issuesResolved = await issQuery.Where(x =>
-            (x.Status == IssueStatus.Closed || x.Status == IssueStatus.Duplicate)
-            && (x.Facility.Managers.Any(y => y.Id == userId)
-                || x.Facility.Owners.Any(y => y.Id == userId)))
-            .CountAsync();
+        var administered = facQuery.AdministeredBy(userId);
+        var managedIssues = issQuery.Where(x => administered.Any(f => f.Id == x.Facility.Id));
+        var issuesManaged = await managedIssues.CountAsync();
+        var issuesResolved = await managedIssues
+            .CountAsync(x => x.Status == IssueStatus.Closed || x.Status == IssueStatus.Duplicate);
 
         return new StatisticsDto(rented, owned, managed, issuesFiled, issuesManaged, issuesResolved);
     }
@@ -39,10 +38,7 @@ public class StatisticService(FacilityHubDbContext dbContext) : IStatisticServic
     public async Task<DashboardInsightsDto> GetInsights(Guid userId, DateTimeOffset asOf)
     {
         var today = DateOnly.FromDateTime(asOf.UtcDateTime);
-        var facilities = dbContext.Facilities.AsNoTracking()
-            .Where(x => !x.IsArchived &&
-                        (x.Owners.Any(y => y.Id == userId) || x.Managers.Any(y => y.Id == userId)
-                         || x.Tenant!.User!.Id == userId));
+        var facilities = dbContext.Facilities.AsNoTracking().Where(x => !x.IsArchived).VisibleTo(userId);
 
         var tenancies = await facilities
             .Where(x => x.Tenant != null && x.Tenant.EndedAt == null)
@@ -66,10 +62,11 @@ public class StatisticService(FacilityHubDbContext dbContext) : IStatisticServic
         // A connected tenant may see issues they filed or that were filed against their tenancy,
         // but must not see issues belonging to a previous tenant.
         var issues = await dbContext.Issues.AsNoTracking()
-            .Where(x => facilities.Any(y => y.Id == x.Facility.Id) && x.Status != IssueStatus.Duplicate)
-            .Where(x => x.Facility.Owners.Any(y => y.Id == userId)
-                        || x.Facility.Managers.Any(y => y.Id == userId)
-                        || x.Filer!.Id == userId || x.FiledBy!.User!.Id == userId)
+            .VisibleTo(userId)
+            .Where(x => (facilities.Any(y => y.Id == x.Facility.Id)
+                || x.Facility.IsBuilding && x.FiledBy == null
+                    && x.Facility.Units.Any(y => !y.IsArchived && y.Tenant!.User!.Id == userId))
+                && x.Status != IssueStatus.Duplicate)
             .Select(x => new { x.Id, x.Code, FacilityName = x.Facility.Name, x.Status, x.FiledAt, x.Log })
             .ToListAsync();
 

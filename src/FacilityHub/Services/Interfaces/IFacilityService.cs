@@ -1,4 +1,4 @@
-﻿using FacilityHub.Enums;
+using FacilityHub.Enums;
 using FacilityHub.Models.Data;
 using FacilityHub.Models.DTOs;
 using FacilityHub.Models.Request;
@@ -18,6 +18,8 @@ public interface IFacilityService
 
     Task<Facility> Create(User manager, string name, string address, LocationDto? location);
 
+    Task<Facility> CreateUnit(Facility parent, CreateFacilityUnitReq req);
+    Task<List<FacilityUnitDto>> GetUnits(Guid userId, Guid facilityId);
     Task<Facility> Update(Facility facility, string name, string address, LocationDto? location);
 
     Task Archive(Facility facility);

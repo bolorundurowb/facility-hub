@@ -1,4 +1,4 @@
-﻿using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations;
 using FacilityHub.Enums;
 using shortid;
 
@@ -166,8 +166,7 @@ public class Issue : Entity
     #region Private Helpers
 
     private bool IsOwnerOrManager(User user) =>
-        Facility.Owners?.Any(x => x.Id == user.Id) == true
-        || Facility.Managers?.Any(x => x.Id == user.Id) == true;
+        Facility.IsOwnedBy(user.Id) || Facility.IsManagedBy(user.Id);
 
     private void TransitionToStatus(User manager, IssueStatus transitionTo, string? notes)
     {

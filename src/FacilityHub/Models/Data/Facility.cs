@@ -1,4 +1,4 @@
-﻿using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations;
 using FacilityHub.Enums;
 using FacilityHub.Models.DTOs;
 using NetTopologySuite.Geometries;
@@ -30,6 +30,40 @@ public class Facility : Entity
     public DateTimeOffset CreatedAt { get; private set; }
 
     public bool IsArchived { get; private set; }
+
+    public bool IsBuilding { get; private set; }
+    public Guid? ParentId { get; private set; }
+    public Facility? Parent { get; private set; }
+    public List<Facility> Units { get; private set; } = [];
+
+    public bool IsOwnedBy(Guid userId) =>
+        Owners.Any(x => x.Id == userId) || Parent?.Owners.Any(x => x.Id == userId) == true;
+
+    public bool IsManagedBy(Guid userId) =>
+        Managers.Any(x => x.Id == userId) || Parent?.Managers.Any(x => x.Id == userId) == true;
+
+    public IEnumerable<User> EffectiveManagers() => Managers.Concat(Parent?.Managers ?? []).DistinctBy(x => x.Id);
+    public IEnumerable<User> EffectiveOwners() => Owners.Concat(Parent?.Owners ?? []).DistinctBy(x => x.Id);
+
+    public Facility AddUnit(string name, string? address, LocationDto? location)
+    {
+        if (ParentId != null || IsArchived || Tenant != null)
+            throw new InvalidOperationException("Only a vacant, active top-level facility can contain units.");
+
+        IsBuilding = true;
+        var unit = new Facility
+        {
+            Name = name,
+            Address = string.IsNullOrWhiteSpace(address) ? Address : address,
+            Location = location is null ? (Point?)Location?.Copy() : new Point(location.Longitude, location.Latitude),
+            CreatedAt = DateTimeOffset.Now,
+            Parent = this,
+            ParentId = Id,
+            Managers = []
+        };
+        Units.Add(unit);
+        return unit;
+    }
 
 #pragma warning disable CS8618
     private Facility() { }
@@ -109,6 +143,9 @@ public class Facility : Entity
         DateOnly startsAt,
         DateOnly endsAt, DateOnly paidAt)
     {
+        if (IsBuilding)
+            throw new InvalidOperationException("Tenancies must be assigned to individual units.");
+
         if (Tenant != null)
             EndTenancy();
 
@@ -143,7 +180,7 @@ public class Facility : Entity
 
     private void EnsureAnotherOwnerRemains()
     {
-        if (Owners.Count == 1)
+        if (Owners.Count == 1 && (Parent?.Owners.Count ?? 0) == 0)
             throw new InvalidOperationException("A facility must have at least one owner");
     }
 }

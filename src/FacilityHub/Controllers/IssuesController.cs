@@ -98,6 +98,9 @@ public class IssuesController(
         if (issue == null)
             return NotFound("Issue not found");
 
+        if (!await CanContribute(issue, userId))
+            return Forbidden("Shared building issues are read-only for unit tenants");
+
         await using var stream = req.File.OpenReadStream();
         var result = await mediaService.UploadAsync(req.File.FileName, stream);
 
@@ -136,6 +139,10 @@ public class IssuesController(
         var document = await issueService.FindDocument(userId, issueId, documentId);
 
         if (document == null)
+            return NotFound("Document not found");
+
+        var issue = await issueService.FindById(userId, issueId);
+        if (issue == null || !await CanContribute(issue, userId))
             return NotFound("Document not found");
 
         await mediaService.DeleteAsync(document.ExternalId);
@@ -198,6 +205,9 @@ public class IssuesController(
 
         if (issue == null)
             return NotFound("Issue not found");
+
+        if (!await CanContribute(issue, userId))
+            return Forbidden("Shared building issues are read-only for unit tenants");
 
         var comment = await issueService.AddComment(issue, user, req.Body);
 
@@ -407,8 +417,14 @@ public class IssuesController(
         var response = Mapper.Map<IssueRes>(issue);
         response.CanManage = await facilityService.IsOwnerOrManager(userId, issue.Facility.Id);
         response.CanClose = user != null && issue.CanClose(user);
+        response.CanContribute = await CanContribute(issue, userId);
+        response.CanViewFacility = await facilityService.FindById(userId, issue.Facility.Id) != null;
         return response;
     }
+
+    private async Task<bool> CanContribute(Issue issue, Guid userId) =>
+        issue.Filer?.Id == userId || issue.FiledBy?.User?.Id == userId
+            || await facilityService.IsOwnerOrManager(userId, issue.Facility.Id);
 
     [HttpPatch("{issueId:guid}/reopen")]
     [ProducesResponseType(typeof(IssueRes), 200)]

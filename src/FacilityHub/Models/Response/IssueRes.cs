@@ -1,4 +1,4 @@
-﻿using FacilityHub.Enums;
+using FacilityHub.Enums;
 using FacilityHub.Models.Data;
 
 namespace FacilityHub.Models.Response;
@@ -50,6 +50,10 @@ public class IssueRes
     public string? CostCurrency { get; set; }
 
     public Guid? InvoiceDocumentId { get; set; }
+
+    public bool IsBuildingWide { get; set; }
+    public bool CanViewFacility { get; set; }
+    public bool CanContribute { get; set; }
 
     public bool CanClose { get; set; }
 

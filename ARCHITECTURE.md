@@ -68,6 +68,22 @@ Business logic lives behind interfaces in `Services/Interfaces/` with implementa
 - **Document:** metadata and storage references attached to facilities or issues.
 - **Issue:** each issue has a short 8-character `Code`, description, location, optional remedial action, priority, category, attached `Documents`, optional `Repairer` contact details, an optional scheduled repair window (date, and optionally start and end times), an append-only `Log` (`IssueLogEntry`) recording every status change, and `IssueComment` entries for conversation that does not change the status.
 
+### Multi-unit facilities
+
+A facility without a parent retains the existing single-facility behaviour until its first unit is created. Only a vacant, active top-level facility can become a building. Units have a required parent and cannot contain further units. Creation copies the building address and map location when no unit-specific values are supplied. Those values can be edited independently afterwards.
+
+| Role | Building | Unit |
+| --- | --- | --- |
+| Building owner | Full facility administration and roll-ups | Inherited owner access to every unit |
+| Building manager | Building and unit administration, except owner-only actions | Inherited manager access to every unit |
+| Direct unit owner or manager | No building administration | Direct role on that unit alone |
+| Current unit tenant | Read-only access to building-wide issues, including related activity and evidence | Own tenancy and issues they filed or that were filed against their tenancy |
+| Former unit tenant | Shared access ends with the tenancy | Retains access to issues they filed or that were filed against their tenancy |
+| Unconnected user | No access | No access |
+
+Membership inheritance is evaluated from the parent relationship. It applies to issue administration, tenancy and invitation management, facility documents and notifications. Facility invitations and documents remain attached to the specific facility, so a unit document is never returned in a building document list. Building-wide issues are issues filed on a building without a reporting tenancy. A unit tenant cannot modify these issues or their evidence and comments.
+
+Building details include unit occupancy and open issue counts. The building issue list includes issues from its units, while portfolio markers roll up active units. Global dashboard statistics count each visible issue once. Archived units remain accessible for history, and a building can only be archived once all its units are archived.
 ### Issue lifecycle
 
 Status transitions are enforced directly on the `Issue` entity:

@@ -81,6 +81,17 @@ describe('IssueDetailsComponent', () => {
     expect(component.isCostsModalVisible).toBe(false);
   });
 
+  it('displays building-wide issues in read-only form to a unit tenant', async () => {
+    const component = await open('tenant-1');
+    component.issue = anIssue({ isBuildingWide: true, canContribute: false, canViewFacility: false, canManage: false });
+    harness.detectChanges();
+    expect(harness.routeNativeElement?.textContent).toContain('Building-wide issue');
+    expect(buttonTexts(harness.fixture)).not.toContain('Add comment');
+    expect(buttonTexts(harness.fixture)).not.toContain('Provide evidence');
+    expect(harness.routeNativeElement?.querySelector('.facility-link')).toBeNull();
+    expect(harness.routeNativeElement?.querySelector('button[aria-label^="Delete "]')).toBeNull();
+  });
+
   it('shows recorded costs to tenants without offering editing', async () => {
     const component = await open('tenant-1');
     component.issue = anIssue({ actualCost: 125, costCurrency: 'NGN', canManage: false });

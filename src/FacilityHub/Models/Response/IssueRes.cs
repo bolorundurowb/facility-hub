@@ -54,6 +54,10 @@ public class IssueRes
 
     public Guid? InvoiceDocumentId { get; set; }
 
+    public bool IsBuildingWide { get; set; }
+    public bool CanViewFacility { get; set; }
+    public bool CanContribute { get; set; }
+
     public bool CanClose { get; set; }
 
     public bool CanManage { get; set; }

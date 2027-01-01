@@ -14,6 +14,11 @@ public class FacilityEntityConfiguration : BaseEntityConfiguration<Facility>
             .OnDelete(DeleteBehavior.Restrict);
 
         builder.Property<Guid?>("TenantId").IsConcurrencyToken();
+        builder.Property(x => x.IsBuilding).IsConcurrencyToken();
+        builder.HasOne(x => x.Parent)
+            .WithMany(x => x.Units)
+            .HasForeignKey(x => x.ParentId)
+            .OnDelete(DeleteBehavior.Restrict);
 
         base.Configure(builder);
     }

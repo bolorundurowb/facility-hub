@@ -56,6 +56,41 @@ describe('FacilityDetailsComponent', () => {
     expect(component.issues.map(i => i.id)).toEqual([ 'i1' ]);
   });
 
+  it('creates a unit, displays the building roll-up and navigates to a unit', async () => {
+    const component = await open();
+    const unit = { id: 'u1', name: 'Flat 1', isArchived: false, isOccupied: true, openIssueCount: 2 };
+    const create = vi.spyOn(facilities, 'createUnit').mockResolvedValue(unit);
+    vi.mocked(facilities.getOne).mockResolvedValue({ ...facility, isBuilding: true, units: [unit] });
+    component.unitPayload = { name: 'Flat 1' };
+    await component.createUnit();
+    harness.detectChanges();
+
+    expect(create).toHaveBeenCalledWith('f1', { name: 'Flat 1' });
+    expect(page()).toContain('Flat 1');
+    expect(page()).toContain('2 open issues');
+    expect(buttonTexts(harness.fixture)).not.toContain('Add tenant details');
+
+    vi.mocked(facilities.getOne).mockResolvedValue({ ...facility, id: unit.id, name: unit.name,
+      parentId: 'f1', parentName: 'Block A', canViewParent: true });
+    await harness.navigateByUrl('/dashboard/facilities/u1', FacilityDetailsComponent);
+    await harness.fixture.whenStable();
+    harness.detectChanges();
+    expect(facilities.getOne).toHaveBeenCalledWith('u1');
+    expect(page()).toContain('Unit in');
+    expect(page()).toContain('Block A');
+    expect(buttonTexts(harness.fixture)).not.toContain('Add unit');
+  });
+
+  it('shows shared building issues on a tenant unit without a building administration link', async () => {
+    vi.mocked(facilities.getOneIssues).mockResolvedValue([
+      anIssue({ facilityId: 'building', facilityName: 'Block A', isBuildingWide: true })
+    ]);
+    await open({ isTenant: true, isManager: false, parentId: 'building', parentName: 'Block A', canViewParent: false });
+    expect(page()).toContain('Building-wide issue');
+    expect(buttonTexts(harness.fixture)).not.toContain('Add unit');
+    expect(harness.routeNativeElement?.querySelector('a[href="/dashboard/facilities/building"]')).toBeNull();
+  });
+
   it('lists planned maintenance and lets a manager create, pause and delete a schedule', async () => {
     const payload = {
       taskName: 'Inspect boiler', category: IssueCategory.HEATING_AND_COOLING,

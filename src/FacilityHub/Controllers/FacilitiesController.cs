@@ -1,4 +1,4 @@
-﻿using FacilityHub.Extensions;
+using FacilityHub.Extensions;
 using FacilityHub.Models.Data;
 using FacilityHub.Models.DTOs;
 using FacilityHub.Models.Request;
@@ -54,7 +54,30 @@ public class FacilitiesController(
 
         var facility = await facilityService.Create(user, req.Name, req.Address, req.Location);
 
-        return Created(ToFacilityResponse(facility, userId));
+        return Created(await ToFacilityResponse(facility, userId));
+    }
+
+    [HttpPost("{facilityId:guid}/units")]
+    public async Task<IActionResult> CreateUnit(Guid facilityId, [FromBody] CreateFacilityUnitReq req)
+    {
+        var userId = User.GetCallerId();
+        var parent = await facilityService.FindById(userId, facilityId);
+        if (parent == null || !await facilityService.IsOwnerOrManager(userId, facilityId))
+            return NotFound("Facility not found");
+
+        try
+        {
+            var unit = await facilityService.CreateUnit(parent, req);
+            return Created(await ToFacilityResponse(unit, userId));
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return Conflict("The facility has changed. Reload and try again.");
+        }
+        catch (InvalidOperationException ex)
+        {
+            return BadRequest(ex.Message);
+        }
     }
 
     [HttpGet("{facilityId:guid}")]
@@ -68,7 +91,7 @@ public class FacilitiesController(
         if (facility == null)
             return NotFound("Facility not found");
 
-        return Ok(ToFacilityResponse(facility, userId));
+        return Ok(await ToFacilityResponse(facility, userId));
     }
 
     [HttpPut("{facilityId:guid}")]
@@ -92,7 +115,7 @@ public class FacilitiesController(
 
         facility = await facilityService.Update(facility, req.Name, req.Address, req.Location);
 
-        return Ok(ToFacilityResponse(facility, userId));
+        return Ok(await ToFacilityResponse(facility, userId));
     }
 
     [HttpPost("{facilityId:guid}/archive")]
@@ -115,9 +138,16 @@ public class FacilitiesController(
         if (facility.IsArchived)
             return BadRequest("This facility is already archived");
 
-        await facilityService.Archive(facility);
+        try
+        {
+            await facilityService.Archive(facility);
+        }
+        catch (InvalidOperationException ex)
+        {
+            return BadRequest(ex.Message);
+        }
 
-        return Ok(ToFacilityResponse(facility, userId));
+        return Ok(await ToFacilityResponse(facility, userId));
     }
 
     [HttpDelete("{facilityId:guid}/managers/{managerId:guid}")]
@@ -168,7 +198,7 @@ public class FacilitiesController(
         if (facility.Owners.All(x => x.Id != ownerId))
             return NotFound("Owner not found");
 
-        if (facility.Owners.Count == 1)
+        if (facility.Owners.Count == 1 && (facility.Parent?.Owners.Count ?? 0) == 0)
             return BadRequest("A facility must have at least one owner");
 
         await facilityService.RemoveOwner(facility, ownerId);
@@ -199,12 +229,12 @@ public class FacilitiesController(
         if (facility.Owners.All(x => x.Id != ownerId))
             return NotFound("Owner not found");
 
-        if (facility.Owners.Count == 1)
+        if (facility.Owners.Count == 1 && (facility.Parent?.Owners.Count ?? 0) == 0)
             return BadRequest("A facility must have at least one owner");
 
         await facilityService.DemoteOwner(facility, ownerId);
 
-        return Ok(ToFacilityResponse(facility, userId));
+        return Ok(await ToFacilityResponse(facility, userId));
     }
 
     [HttpPost("{facilityId:guid}/tenancy/renew")]
@@ -257,7 +287,7 @@ public class FacilitiesController(
             return BadRequest(ex.Message);
         }
 
-        return Ok(ToFacilityResponse(facility, userId));
+        return Ok(await ToFacilityResponse(facility, userId));
     }
 
     [HttpGet("{facilityId:guid}/documents")]
@@ -350,15 +380,29 @@ public class FacilitiesController(
         return Ok(Mapper.Map<List<IssueRes>>(issues));
     }
 
-    private FacilityRes ToFacilityResponse(Facility facility, Guid userId)
+    private async Task<FacilityRes> ToFacilityResponse(Facility facility, Guid userId)
     {
         var response = Mapper.Map<FacilityRes>(facility);
         response.IsTenant = facility.Tenant?.User?.Id == userId;
-        response.IsOwner = facility.Owners.Any(x => x.Id == userId);
-        response.IsManager = facility.Managers.Any(x => x.Id == userId);
+        response.IsOwner = facility.IsOwnedBy(userId);
+        response.IsManager = facility.IsManagedBy(userId);
+
+        if (facility.Parent != null)
+        {
+            response.ParentName = facility.Parent.Name;
+            response.CanViewParent = facility.Parent.IsOwnedBy(userId) || facility.Parent.IsManagedBy(userId);
+            if (response.IsOwner || response.IsManager)
+            {
+                response.InheritedOwners = Mapper.Map<List<UserRes>>(facility.Parent.Owners);
+                response.InheritedManagers = Mapper.Map<List<UserRes>>(facility.Parent.Managers);
+            }
+        }
 
         if (response.IsOwner || response.IsManager)
         {
+            if (facility.IsBuilding)
+                response.Units = await facilityService.GetUnits(userId, facility.Id);
+
             if (facility.Tenant != null)
                 response.Tenant!.Periods = MapPeriods(facility.Tenant);
 

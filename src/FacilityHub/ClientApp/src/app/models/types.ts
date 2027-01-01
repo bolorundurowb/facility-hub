@@ -63,6 +63,9 @@ export interface RepairCosts {
 }
 
 export interface IssueRes extends RepairCosts {
+  isBuildingWide?: boolean;
+  canViewFacility?: boolean;
+  canContribute?: boolean;
   maintenanceScheduleId?: string;
   maintenanceDueDate?: string;
   id: string;
@@ -114,6 +117,8 @@ export interface PagedRes<T> {
 }
 
 export interface FacilitySummary {
+  parentId?: string;
+  isBuilding?: boolean;
   id: string;
   name: string;
   address: string;
@@ -176,6 +181,20 @@ export enum IssueCategory {
   STRUCTURAL = 'Structural',
   APPLIANCES = 'Appliances',
   OTHER = 'Other',
+}
+
+export interface FacilityUnit {
+  id: string;
+  name: string;
+  isArchived: boolean;
+  isOccupied: boolean;
+  openIssueCount: number;
+}
+
+export interface CreateFacilityUnitPayload {
+  name: string;
+  address?: string;
+  location?: LocationRes;
 }
 
 export interface MaintenanceSchedulePayload {

@@ -9,12 +9,13 @@
       @if (issue) {
         <p class="fh-page-subtitle">
           Issue {{ issue.code }} at
-          @if (issue.facilityId) {
+          @if (issue.facilityId && issue.canViewFacility !== false) {
             <a class="facility-link" [routerLink]="['/dashboard/facilities', issue.facilityId]">{{ issue.facilityName }}</a>
           } @else {
             {{ issue.facilityName }}
           }
         </p>
+        @if (issue.isBuildingWide) { <p class="fh-page-subtitle">Building-wide issue</p> }
       }
     </div>
     @if (issue && !isLoading && !loadError) {
@@ -148,16 +149,20 @@
     <section class="fh-card">
       <div class="fh-card-header">
         <h2>Documents</h2>
+        @if (issue.canContribute !== false) {
         <button class="fh-btn" type="button" (click)="showDocumentModal()">
           <fh-icon name="upload" [size]="18"></fh-icon>
           {{ uploadLabel }}
         </button>
+        }
       </div>
       @if (!documents.length) {
         <div class="fh-state">
           <fh-icon name="file" [size]="28"></fh-icon>
           <p class="state-title">No documents yet</p>
-          @if (isTenant) {
+          @if (issue.canContribute === false) {
+            <p>No shared evidence has been added.</p>
+          } @else if (isTenant) {
             <p>Add photos or video that show the problem, so the manager can see it.</p>
           } @else {
             <p>Add photos, video or proof of refund for this issue.</p>
@@ -242,7 +247,7 @@
       </div>
       @if (!comments.length) {
         <div class="fh-state">
-          <p>No comments have been added to this issue. Add a comment to start the conversation.</p>
+          <p>No comments have been added to this issue.</p>
         </div>
       } @else {
         <ol class="timeline">
@@ -259,6 +264,7 @@
           }
         </ol>
       }
+      @if (issue.canContribute !== false) {
       <form class="fh-card-body fh-dialog-form comment-form" (ngSubmit)="addComment()">
         @if (commentError) {
           <div class="fh-alert fh-alert-danger" role="alert">{{ commentError }}</div>
@@ -271,6 +277,7 @@
           <button class="fh-btn fh-btn-primary" type="submit" [disabled]="isAddingComment || !commentBody.trim()">Add comment</button>
         </div>
       </form>
+      }
     </section>
   }
 </div>
@@ -280,9 +287,11 @@
     <button class="fh-icon-btn" type="button" [attr.aria-label]="'Download ' + document.fileName" (click)="downloadFile(document)">
       <fh-icon name="download"></fh-icon>
     </button>
+    @if (issue?.canContribute !== false) {
     <button class="fh-icon-btn fh-icon-btn-danger" type="button" [attr.aria-label]="'Delete ' + document.fileName" (click)="showDeleteModal(document)">
       <fh-icon name="trash"></fh-icon>
     </button>
+    }
   </div>
 </ng-template>
 

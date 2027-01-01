@@ -1,5 +1,7 @@
-import { Component, OnInit, ChangeDetectionStrategy } from '@angular/core';
+import { Component, OnInit, ChangeDetectionStrategy, DestroyRef, inject } from '@angular/core';
 import { Title } from '@angular/platform-browser';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { skip } from 'rxjs';
 import {
   FacilitiesService,
   FileDownloadService,
@@ -21,6 +23,7 @@ import {
   styleMap,
 } from '../../utils';
 import {
+  CreateFacilityUnitPayload, FacilityUnit,
   DocumentRes, DocumentType, IssueCategory, IssuePriority, IssueRes, LocationRes,
   MaintenanceSchedule, MaintenanceSchedulePayload, RenewTenancyPayload, RentDuePattern, RentPaymentPayload, SetRentPayload, TenancyPeriodRes, TenantRes
 } from '../../models';
@@ -42,6 +45,13 @@ interface FacilityDetailsDto {
   isOwner: boolean;
   isManager: boolean;
   isArchived: boolean;
+  parentId?: string;
+  parentName?: string;
+  canViewParent?: boolean;
+  isBuilding?: boolean;
+  units?: FacilityUnit[];
+  inheritedOwners?: FacilityPersonDto[];
+  inheritedManagers?: FacilityPersonDto[];
   location?: LocationRes;
   tenant?: TenantRes;
   previousTenancies?: TenantRes[];
@@ -92,7 +102,35 @@ interface FacilityIssuePayload {
     standalone: false
 })
 export class FacilityDetailsComponent implements OnInit {
+  private readonly destroyRef = inject(DestroyRef);
   isLoading = true;
+  showUnitForm = false;
+  isCreatingUnit = false;
+  unitPayload: CreateFacilityUnitPayload = { name: '' };
+
+  get canAddUnit() {
+    return this.canAdminister && !this.facility?.parentId && !this.facility?.tenant;
+  }
+
+  get unitOpenIssues() {
+    return this.facility?.units?.filter(unit => !unit.isArchived)
+      .reduce((total, unit) => total + unit.openIssueCount, 0) ?? 0;
+  }
+
+  async createUnit() {
+    this.isCreatingUnit = true;
+    try {
+      await this.facilityService.createUnit(this.facilityId!, this.unitPayload);
+      this.unitPayload = { name: '' };
+      this.showUnitForm = false;
+      await this.load();
+      this.notificationService.showSuccess('Unit created successfully');
+    } catch (e) {
+      this.notificationService.showError(e as string);
+    } finally {
+      this.isCreatingUnit = false;
+    }
+  }
   loadError: string | undefined;
 
   facilityId?: string;
@@ -223,6 +261,11 @@ export class FacilityDetailsComponent implements OnInit {
   protected readonly issueCategories = Object.values(IssueCategory);
 
   async ngOnInit() {
+    this.route.params.pipe(skip(1), takeUntilDestroyed(this.destroyRef)).subscribe(() => {
+      this.showUnitForm = false;
+      this.unitPayload = { name: '' };
+      void this.load();
+    });
     await this.load();
   }
 

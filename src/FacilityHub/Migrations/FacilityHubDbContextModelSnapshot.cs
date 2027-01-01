@@ -149,6 +149,10 @@ namespace FacilityHub.Migrations
                     b.Property<bool>("IsArchived")
                         .HasColumnType("boolean");
 
+                    b.Property<bool>("IsBuilding")
+                        .IsConcurrencyToken()
+                        .HasColumnType("boolean");
+
                     b.Property<Point>("Location")
                         .HasColumnType("geometry");
 
@@ -157,11 +161,16 @@ namespace FacilityHub.Migrations
                         .HasMaxLength(256)
                         .HasColumnType("character varying(256)");
 
+                    b.Property<Guid?>("ParentId")
+                        .HasColumnType("uuid");
+
                     b.Property<Guid?>("TenantId")
                         .IsConcurrencyToken()
                         .HasColumnType("uuid");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("ParentId");
 
                     b.HasIndex("TenantId");
 
@@ -584,9 +593,16 @@ namespace FacilityHub.Migrations
 
             modelBuilder.Entity("FacilityHub.Models.Data.Facility", b =>
                 {
+                    b.HasOne("FacilityHub.Models.Data.Facility", "Parent")
+                        .WithMany("Units")
+                        .HasForeignKey("ParentId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("FacilityHub.Models.Data.Tenant", "Tenant")
                         .WithMany()
                         .HasForeignKey("TenantId");
+
+                    b.Navigation("Parent");
 
                     b.Navigation("Tenant");
                 });
@@ -742,6 +758,8 @@ namespace FacilityHub.Migrations
                     b.Navigation("Issues");
 
                     b.Navigation("PreviousTenants");
+
+                    b.Navigation("Units");
                 });
 
             modelBuilder.Entity("FacilityHub.Models.Data.Issue", b =>

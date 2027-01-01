@@ -1,4 +1,4 @@
-﻿using FacilityHub.DataContext;
+using FacilityHub.DataContext;
 using FacilityHub.Enums;
 using FacilityHub.Extensions;
 using FacilityHub.Helpers;
@@ -31,7 +31,7 @@ public class IssueService(
             issues = issues.Where(x => x.Status == status);
 
         if (query.FacilityId is { } facilityId)
-            issues = issues.Where(x => x.Facility.Id == facilityId);
+            issues = WithinFacility(issues, userId, facilityId);
 
         if (query.FiledFrom is { } filedFrom)
         {
@@ -66,33 +66,28 @@ public class IssueService(
 
     public async Task<List<Issue>> GetAllForFacility(Guid userId, Guid facilityId)
     {
-        return await dbContext.Issues
-            .AsNoTracking()
+        return await WithinFacility(dbContext.Issues.AsNoTracking(), userId, facilityId)
+            .Include(x => x.Facility)
             .Include(x => x.FiledBy)
             .Include(x => x.Filer)
-            .Where(x => x.Facility.Id == facilityId)
             .VisibleTo(userId)
             .ToListAsync();
     }
 
     public async Task<Issue?> FindById(Guid userId, Guid issueId)
     {
-        var managedFacilityIds = await GetManagedFacilityIds(userId);
         return await dbContext.Issues
+            .Include(x => x.MaintenanceSchedule)
             .Include(x => x.Facility)
             .ThenInclude(x => x.Owners)
             .Include(x => x.Facility)
             .ThenInclude(x => x.Managers)
+            .Include(x => x.Facility).ThenInclude(x => x.Parent).ThenInclude(x => x!.Owners)
+            .Include(x => x.Facility).ThenInclude(x => x.Parent).ThenInclude(x => x!.Managers)
             .Include(x => x.FiledBy)
             .Include(x => x.FiledBy!.User)
             .Include(x => x.Filer)
-            .Where(x =>
-                // you filed the issue, or you are the tenant it was filed against
-                x.Filer!.Id == userId
-                || x.FiledBy!.User!.Id == userId
-                // or you manage the facility the report is on
-                || managedFacilityIds.Contains(x.Facility.Id)
-            )
+            .VisibleTo(userId)
             .FirstOrDefaultAsync(x => x.Id == issueId);
     }
 
@@ -109,15 +104,8 @@ public class IssueService(
 
     public async Task<List<Document>> GetAllDocuments(Guid userId, Guid issueId)
     {
-        var managedFacilityIds = await GetManagedFacilityIds(userId);
         return await dbContext.Issues
-            .Where(x =>
-                // you filed the issue, or you are the tenant it was filed against
-                x.Filer!.Id == userId
-                || x.FiledBy!.User!.Id == userId
-                // or you manage the facility the report is on
-                || managedFacilityIds.Contains(x.Facility.Id)
-            )
+            .VisibleTo(userId)
             .Where(x => x.Id == issueId)
             .SelectMany(x => x.Documents)
             .ToListAsync();
@@ -125,16 +113,9 @@ public class IssueService(
 
     public async Task<Document?> FindDocument(Guid userId, Guid issueId, Guid documentId)
     {
-        var managedFacilityIds = await GetManagedFacilityIds(userId);
         return await dbContext.Issues
             .Where(x => x.Id == issueId)
-            .Where(x =>
-                // you filed the issue, or you are the tenant it was filed against
-                x.Filer!.Id == userId
-                || x.FiledBy!.User!.Id == userId
-                // or you manage the facility the report is on
-                || managedFacilityIds.Contains(x.Facility.Id)
-            )
+            .VisibleTo(userId)
             .SelectMany(x => x.Documents)
             .FirstOrDefaultAsync(x => x.Id == documentId);
     }
@@ -172,10 +153,11 @@ public class IssueService(
 
     public async Task ScheduleRepair(Issue issue, User manager, string? notes, string? repairerName,
         string? repairerPhoneNumber, DateOnly? scheduledRepairDate, TimeOnly? scheduledRepairStartTime,
-        TimeOnly? scheduledRepairEndTime)
+        TimeOnly? scheduledRepairEndTime, RepairCostsReq? costs = null, Contractor? contractor = null)
     {
         issue.ScheduleRepair(manager, notes, repairerName, repairerPhoneNumber, scheduledRepairDate,
-            scheduledRepairStartTime, scheduledRepairEndTime);
+            scheduledRepairStartTime, scheduledRepairEndTime, contractor);
+        ApplyRepairCosts(issue, costs);
         await dbContext.SaveChangesAsync();
         await NotifyStatusChanged(issue, manager);
     }
@@ -186,9 +168,10 @@ public class IssueService(
         await dbContext.SaveChangesAsync();
     }
 
-    public async Task MarkAsRepaired(Issue issue, User manager, string? notes)
+    public async Task MarkAsRepaired(Issue issue, User manager, string? notes, RepairCostsReq? costs = null)
     {
         issue.MarkRepaired(manager, notes);
+        ApplyRepairCosts(issue, costs);
         await dbContext.SaveChangesAsync();
         await NotifyStatusChanged(issue, manager);
     }
@@ -198,6 +181,18 @@ public class IssueService(
         issue.Close(tenantUser);
         await dbContext.SaveChangesAsync();
         await NotifyStatusChanged(issue, tenantUser);
+    }
+
+    public async Task SetRepairCosts(Issue issue, RepairCostsReq req)
+    {
+        ApplyRepairCosts(issue, req);
+        await dbContext.SaveChangesAsync();
+    }
+
+    private static void ApplyRepairCosts(Issue issue, RepairCostsReq? costs)
+    {
+        if (costs is not null)
+            issue.SetRepairCosts(costs.EstimatedCost, costs.ActualCost, costs.CostCurrency, costs.InvoiceDocumentId);
     }
 
     public async Task ChangePriority(Issue issue, IssuePriority priority)
@@ -214,15 +209,8 @@ public class IssueService(
 
     public async Task<List<IssueLogEntry>> GetLogs(Guid userId, Guid issueId)
     {
-        var managedFacilityIds = await GetManagedFacilityIds(userId);
         var issues = await dbContext.Issues
-            .Where(x =>
-                // you filed the issue, or you are the tenant it was filed against
-                x.Filer!.Id == userId
-                || x.FiledBy!.User!.Id == userId
-                // or you manage the facility the report is on
-                || managedFacilityIds.Contains(x.Facility.Id)
-            )
+            .VisibleTo(userId)
             .Where(x => x.Id == issueId)
             .ToListAsync();
 
@@ -234,18 +222,12 @@ public class IssueService(
 
     public async Task<List<IssueComment>> GetComments(Guid userId, Guid issueId)
     {
-        var managedFacilityIds = await GetManagedFacilityIds(userId);
+        var visibleIssues = dbContext.Issues.VisibleTo(userId);
         return await dbContext.IssueComments
             .AsNoTracking()
             .Include(x => x.Author)
             .Where(x => x.Issue.Id == issueId)
-            .Where(x =>
-                // you filed the issue, or you are the tenant it was filed against
-                x.Issue.Filer!.Id == userId
-                || x.Issue.FiledBy!.User!.Id == userId
-                // or you manage the facility the report is on
-                || managedFacilityIds.Contains(x.Issue.Facility.Id)
-            )
+            .Where(x => visibleIssues.Any(i => i.Id == x.Issue.Id))
             .OrderBy(x => x.CreatedAt)
             .ThenBy(x => x.Id)
             .ToListAsync();
@@ -261,13 +243,15 @@ public class IssueService(
 
     #region Private Helpers
 
-    private Task<List<Guid>> GetManagedFacilityIds(Guid userId) => dbContext.Facilities
-        .AsNoTracking()
-        .Where(x => x.Owners.Any(y => y.Id == userId)
-                    || x.Managers.Any(y => y.Id == userId)
-        )
-        .Select(x => x.Id)
-        .ToListAsync();
+    private IQueryable<Issue> WithinFacility(IQueryable<Issue> issues, Guid userId, Guid facilityId)
+    {
+        var administered = dbContext.Facilities.AdministeredBy(userId);
+        var visibleFacilities = dbContext.Facilities.VisibleTo(userId);
+        return issues.Where(x => x.Facility.Id == facilityId
+            || x.Facility.ParentId == facilityId && administered.Any(f => f.Id == facilityId)
+            || x.Facility.IsBuilding && x.FiledBy == null
+                && x.Facility.Units.Any(unit => unit.Id == facilityId && visibleFacilities.Any(f => f.Id == unit.Id)));
+    }
 
     private async Task NotifyStatusChanged(Issue issue, User? actor)
     {
@@ -282,6 +266,8 @@ public class IssueService(
                 .ThenInclude(x => x.Managers)
                 .Include(x => x.Facility)
                 .ThenInclude(x => x.Owners)
+                .Include(x => x.Facility).ThenInclude(x => x.Parent).ThenInclude(x => x!.Owners)
+                .Include(x => x.Facility).ThenInclude(x => x.Parent).ThenInclude(x => x!.Managers)
                 .FirstAsync(x => x.Id == issue.Id);
 
             foreach (var recipient in RecipientsFor(stored, actor))
@@ -343,7 +329,7 @@ public class IssueService(
 
     private static void AddManagersAndOwners(List<NotificationRecipient> recipients, Issue issue, User? actor)
     {
-        foreach (var user in issue.Facility.Managers.Concat(issue.Facility.Owners))
+        foreach (var user in issue.Facility.EffectiveManagers().Concat(issue.Facility.EffectiveOwners()))
         {
             if (IsActor(user, actor))
                 continue;

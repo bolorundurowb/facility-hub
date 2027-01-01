@@ -1,9 +1,10 @@
-﻿import { TestBed } from '@angular/core/testing';
+import { TestBed } from '@angular/core/testing';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { IssueDetailsComponent } from './issue-details.component';
 import { HttpResponse } from '@angular/common/http';
 import { Subject } from 'rxjs';
 import { AuthService, IssuesService, NotificationService } from '../../services';
+import { ContractorsService } from '../../services/contractors.service';
 import { IssueStatus, IssueTransitions } from '../../models';
 import { provideTestHttp } from '../../../testing/providers';
 import { aDocument, anIssue } from '../../../testing/data';
@@ -42,6 +43,22 @@ describe('IssueDetailsComponent', () => {
 
   const actions = () => buttonTexts(harness.fixture).filter(text => ACTIONS.includes(text));
 
+  it('selects an active contractor when scheduling a repair', async () => {
+    const contractor = { id: 'c1', name: 'Adebayo Plumbing', trade: 'Plumbing', phoneNumber: '0800',
+      emailAddress: null, notes: null, archived: false };
+    vi.spyOn(TestBed.inject(ContractorsService), 'getAll').mockResolvedValue([
+      contractor, { ...contractor, id: 'c2', archived: true }
+    ]);
+    const component = await open('manager-1', IssueStatus.VALIDATED);
+    await component.loadContractors();
+    expect(component.contractors).toEqual([contractor]);
+    component.transitionPayload.contractorId = contractor.id;
+    expect(component.selectedContractor).toEqual(contractor);
+    const transition = vi.spyOn(issues, 'transition').mockResolvedValue(anIssue({ status: IssueStatus.REPAIR_SCHEDULED }));
+    await component.transitionIssue();
+    expect(transition).toHaveBeenCalledWith('i1', IssueTransitions.SCHEDULE_REPAIR, { contractorId: 'c1' });
+  });
+
   it('loads the issue named in the URL', async () => {
     const component = await open('manager-1');
 
@@ -50,6 +67,37 @@ describe('IssueDetailsComponent', () => {
     expect(component.logs).toHaveLength(1);
     expect(issues.getOneComments).toHaveBeenCalledWith('i1');
     expect(harness.routeNativeElement?.textContent).toContain('ISS-001');
+  });
+
+  it('saves the estimate, actual cost and invoice as a manager', async () => {
+    const component = await open('manager-1', IssueStatus.REPAIRED);
+    const saved = anIssue({ estimatedCost: 150, actualCost: 125, costCurrency: 'NGN', invoiceDocumentId: 'd1' });
+    const update = vi.spyOn(issues, 'setRepairCosts').mockResolvedValue(saved);
+    component.showCostsModal();
+    component.costs = { estimatedCost: 150, actualCost: 125, costCurrency: 'NGN', invoiceDocumentId: 'd1' };
+    await component.saveCosts();
+    expect(update).toHaveBeenCalledWith('i1', component.costs);
+    expect(component.invoiceDocument?.id).toBe('d1');
+    expect(component.isCostsModalVisible).toBe(false);
+  });
+
+  it('displays building-wide issues in read-only form to a unit tenant', async () => {
+    const component = await open('tenant-1');
+    component.issue = anIssue({ isBuildingWide: true, canContribute: false, canViewFacility: false, canManage: false });
+    harness.detectChanges();
+    expect(harness.routeNativeElement?.textContent).toContain('Building-wide issue');
+    expect(buttonTexts(harness.fixture)).not.toContain('Add comment');
+    expect(buttonTexts(harness.fixture)).not.toContain('Provide evidence');
+    expect(harness.routeNativeElement?.querySelector('.facility-link')).toBeNull();
+    expect(harness.routeNativeElement?.querySelector('button[aria-label^="Delete "]')).toBeNull();
+  });
+
+  it('shows recorded costs to tenants without offering editing', async () => {
+    const component = await open('tenant-1');
+    component.issue = anIssue({ actualCost: 125, costCurrency: 'NGN', canManage: false });
+    harness.detectChanges();
+    expect(harness.routeNativeElement?.textContent).toContain('NGN 125.00');
+    expect(buttonTexts(harness.fixture)).not.toContain('Edit costs');
   });
 
   it('shows comments and adds a new one', async () => {

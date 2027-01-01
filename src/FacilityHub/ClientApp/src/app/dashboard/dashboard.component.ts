@@ -22,6 +22,7 @@ export class DashboardComponent {
     { name: 'Dashboard', url: '/dashboard/home', icon: 'home' },
     { name: 'Facilities', url: '/dashboard/facilities', icon: 'building' },
     { name: 'Issues', url: '/dashboard/issues', icon: 'alert' },
+    { name: 'Contractors', url: '/dashboard/contractors', icon: 'tools' },
     { name: 'Profile', url: '/dashboard/profile', icon: 'user' },
   ];
 

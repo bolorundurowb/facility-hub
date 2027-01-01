@@ -394,7 +394,19 @@ input[type='file'].fh-input {
   --cui-modal-padding: 20px 24px;
 }
 
+.modal-header {
+  gap: var(--fh-space-2);
+
+  > .fh-icon-btn {
+    flex: none;
+    align-self: flex-start;
+    margin-inline-start: auto;
+  }
+}
+
 .modal-title {
+  min-width: 0;
+  overflow-wrap: anywhere;
   font-family: var(--fh-font-family-heading);
   font-size: var(--fh-font-size-dialog-title);
   font-weight: var(--fh-font-weight-heading);

@@ -1,5 +1,7 @@
-import { Component, OnInit, ChangeDetectionStrategy } from '@angular/core';
+import { Component, OnInit, ChangeDetectionStrategy, DestroyRef, inject } from '@angular/core';
 import { Title } from '@angular/platform-browser';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { skip } from 'rxjs';
 import {
   FacilitiesService,
   FileDownloadService,
@@ -21,10 +23,12 @@ import {
   styleMap,
 } from '../../utils';
 import {
+  CreateFacilityUnitPayload, FacilityUnit,
   DocumentRes, DocumentType, IssueCategory, IssuePriority, IssueRes, LocationRes,
-  RenewTenancyPayload, RentDuePattern, RentPaymentPayload, SetRentPayload, TenancyPeriodRes, TenantRes
+  MaintenanceSchedule, MaintenanceSchedulePayload, RenewTenancyPayload, RentDuePattern, RentPaymentPayload, SetRentPayload, TenancyPeriodRes, TenantRes
 } from '../../models';
 import { HttpEventType } from '@angular/common/http';
+import { FacilityInvitation } from '../../services/invitations.service';
 
 interface FacilityPersonDto {
   id: string;
@@ -41,6 +45,13 @@ interface FacilityDetailsDto {
   isOwner: boolean;
   isManager: boolean;
   isArchived: boolean;
+  parentId?: string;
+  parentName?: string;
+  canViewParent?: boolean;
+  isBuilding?: boolean;
+  units?: FacilityUnit[];
+  inheritedOwners?: FacilityPersonDto[];
+  inheritedManagers?: FacilityPersonDto[];
   location?: LocationRes;
   tenant?: TenantRes;
   previousTenancies?: TenantRes[];
@@ -91,13 +102,115 @@ interface FacilityIssuePayload {
     standalone: false
 })
 export class FacilityDetailsComponent implements OnInit {
+  private readonly destroyRef = inject(DestroyRef);
   isLoading = true;
+  showUnitForm = false;
+  isCreatingUnit = false;
+  unitPayload: CreateFacilityUnitPayload = { name: '' };
+
+  get canAddUnit() {
+    return this.canAdminister && !this.facility?.parentId && !this.facility?.tenant;
+  }
+
+  get unitOpenIssues() {
+    return this.facility?.units?.filter(unit => !unit.isArchived)
+      .reduce((total, unit) => total + unit.openIssueCount, 0) ?? 0;
+  }
+
+  async createUnit() {
+    this.isCreatingUnit = true;
+    try {
+      await this.facilityService.createUnit(this.facilityId!, this.unitPayload);
+      this.unitPayload = { name: '' };
+      this.showUnitForm = false;
+      await this.load();
+      this.notificationService.showSuccess('Unit created successfully');
+    } catch (e) {
+      this.notificationService.showError(e as string);
+    } finally {
+      this.isCreatingUnit = false;
+    }
+  }
   loadError: string | undefined;
 
   facilityId?: string;
   facility?: FacilityDetailsDto;
   documents: Array<DocumentRes> = [];
   issues: Array<IssueRes> = [];
+  invitations: FacilityInvitation[] = [];
+  invitationError?: string;
+  schedules: MaintenanceSchedule[] = [];
+  scheduleError?: string;
+  isManagingSchedule = false;
+  showScheduleForm = false;
+  scheduleToDelete?: MaintenanceSchedule;
+  scheduleFrequency = 1;
+  schedulePayload: MaintenanceSchedulePayload = this.emptySchedule();
+
+  private emptySchedule(): MaintenanceSchedulePayload {
+    return { taskName: '', category: IssueCategory.OTHER, priority: IssuePriority.MEDIUM, intervalMonths: 1, startDate: '' };
+  }
+
+  async loadSchedules() {
+    this.schedules = [];
+    this.scheduleError = undefined;
+    if (!this.canAdminister) {
+      return;
+    }
+    try {
+      this.schedules = await this.facilityService.getMaintenanceSchedules(this.facilityId!);
+    } catch (e) {
+      this.scheduleError = typeof e === 'string' ? e : 'Maintenance schedules could not be loaded.';
+    }
+  }
+
+  async createSchedule() {
+    this.isManagingSchedule = true;
+    try {
+      const payload = { ...this.schedulePayload, intervalMonths: this.scheduleFrequency || this.schedulePayload.intervalMonths };
+      await this.facilityService.createMaintenanceSchedule(this.facilityId!, payload);
+      this.showScheduleForm = false;
+      this.schedulePayload = this.emptySchedule();
+      this.scheduleFrequency = 1;
+      await this.loadSchedules();
+      this.notificationService.showSuccess('Maintenance schedule created');
+    } catch (e) {
+      this.notificationService.showError(e as string);
+    } finally {
+      this.isManagingSchedule = false;
+    }
+  }
+
+  async manageSchedule(schedule: MaintenanceSchedule, action: 'pause' | 'delete') {
+    this.isManagingSchedule = true;
+    try {
+      if (action === 'delete') {
+        await this.facilityService.deleteMaintenanceSchedule(this.facilityId!, schedule.id);
+      } else {
+        await this.facilityService.pauseMaintenanceSchedule(this.facilityId!, schedule.id, !schedule.isPaused);
+      }
+      this.scheduleToDelete = undefined;
+      await this.loadSchedules();
+      this.notificationService.showSuccess('Maintenance schedule updated');
+    } catch (e) {
+      this.notificationService.showError(e as string);
+    } finally {
+      this.isManagingSchedule = false;
+    }
+  }
+  isLoadingInvitations = false;
+  isManagingInvitation = false;
+  invitationToRevoke?: FacilityInvitation;
+
+  get maintenanceSpend(): { currency: string; total: number }[] {
+    const totals = new Map<string, number>();
+    for (const issue of this.issues) {
+      if (issue.actualCost != null && issue.costCurrency) {
+        totals.set(issue.costCurrency, (totals.get(issue.costCurrency) ?? 0) + issue.actualCost);
+      }
+    }
+    return Array.from(totals, ([currency, total]) => ({ currency, total }));
+  }
 
   hasError = false;
   errorMessage?: string;
@@ -148,6 +261,11 @@ export class FacilityDetailsComponent implements OnInit {
   protected readonly issueCategories = Object.values(IssueCategory);
 
   async ngOnInit() {
+    this.route.params.pipe(skip(1), takeUntilDestroyed(this.destroyRef)).subscribe(() => {
+      this.showUnitForm = false;
+      this.unitPayload = { name: '' };
+      void this.load();
+    });
     await this.load();
   }
 
@@ -163,11 +281,47 @@ export class FacilityDetailsComponent implements OnInit {
       this.issues = await this.facilityService.getOneIssues(facilityId);
 
       this.facilityId = facilityId;
+      await this.loadInvitations();
+      await this.loadSchedules();
     } catch (e: any) {
       this.facility = undefined;
       this.loadError = typeof e === 'string' ? e : 'The facility could not be loaded.';
     } finally {
       this.isLoading = false;
+    }
+  }
+
+  async loadInvitations() {
+    this.invitations = [];
+    this.invitationError = undefined;
+    if (!this.facility?.isOwner && !this.facility?.isManager) {
+      return;
+    }
+    this.isLoadingInvitations = true;
+    try {
+      this.invitations = await this.invitationService.list(this.facilityId!);
+    } catch (e) {
+      this.invitationError = typeof e === 'string' ? e : 'Invitations could not be loaded.';
+    } finally {
+      this.isLoadingInvitations = false;
+    }
+  }
+
+  invitationRole(invitation: FacilityInvitation) {
+    return { FacilityOwner: 'Owner', FacilityManager: 'Manager', FacilityTenant: 'Tenant' }[invitation.type];
+  }
+
+  async manageInvitation(invitation: FacilityInvitation, action: 'resend' | 'revoke') {
+    this.isManagingInvitation = true;
+    try {
+      await this.invitationService[action](this.facilityId!, invitation.id);
+      this.notificationService.showSuccess(action === 'resend' ? 'Invitation resent' : 'Invitation revoked');
+    } catch (e) {
+      this.notificationService.showError(e as string);
+    } finally {
+      this.invitationToRevoke = undefined;
+      await this.loadInvitations();
+      this.isManagingInvitation = false;
     }
   }
 
@@ -513,6 +667,7 @@ export class FacilityDetailsComponent implements OnInit {
       }
       this.isTenancyModalVisible = false;
       this.notificationService.showSuccess('Tenancy updated successfully');
+      await this.loadInvitations();
     } catch (e) {
       this.errorMessage = e as string;
       this.hasError = true;
@@ -548,6 +703,7 @@ export class FacilityDetailsComponent implements OnInit {
 
       this.dismissNewTenantModal();
       this.notificationService.showSuccess('Tenant successfully registered');
+      await this.loadInvitations();
     } catch (e) {
       this.errorMessage = e as string;
       this.hasError = true;

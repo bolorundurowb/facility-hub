@@ -1,4 +1,4 @@
-﻿using FacilityHub.Enums;
+using FacilityHub.Enums;
 using FacilityHub.Models.Data;
 using FacilityHub.Models.DTOs;
 using FacilityHub.Models.Request;
@@ -18,6 +18,8 @@ public interface IFacilityService
 
     Task<Facility> Create(User manager, string name, string address, LocationDto? location);
 
+    Task<Facility> CreateUnit(Facility parent, CreateFacilityUnitReq req);
+    Task<List<FacilityUnitDto>> GetUnits(Guid userId, Guid facilityId);
     Task<Facility> Update(Facility facility, string name, string address, LocationDto? location);
 
     Task Archive(Facility facility);
@@ -36,6 +38,10 @@ public interface IFacilityService
         IUploadResult details);
 
     Task<FacilityInvitation?> FindInvitationById(Guid invitationId);
+    Task<List<FacilityInvitation>> GetInvitations(Guid userId, Guid facilityId);
+    Task<FacilityInvitation?> FindManagedInvitation(Guid userId, Guid facilityId, Guid invitationId);
+    Task ResendInvitation(FacilityInvitation invitation);
+    Task RevokeInvitation(FacilityInvitation invitation);
 
     Task<(Tenant Tenant, FacilityInvitation? Invitation)> SetTenant(Facility facility, User inviter, User? user,
         string name, string emailAddress, string? phoneNumber, DateOnly startsAt, DateOnly endsAt, DateOnly paidAt);

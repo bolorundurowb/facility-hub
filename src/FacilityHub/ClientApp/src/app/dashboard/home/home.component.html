@@ -99,7 +99,7 @@
                 <th scope="row">
                   <a class="fh-code-link" [routerLink]="['/dashboard/issues', issue.id]">{{ issue.code }}</a>
                 </th>
-                <td>{{ issue.description | truncate: 60 : { trailingString: '...' } }}</td>
+                <td>{{ issue.description | truncate: 60 : { trailingString: '...' } }} @if (issue.maintenanceScheduleId) { <div class="muted text-small">Planned maintenance</div> }</td>
                 <td>{{ issue.facilityName }}</td>
                 <td>
                   <span class="status-badge" [ngClass]="getIssueBadgeClass(issue.status)">
@@ -123,6 +123,7 @@
               </span>
             </span>
             <span class="item-title">{{ issue.description }}</span>
+            @if (issue.maintenanceScheduleId) { <span class="muted text-small">Planned maintenance</span> }
             <span class="item-meta">{{ issue.facilityName }}@if (issue.location) {, {{ issue.location }}}</span>
             <span class="item-meta">{{ issue.filedAt | fhDate: true }}</span>
           </a>

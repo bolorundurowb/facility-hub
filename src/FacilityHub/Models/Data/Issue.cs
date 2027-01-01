@@ -1,4 +1,4 @@
-﻿using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations;
 using FacilityHub.Enums;
 using shortid;
 
@@ -10,6 +10,9 @@ public class Issue : Entity
         GenOptions = new(useNumbers: true, useSpecialCharacters: false, length: 8);
 
     public Facility Facility { get; private set; }
+    public Guid? MaintenanceScheduleId { get; private set; }
+    public MaintenanceSchedule? MaintenanceSchedule { get; private set; }
+    public DateOnly? MaintenanceDueDate { get; private set; }
 
     [StringLength(8)]
     public string Code { get; private set; }
@@ -30,6 +33,14 @@ public class Issue : Entity
     public IssuePriority Priority { get; private set; }
 
     public IssueCategory Category { get; private set; }
+
+    public decimal? EstimatedCost { get; private set; }
+
+    public decimal? ActualCost { get; private set; }
+
+    public string? CostCurrency { get; private set; }
+
+    public Guid? InvoiceDocumentId { get; private set; }
 
     public List<Document> Documents { get; set; } = [];
 
@@ -55,7 +66,7 @@ public class Issue : Entity
     private Issue() { }
 #pragma warning restore CS8618
 
-    public Issue(Facility facility, User filer, DateTimeOffset occurredAt, string description, string location,
+    public Issue(Facility facility, User? filer, DateTimeOffset occurredAt, string description, string location,
         string? remedialAction, IssuePriority priority, IssueCategory category)
     {
         Facility = facility;
@@ -76,6 +87,17 @@ public class Issue : Entity
         Log = [new(null, Status, null)];
     }
 
+    public static Issue ForMaintenance(MaintenanceSchedule schedule) =>
+        new(schedule.Facility, null,
+            new DateTimeOffset(schedule.NextDueDate.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero),
+            schedule.TaskName, schedule.Facility.Name, null, schedule.Priority, schedule.Category)
+        {
+            FiledBy = null,
+            MaintenanceSchedule = schedule,
+            MaintenanceScheduleId = schedule.Id,
+            MaintenanceDueDate = schedule.NextDueDate
+        };
+
     public void AddDocument(Document document) => Documents.Add(document);
 
     public IssueComment AddComment(User author, string body)
@@ -83,6 +105,17 @@ public class Issue : Entity
         var comment = new IssueComment(this, author, body);
         Comments.Add(comment);
         return comment;
+    }
+
+    public void SetRepairCosts(decimal? estimatedCost, decimal? actualCost, string? currency, Guid? invoiceDocumentId)
+    {
+        if (estimatedCost < 0 || actualCost < 0)
+            throw new ArgumentOutOfRangeException(nameof(estimatedCost), "Repair costs cannot be negative");
+
+        EstimatedCost = estimatedCost;
+        ActualCost = actualCost;
+        CostCurrency = currency?.ToUpperInvariant();
+        InvoiceDocumentId = invoiceDocumentId;
     }
 
     public void ChangePriority(IssuePriority priority) => Priority = priority;
@@ -99,15 +132,17 @@ public class Issue : Entity
 
     public bool CanScheduleRepair() => Status is IssueStatus.Validated;
 
-    public void ScheduleRepair(User manager, string? notes, string? repairerName, string repairerPhoneNumber,
+    public void ScheduleRepair(User manager, string? notes, string? repairerName, string? repairerPhoneNumber,
         DateOnly? scheduledRepairDate = null, TimeOnly? scheduledRepairStartTime = null,
-        TimeOnly? scheduledRepairEndTime = null)
+        TimeOnly? scheduledRepairEndTime = null, Contractor? contractor = null)
     {
         if (!CanScheduleRepair())
             throw new InvalidOperationException("Only validated issues can be scheduled for repair");
 
         TransitionToStatus(manager, IssueStatus.RepairScheduled, notes);
-        Repairer = new ContactInformation(repairerName, repairerPhoneNumber);
+        Repairer = contractor == null
+            ? new ContactInformation(repairerName, repairerPhoneNumber)
+            : new ContactInformation(contractor.Name, contractor.PhoneNumber, contractor.Id, contractor.EmailAddress, contractor.Trade);
         ScheduledRepairDate = scheduledRepairDate;
         ScheduledRepairStartTime = scheduledRepairStartTime;
         ScheduledRepairEndTime = scheduledRepairEndTime;
@@ -121,6 +156,7 @@ public class Issue : Entity
             throw new InvalidOperationException("Only freshly filed issues can be marked as duplicate");
 
         TransitionToStatus(manager, IssueStatus.Duplicate, notes);
+        AdvanceMaintenance();
     }
 
     public bool CanMarkAsRepaired() => Status is IssueStatus.RepairScheduled;
@@ -131,11 +167,20 @@ public class Issue : Entity
     public bool CanClose(User user) =>
         Status is IssueStatus.Repaired
         && (user.Id == FiledBy?.User?.Id
-            // A vacant facility has no tenant to confirm the repair, so an owner or manager may close it.
+            // A vacant facility or planned maintenance issue has no reporting tenant to confirm the repair.
             || (FiledBy is null && IsOwnerOrManager(user)));
 
-    public void Close(User user) =>
+    public void Close(User user)
+    {
         TransitionToStatus(user, IssueStatus.Closed, null);
+        AdvanceMaintenance();
+    }
+
+    private void AdvanceMaintenance()
+    {
+        if (MaintenanceDueDate is { } due)
+            MaintenanceSchedule?.Advance(due);
+    }
 
     public bool CanReopen(User tenantUser) => Status is IssueStatus.Repaired && tenantUser.Id == FiledBy?.User?.Id;
 
@@ -145,8 +190,7 @@ public class Issue : Entity
     #region Private Helpers
 
     private bool IsOwnerOrManager(User user) =>
-        Facility.Owners?.Any(x => x.Id == user.Id) == true
-        || Facility.Managers?.Any(x => x.Id == user.Id) == true;
+        Facility.IsOwnedBy(user.Id) || Facility.IsManagedBy(user.Id);
 
     private void TransitionToStatus(User manager, IssueStatus transitionTo, string? notes)
     {

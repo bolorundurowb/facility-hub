@@ -9,12 +9,13 @@
       @if (issue) {
         <p class="fh-page-subtitle">
           Issue {{ issue.code }} at
-          @if (issue.facilityId) {
+          @if (issue.facilityId && issue.canViewFacility !== false) {
             <a class="facility-link" [routerLink]="['/dashboard/facilities', issue.facilityId]">{{ issue.facilityName }}</a>
           } @else {
             {{ issue.facilityName }}
           }
         </p>
+        @if (issue.isBuildingWide) { <p class="fh-page-subtitle">Building-wide issue</p> }
       }
     </div>
     @if (issue && !isLoading && !loadError) {
@@ -95,6 +96,7 @@
       </div>
       <dl class="fh-detail-grid">
         <div><dt>Description</dt><dd>{{ issue.description }}</dd></div>
+        @if (issue.maintenanceScheduleId) { <div><dt>Planned maintenance</dt><dd>Due {{ issue.maintenanceDueDate | fhDate }}</dd></div> }
         <div><dt>Location</dt><dd>{{ issue.location }}</dd></div>
         <div><dt>Remedial action taken</dt><dd>{{ issue.remedialAction || 'None' }}</dd></div>
         <div><dt>Occurred</dt><dd>{{ issue.occurredAt | fhDate: true }}</dd></div>
@@ -110,6 +112,26 @@
       </dl>
     </section>
 
+    <section class="fh-card">
+      <div class="fh-card-header">
+        <h2>Repair costs</h2>
+        @if (!isTenant) {
+          <button class="fh-btn" type="button" (click)="showCostsModal()">Edit costs</button>
+        }
+      </div>
+      <dl class="fh-detail-grid">
+        <div><dt>Estimated cost</dt><dd>{{ issue.estimatedCost != null ? (issue.costCurrency + ' ' + (issue.estimatedCost | number:'1.2-2')) : 'Not recorded' }}</dd></div>
+        <div><dt>Actual cost</dt><dd>{{ issue.actualCost != null ? (issue.costCurrency + ' ' + (issue.actualCost | number:'1.2-2')) : 'Not recorded' }}</dd></div>
+        <div><dt>Invoice or receipt</dt><dd>
+          @if (invoiceDocument; as document) {
+            <button class="fh-btn" type="button" (click)="downloadFile(document)">{{ document.fileName }}</button>
+          } @else {
+            Not linked
+          }
+        </dd></div>
+      </dl>
+    </section>
+
     @if (issue.repairer) {
       <section class="fh-card">
         <div class="fh-card-header">
@@ -118,6 +140,8 @@
         <dl class="fh-detail-grid">
           <div><dt>Name</dt><dd>{{ issue.repairer.name || 'Not given' }}</dd></div>
           <div><dt>Phone number</dt><dd>{{ issue.repairer.phoneNumber || 'Not given' }}</dd></div>
+          @if (issue.repairer.trade) { <div><dt>Trade</dt><dd>{{ issue.repairer.trade }}</dd></div> }
+          @if (issue.repairer.emailAddress) { <div><dt>Email address</dt><dd>{{ issue.repairer.emailAddress }}</dd></div> }
         </dl>
       </section>
     }
@@ -125,16 +149,20 @@
     <section class="fh-card">
       <div class="fh-card-header">
         <h2>Documents</h2>
+        @if (issue.canContribute !== false) {
         <button class="fh-btn" type="button" (click)="showDocumentModal()">
           <fh-icon name="upload" [size]="18"></fh-icon>
           {{ uploadLabel }}
         </button>
+        }
       </div>
       @if (!documents.length) {
         <div class="fh-state">
           <fh-icon name="file" [size]="28"></fh-icon>
           <p class="state-title">No documents yet</p>
-          @if (isTenant) {
+          @if (issue.canContribute === false) {
+            <p>No shared evidence has been added.</p>
+          } @else if (isTenant) {
             <p>Add photos or video that show the problem, so the manager can see it.</p>
           } @else {
             <p>Add photos, video or proof of refund for this issue.</p>
@@ -219,7 +247,7 @@
       </div>
       @if (!comments.length) {
         <div class="fh-state">
-          <p>No comments have been added to this issue. Add a comment to start the conversation.</p>
+          <p>No comments have been added to this issue.</p>
         </div>
       } @else {
         <ol class="timeline">
@@ -236,6 +264,7 @@
           }
         </ol>
       }
+      @if (issue.canContribute !== false) {
       <form class="fh-card-body fh-dialog-form comment-form" (ngSubmit)="addComment()">
         @if (commentError) {
           <div class="fh-alert fh-alert-danger" role="alert">{{ commentError }}</div>
@@ -248,6 +277,7 @@
           <button class="fh-btn fh-btn-primary" type="submit" [disabled]="isAddingComment || !commentBody.trim()">Add comment</button>
         </div>
       </form>
+      }
     </section>
   }
 </div>
@@ -257,9 +287,11 @@
     <button class="fh-icon-btn" type="button" [attr.aria-label]="'Download ' + document.fileName" (click)="downloadFile(document)">
       <fh-icon name="download"></fh-icon>
     </button>
+    @if (issue?.canContribute !== false) {
     <button class="fh-icon-btn fh-icon-btn-danger" type="button" [attr.aria-label]="'Delete ' + document.fileName" (click)="showDeleteModal(document)">
       <fh-icon name="trash"></fh-icon>
     </button>
+    }
   </div>
 </ng-template>
 
@@ -330,6 +362,27 @@
       }
       @if (issue?.status === 'Validated') {
         <div class="fh-field">
+          <label class="fh-label" for="issue-contractor">Contractor</label>
+          <select class="fh-input" name="contractor" id="issue-contractor" [(ngModel)]="transitionPayload.contractorId" [disabled]="contractorsLoading">
+            <option [ngValue]="undefined">{{ contractorsLoading ? 'Loading contractors…' : 'Enter contact manually' }}</option>
+            @for (contractor of contractors; track contractor.id) {
+              <option [value]="contractor.id">{{ contractor.name }} · {{ contractor.trade }}</option>
+            }
+          </select>
+          @if (contractorLoadError) {
+            <div class="fh-alert fh-alert-warning">Could not load contractors. <button type="button" class="fh-btn fh-btn-text" (click)="loadContractors()">Try again</button></div>
+          }
+          <div class="help">Select a saved repairer or enter a one-off contact. <a routerLink="/dashboard/contractors" target="_blank" rel="noopener">Manage contractors</a></div>
+        </div>
+        @if (selectedContractor; as contractor) {
+          <div class="fh-card fh-card-body">
+            <strong>{{ contractor.name }}</strong>
+            <div>{{ contractor.trade }} · {{ contractor.phoneNumber }}</div>
+            @if (contractor.emailAddress) { <div>{{ contractor.emailAddress }}</div> }
+            <div class="help">Contact details will be saved with this repair.</div>
+          </div>
+        } @else {
+        <div class="fh-field">
           <label class="fh-label" for="issue-repairer-name">Repairer name</label>
           <input id="issue-repairer-name" class="fh-input" name="issue-repairer-name" [(ngModel)]="transitionPayload.repairerName"/>
         </div>
@@ -337,6 +390,7 @@
           <label class="fh-label" for="issue-repairer-phone">Repairer phone number</label>
           <input id="issue-repairer-phone" class="fh-input" name="issue-repairer-phone" type="tel" [(ngModel)]="transitionPayload.repairerPhoneNumber"/>
         </div>
+        }
         <div class="fh-field">
           <label class="fh-label" for="issue-scheduled-repair-date">Repair date <span class="fh-optional">(optional)</span></label>
           <input id="issue-scheduled-repair-date" class="fh-input" type="date" name="issue-scheduled-repair-date" aria-describedby="issue-scheduled-repair-help" [(ngModel)]="transitionPayload.scheduledRepairDate"/>
@@ -352,6 +406,34 @@
             <input id="issue-scheduled-repair-end-time" class="fh-input" type="time" name="issue-scheduled-repair-end-time" [(ngModel)]="transitionPayload.scheduledRepairEndTime"/>
           </div>
         </div>
+      }
+      @if (transitionPayload.repairCosts; as repairCosts) {
+        <div class="fh-field-row">
+          <div class="fh-field">
+            @if (issue?.status === 'Validated') {
+              <label class="fh-label" for="transition-estimate">Estimated cost <span class="fh-optional">(optional)</span></label>
+              <input class="fh-input" id="transition-estimate" name="estimate" type="number" min="0" step="0.01" [(ngModel)]="repairCosts.estimatedCost"/>
+            } @else {
+              <label class="fh-label" for="transition-actual">Actual cost <span class="fh-optional">(optional)</span></label>
+              <input class="fh-input" id="transition-actual" name="actual" type="number" min="0" step="0.01" [(ngModel)]="repairCosts.actualCost"/>
+            }
+          </div>
+          <div class="fh-field">
+            <label class="fh-label" for="transition-currency">Currency code</label>
+            <input class="fh-input" id="transition-currency" name="currency" maxlength="3" placeholder="e.g. NGN" [(ngModel)]="repairCosts.costCurrency"/>
+          </div>
+        </div>
+        @if (issue?.status === 'RepairScheduled') {
+          <div class="fh-field">
+            <label class="fh-label" for="transition-invoice">Invoice or receipt <span class="fh-optional">(optional)</span></label>
+            <select class="fh-input" id="transition-invoice" name="invoice" [(ngModel)]="repairCosts.invoiceDocumentId">
+              <option [ngValue]="null">No document linked</option>
+              @for (document of documents; track document.id) {
+                <option [value]="document.id">{{ document.fileName }}</option>
+              }
+            </select>
+          </div>
+        }
       }
       <div class="fh-field">
         <label class="fh-label" for="issue-transition-notes">Notes <span class="fh-optional">(optional)</span></label>
@@ -460,5 +542,41 @@
   <c-modal-footer>
     <button class="fh-btn" type="button" [disabled]="isTransitioning" (click)="dismissReopenModal()">Cancel</button>
     <button class="fh-btn fh-btn-danger" type="button" [disabled]="isTransitioning" (click)="reopenIssue()">Reopen issue</button>
+  </c-modal-footer>
+</c-modal>
+
+<c-modal backdrop="static" [(visible)]="isCostsModalVisible">
+  <c-modal-header><h2 cModalTitle>Edit repair costs</h2></c-modal-header>
+  <c-modal-body>
+    <form class="fh-dialog-form">
+      @if (hasError) {
+        <div class="fh-alert fh-alert-danger" role="alert">{{ errorMessage }}</div>
+      }
+      <div class="fh-field">
+        <label class="fh-label" for="repair-estimate">Estimated cost</label>
+        <input class="fh-input" id="repair-estimate" name="estimate" type="number" min="0" step="0.01" [(ngModel)]="costs.estimatedCost"/>
+      </div>
+      <div class="fh-field">
+        <label class="fh-label" for="repair-actual">Actual cost</label>
+        <input class="fh-input" id="repair-actual" name="actual" type="number" min="0" step="0.01" [(ngModel)]="costs.actualCost"/>
+      </div>
+      <div class="fh-field">
+        <label class="fh-label" for="repair-currency">Currency code</label>
+        <input class="fh-input" id="repair-currency" name="currency" maxlength="3" placeholder="e.g. NGN" [(ngModel)]="costs.costCurrency"/>
+      </div>
+      <div class="fh-field">
+        <label class="fh-label" for="repair-invoice">Invoice or receipt <span class="fh-optional">(optional)</span></label>
+        <select class="fh-input" id="repair-invoice" name="invoice" [(ngModel)]="costs.invoiceDocumentId">
+          <option [ngValue]="null">No document linked</option>
+          @for (document of documents; track document.id) {
+            <option [value]="document.id">{{ document.fileName }}</option>
+          }
+        </select>
+      </div>
+    </form>
+  </c-modal-body>
+  <c-modal-footer>
+    <button class="fh-btn" type="button" [disabled]="isSavingCosts" (click)="isCostsModalVisible = false">Cancel</button>
+    <button class="fh-btn fh-btn-primary" type="button" [disabled]="isSavingCosts" (click)="saveCosts()">Save costs</button>
   </c-modal-footer>
 </c-modal>

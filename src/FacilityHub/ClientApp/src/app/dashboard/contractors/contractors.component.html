@@ -1,0 +1,87 @@
+<section class="fh-page">
+  <header class="fh-page-header">
+    <div class="fh-page-header-text">
+      <h1>Contractors</h1>
+      <p class="fh-page-subtitle">Keep trusted repairers in one place and assign them to repairs.</p>
+    </div>
+    <button type="button" class="fh-btn fh-btn-primary" (click)="open()"><fh-icon name="plus"></fh-icon> Add contractor</button>
+  </header>
+  @if (success) {
+    <div class="fh-alert fh-alert-success" role="status">{{ success }}</div>
+  }
+  @if (loading) {
+    <div class="fh-state"><span class="fh-spinner"></span> Loading contractors…</div>
+  } @else if (error) {
+    <div class="fh-state"><p>{{ error }}</p><button class="fh-btn" (click)="load()">Try again</button></div>
+  } @else {
+    <section class="fh-card directory">
+      <div class="directory-toolbar">
+        <div class="tabs" aria-label="Contractor status">
+          <button class="fh-btn" [class.selected]="!archived" [attr.aria-pressed]="!archived" (click)="archived = false">Active <span>{{ activeCount }}</span></button>
+          <button class="fh-btn" [class.selected]="archived" [attr.aria-pressed]="archived" (click)="archived = true">Archived <span>{{ archivedCount }}</span></button>
+        </div>
+        <div class="search"><label class="fh-label" for="contractor-search">Search contractors</label>
+          <input class="fh-input" id="contractor-search" type="search" [(ngModel)]="search" placeholder="Name, trade or contact"></div>
+      </div>
+      @if (filtered.length) {
+        <div class="fh-wide-only">
+          <table class="fh-table">
+            <thead><tr><th>Contractor</th><th>Trade</th><th>Contact</th><th>Notes</th>@if (!archived) {<th>Actions</th>}</tr></thead>
+            <tbody>
+              @for (contractor of filtered; track contractor.id) {
+                <tr>
+                  <td><div class="person"><span class="fh-avatar">{{ contractor.name.charAt(0).toUpperCase() }}</span><strong>{{ contractor.name }}</strong></div></td>
+                  <td><span class="trade">{{ contractor.trade }}</span></td>
+                  <td><div class="contact"><a [href]="'tel:' + contractor.phoneNumber">{{ contractor.phoneNumber }}</a>@if (contractor.emailAddress) {<a [href]="'mailto:' + contractor.emailAddress">{{ contractor.emailAddress }}</a>}</div></td>
+                  <td class="notes">{{ contractor.notes || '—' }}</td>
+                  @if (!archived) { <td><div class="actions"><button class="fh-btn" (click)="open(contractor)">Edit</button><button class="fh-btn fh-btn-text" (click)="confirmArchive(contractor)">Archive</button></div></td> }
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        <div class="fh-narrow-only">
+          @for (contractor of filtered; track contractor.id) {
+            <article class="mobile-row">
+              <div class="person"><span class="fh-avatar">{{ contractor.name.charAt(0).toUpperCase() }}</span><div><strong>{{ contractor.name }}</strong><div class="trade">{{ contractor.trade }}</div></div></div>
+              <div class="contact"><a [href]="'tel:' + contractor.phoneNumber">{{ contractor.phoneNumber }}</a>@if (contractor.emailAddress) {<a [href]="'mailto:' + contractor.emailAddress">{{ contractor.emailAddress }}</a>}</div>
+              @if (contractor.notes) { <p class="notes">{{ contractor.notes }}</p> }
+              @if (!archived) { <div class="actions"><button class="fh-btn" (click)="open(contractor)">Edit</button><button class="fh-btn fh-btn-text" (click)="confirmArchive(contractor)">Archive</button></div> }
+            </article>
+          }
+        </div>
+      } @else {
+        <div class="fh-state empty">
+          <fh-icon name="user" [size]="32"></fh-icon>
+          <h2>{{ search ? 'No matching contractors' : archived ? 'No archived contractors' : 'Your directory is empty' }}</h2>
+          <p>{{ search ? 'Try a different name, trade or contact.' : archived ? 'Archived contractors will appear here.' : 'Add your first trusted repairer to save time scheduling repairs.' }}</p>
+          @if (search) { <button class="fh-btn" (click)="search = ''">Clear search</button> }
+          @else if (!archived) { <button class="fh-btn fh-btn-primary" (click)="open()">Add contractor</button> }
+        </div>
+      }
+    </section>
+  }
+</section>
+
+<c-modal backdrop="static" [(visible)]="dialogOpen">
+  <c-modal-header><h2 cModalTitle>{{ editing ? 'Edit contractor' : 'Add contractor' }}</h2><button class="fh-icon-btn" aria-label="Cancel" [disabled]="saving" (click)="dialogOpen = false"><fh-icon name="close"></fh-icon></button></c-modal-header>
+  <c-modal-body>
+    <form #contractorForm="ngForm" class="fh-dialog-form" (ngSubmit)="save()">
+      @if (formError) { <div class="fh-alert fh-alert-danger" role="alert">{{ formError }}</div> }
+      <div class="fh-field"><label class="fh-label" for="contractor-name">Name</label><input class="fh-input" id="contractor-name" name="name" required maxlength="256" [(ngModel)]="draft.name" placeholder="e.g. Adebayo Plumbing"></div>
+      <div class="fh-field"><label class="fh-label" for="contractor-trade">Trade</label><input class="fh-input" id="contractor-trade" name="trade" required maxlength="100" [(ngModel)]="draft.trade" placeholder="e.g. Plumbing"></div>
+      <div class="fh-field"><label class="fh-label" for="contractor-phone">Phone number</label><input class="fh-input" id="contractor-phone" name="phone" type="tel" required maxlength="25" [(ngModel)]="draft.phoneNumber"></div>
+      <div class="fh-field"><label class="fh-label" for="contractor-email">Email address <span class="fh-optional">(optional)</span></label><input class="fh-input" id="contractor-email" name="email" type="email" email maxlength="256" [(ngModel)]="draft.emailAddress"></div>
+      <div class="fh-field"><label class="fh-label" for="contractor-notes">Notes <span class="fh-optional">(optional)</span></label><textarea class="fh-input" id="contractor-notes" name="notes" maxlength="2048" rows="3" [(ngModel)]="draft.notes" placeholder="Availability, service area or other useful details"></textarea></div>
+    </form>
+  </c-modal-body>
+  <c-modal-footer><button class="fh-btn" [disabled]="saving" (click)="dialogOpen = false">Cancel</button><button class="fh-btn fh-btn-primary" [disabled]="saving || contractorForm.invalid || !draft.name.trim() || !draft.trade.trim() || !draft.phoneNumber.trim()" (click)="save()">{{ saving ? 'Saving…' : editing ? 'Save changes' : 'Add contractor' }}</button></c-modal-footer>
+</c-modal>
+<c-modal backdrop="static" [visible]="!!archiving">
+  <c-modal-header><h2 cModalTitle>Archive contractor?</h2></c-modal-header>
+  <c-modal-body>
+    @if (formError) { <div class="fh-alert fh-alert-danger" role="alert">{{ formError }}</div> }
+    <p><strong>{{ archiving?.name }}</strong> will be removed from the repair scheduling list. Previous repairs will keep their recorded contact details.</p>
+  </c-modal-body>
+  <c-modal-footer><button class="fh-btn" [disabled]="saving" (click)="archiving = undefined">Cancel</button><button class="fh-btn fh-btn-danger" [disabled]="saving" (click)="archive()">{{ saving ? 'Archiving…' : 'Archive contractor' }}</button></c-modal-footer>
+</c-modal>

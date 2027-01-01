@@ -2,7 +2,7 @@ import { Inject, Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { asPromise, toHttpParams } from '../utils';
 import { Observable } from 'rxjs';
-import { FacilityListQuery, FacilityPortfolioEntry, FacilitySummary, PagedRes, RenewTenancyPayload, RentPaymentPayload, SetRentPayload } from '../models';
+import { CreateFacilityUnitPayload, MaintenanceSchedule, MaintenanceSchedulePayload, FacilityListQuery, FacilityPortfolioEntry, FacilitySummary, PagedRes, RenewTenancyPayload, RentPaymentPayload, SetRentPayload } from '../models';
 
 @Injectable({
   providedIn: 'root'
@@ -55,6 +55,26 @@ export class FacilitiesService {
 
   getOneIssues(facilityId: string): Promise<any[]> {
     return asPromise(this.http.get<any>(`${this.apiBaseUrl}/${facilityId}/issues`));
+  }
+
+  createUnit(facilityId: string, payload: CreateFacilityUnitPayload): Promise<any> {
+    return asPromise(this.http.post<any>(`${this.apiBaseUrl}/${facilityId}/units`, payload));
+  }
+
+  getMaintenanceSchedules(facilityId: string): Promise<MaintenanceSchedule[]> {
+    return asPromise(this.http.get<MaintenanceSchedule[]>(`${this.apiBaseUrl}/${facilityId}/maintenance-schedules`));
+  }
+
+  createMaintenanceSchedule(facilityId: string, payload: MaintenanceSchedulePayload): Promise<MaintenanceSchedule> {
+    return asPromise(this.http.post<MaintenanceSchedule>(`${this.apiBaseUrl}/${facilityId}/maintenance-schedules`, payload));
+  }
+
+  pauseMaintenanceSchedule(facilityId: string, id: string, isPaused: boolean): Promise<void> {
+    return asPromise(this.http.patch<void>(`${this.apiBaseUrl}/${facilityId}/maintenance-schedules/${id}`, { isPaused }));
+  }
+
+  deleteMaintenanceSchedule(facilityId: string, id: string): Promise<void> {
+    return asPromise(this.http.delete<void>(`${this.apiBaseUrl}/${facilityId}/maintenance-schedules/${id}`));
   }
 
   create(payload: any): Promise<any> {

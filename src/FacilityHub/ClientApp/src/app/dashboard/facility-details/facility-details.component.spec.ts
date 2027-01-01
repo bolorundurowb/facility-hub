@@ -1,4 +1,4 @@
-﻿import { TestBed } from '@angular/core/testing';
+import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import * as Leaflet from 'leaflet';
@@ -7,6 +7,7 @@ import { HttpResponse } from '@angular/common/http';
 import { Subject } from 'rxjs';
 import { FacilitiesService, FileDownloadService, InvitationsService, IssuesService, NotificationService } from '../../services';
 import { provideTestHttp } from '../../../testing/providers';
+import { IssueCategory, IssuePriority } from '../../models';
 import { aDocument, anIssue } from '../../../testing/data';
 import { buttonTexts } from '../../../testing/dom';
 
@@ -29,6 +30,8 @@ describe('FacilityDetailsComponent', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({ providers: provideTestHttp() });
     facilities = TestBed.inject(FacilitiesService);
+    vi.spyOn(TestBed.inject(InvitationsService), 'list').mockResolvedValue([]);
+    vi.spyOn(facilities, 'getMaintenanceSchedules').mockResolvedValue([]);
     vi.spyOn(facilities, 'getOneDocuments').mockResolvedValue([ aDocument('d1'), aDocument('d2') ]);
     vi.spyOn(facilities, 'getOneIssues').mockResolvedValue([ anIssue({ id: 'i1' }) ]);
   });
@@ -53,6 +56,97 @@ describe('FacilityDetailsComponent', () => {
     expect(component.issues.map(i => i.id)).toEqual([ 'i1' ]);
   });
 
+  it('creates a unit, displays the building roll-up and navigates to a unit', async () => {
+    const component = await open();
+    const unit = { id: 'u1', name: 'Flat 1', isArchived: false, isOccupied: true, openIssueCount: 2 };
+    const create = vi.spyOn(facilities, 'createUnit').mockResolvedValue(unit);
+    vi.mocked(facilities.getOne).mockResolvedValue({ ...facility, isBuilding: true, units: [unit] });
+    component.unitPayload = { name: 'Flat 1' };
+    await component.createUnit();
+    harness.detectChanges();
+
+    expect(create).toHaveBeenCalledWith('f1', { name: 'Flat 1' });
+    expect(page()).toContain('Flat 1');
+    expect(page()).toContain('2 open issues');
+    expect(buttonTexts(harness.fixture)).not.toContain('Add tenant details');
+
+    vi.mocked(facilities.getOne).mockResolvedValue({ ...facility, id: unit.id, name: unit.name,
+      parentId: 'f1', parentName: 'Block A', canViewParent: true });
+    await harness.navigateByUrl('/dashboard/facilities/u1', FacilityDetailsComponent);
+    await harness.fixture.whenStable();
+    harness.detectChanges();
+    expect(facilities.getOne).toHaveBeenCalledWith('u1');
+    expect(page()).toContain('Unit in');
+    expect(page()).toContain('Block A');
+    expect(buttonTexts(harness.fixture)).not.toContain('Add unit');
+  });
+
+  it('shows shared building issues on a tenant unit without a building administration link', async () => {
+    vi.mocked(facilities.getOneIssues).mockResolvedValue([
+      anIssue({ facilityId: 'building', facilityName: 'Block A', isBuildingWide: true })
+    ]);
+    await open({ isTenant: true, isManager: false, parentId: 'building', parentName: 'Block A', canViewParent: false });
+    expect(page()).toContain('Building-wide issue');
+    expect(buttonTexts(harness.fixture)).not.toContain('Add unit');
+    expect(harness.routeNativeElement?.querySelector('a[href="/dashboard/facilities/building"]')).toBeNull();
+  });
+
+  it('lists planned maintenance and lets a manager create, pause and delete a schedule', async () => {
+    const payload = {
+      taskName: 'Inspect boiler', category: IssueCategory.HEATING_AND_COOLING,
+      priority: IssuePriority.HIGH, intervalMonths: 3, startDate: '2035-01-31'
+    };
+    const schedule = { ...payload, id: 's1', nextDueDate: payload.startDate, isPaused: false };
+    vi.mocked(facilities.getMaintenanceSchedules).mockResolvedValue([schedule]);
+    vi.mocked(facilities.getOneIssues).mockResolvedValue([anIssue({ maintenanceScheduleId: schedule.id })]);
+    vi.spyOn(facilities, 'createMaintenanceSchedule').mockResolvedValue(schedule);
+    vi.spyOn(facilities, 'pauseMaintenanceSchedule').mockResolvedValue(undefined);
+    vi.spyOn(facilities, 'deleteMaintenanceSchedule').mockResolvedValue(undefined);
+
+    const component = await open();
+    expect(page()).toContain('Inspect boiler');
+    expect(page()).toContain('Planned maintenance');
+    expect(page()).toContain('Active');
+
+    component.schedulePayload = payload;
+    component.scheduleFrequency = 3;
+    await component.createSchedule();
+    expect(facilities.createMaintenanceSchedule).toHaveBeenCalledWith('f1', payload);
+
+    vi.mocked(facilities.getMaintenanceSchedules).mockResolvedValue([{ ...schedule, isPaused: true }]);
+    await component.manageSchedule(schedule, 'pause');
+    harness.detectChanges();
+    expect(facilities.pauseMaintenanceSchedule).toHaveBeenCalledWith('f1', 's1', true);
+    expect(page()).toContain('Paused');
+
+    vi.mocked(facilities.getMaintenanceSchedules).mockResolvedValue([]);
+    await component.manageSchedule(schedule, 'delete');
+    harness.detectChanges();
+    expect(facilities.deleteMaintenanceSchedule).toHaveBeenCalledWith('f1', 's1');
+    expect(page()).toContain('No maintenance schedules yet.');
+  });
+
+  it('hides maintenance schedule management from tenants', async () => {
+    await open({ isManager: false, isTenant: true });
+    expect(facilities.getMaintenanceSchedules).not.toHaveBeenCalled();
+    expect(page()).not.toContain('Maintenance schedules');
+  });
+
+  it('totals actual repair costs by currency from visible issues', async () => {
+    vi.mocked(facilities.getOneIssues).mockResolvedValue([
+      anIssue({ actualCost: 100, costCurrency: 'NGN' }),
+      anIssue({ actualCost: 50, costCurrency: 'NGN' }),
+      anIssue({ actualCost: 10, costCurrency: 'GBP' }),
+      anIssue({ estimatedCost: 200, costCurrency: 'NGN' })
+    ]);
+    const component = await open();
+    expect(component.maintenanceSpend).toEqual([
+      { currency: 'NGN', total: 150 },
+      { currency: 'GBP', total: 10 }
+    ]);
+    expect(page()).toContain('150.00');
+  });
+
   it('stops loading when the facility cannot be found', async () => {
     vi.spyOn(facilities, 'getOne').mockRejectedValue('Not found');
     const fixture = TestBed.createComponent(FacilityDetailsComponent);
@@ -67,6 +161,23 @@ describe('FacilityDetailsComponent', () => {
     const component = await open();
 
     expect(component.getMapOptions(facility).center).toEqual(new Leaflet.LatLng(7.2, 5.55));
+  });
+
+  it('displays invitation history and refreshes after a resend', async () => {
+    const invitations = TestBed.inject(InvitationsService);
+    const pending = {
+      id: 'invite1', type: 'FacilityOwner' as const, emailAddress: 'owner@example.com',
+      invitedBy: 'Mary Manager', expiresAt: '2027-01-01T00:00:00Z', status: 'Pending' as const
+    };
+    vi.mocked(invitations.list).mockResolvedValue([pending, { ...pending, id: 'invite2', status: 'Revoked' }]);
+    vi.spyOn(invitations, 'resend').mockResolvedValue(undefined);
+    const component = await open();
+    expect(page()).toContain('owner@example.com');
+    expect(page()).toContain('Revoked');
+    expect(buttonTexts(harness.fixture).filter(text => text === 'Resend')).toHaveLength(1);
+    await component.manageInvitation(pending, 'resend');
+    expect(invitations.resend).toHaveBeenCalledWith('f1', 'invite1');
+    expect(invitations.list).toHaveBeenCalledTimes(2);
   });
 
   describe('actions offered', () => {

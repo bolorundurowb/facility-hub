@@ -82,6 +82,8 @@
             <div class="facility-body">
               <h2 class="facility-name">{{ facility.name }}</h2>
               <p class="facility-address">{{ facility.address }}</p>
+              @if (facility.isBuilding) { <p class="facility-address">Building</p> }
+              @if (facility.parentId) { <p class="facility-address">Unit</p> }
               <a class="view-details" [routerLink]="['/dashboard/facilities', facility.id]">
                 View details<span class="fh-visually-hidden"> for {{ facility.name }}</span>
                 <fh-icon name="arrow-right" [size]="16"></fh-icon>

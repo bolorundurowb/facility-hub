@@ -1,7 +1,10 @@
-﻿namespace FacilityHub.Models.Request;
+namespace FacilityHub.Models.Request;
 
 public class ReadyToRepairReq : IssueStatusChangeReq
 {
+    public Guid? ContractorId { get; set; }
+
+    public RepairCostsReq? RepairCosts { get; set; }
     public string? RepairerName { get; set; }
 
     public string? RepairerPhoneNumber { get; set; }

@@ -1,4 +1,4 @@
-﻿using FacilityHub.Enums;
+using FacilityHub.Enums;
 using FacilityHub.Extensions;
 using FacilityHub.Models.Data;
 using FacilityHub.Models.Request;
@@ -15,7 +15,7 @@ public class IssuesController(
     IIssueService issueService,
     IUserService userService,
     IMediaHandlerService mediaService,
-    IDocumentService documentService)
+    IDocumentService documentService, IContractorService contractorService)
     : ApiController(mapper)
 {
     [HttpGet("")]
@@ -98,6 +98,9 @@ public class IssuesController(
         if (issue == null)
             return NotFound("Issue not found");
 
+        if (!await CanContribute(issue, userId))
+            return Forbidden("Shared building issues are read-only for unit tenants");
+
         await using var stream = req.File.OpenReadStream();
         var result = await mediaService.UploadAsync(req.File.FileName, stream);
 
@@ -136,6 +139,10 @@ public class IssuesController(
         var document = await issueService.FindDocument(userId, issueId, documentId);
 
         if (document == null)
+            return NotFound("Document not found");
+
+        var issue = await issueService.FindById(userId, issueId);
+        if (issue == null || !await CanContribute(issue, userId))
             return NotFound("Document not found");
 
         await mediaService.DeleteAsync(document.ExternalId);
@@ -199,9 +206,33 @@ public class IssuesController(
         if (issue == null)
             return NotFound("Issue not found");
 
+        if (!await CanContribute(issue, userId))
+            return Forbidden("Shared building issues are read-only for unit tenants");
+
         var comment = await issueService.AddComment(issue, user, req.Body);
 
         return Created(Mapper.Map<IssueCommentRes>(comment));
+    }
+
+    [HttpPatch("{issueId:guid}/repair-costs")]
+    [ProducesResponseType(typeof(IssueRes), 200)]
+    public async Task<IActionResult> SetRepairCosts(Guid issueId, [FromBody] RepairCostsReq req)
+    {
+        var userId = User.GetCallerId();
+        var issue = await issueService.FindById(userId, issueId);
+
+        if (issue == null)
+            return NotFound("Issue not found");
+
+        if (!await facilityService.IsOwnerOrManager(userId, issue.Facility.Id))
+            return Forbidden("You cannot manage this issue");
+
+        if (req.InvoiceDocumentId is { } documentId &&
+            await issueService.FindDocument(userId, issueId, documentId) == null)
+            return NotFound("Invoice document not found on this issue");
+
+        await issueService.SetRepairCosts(issue, req);
+        return Ok(await ToIssueRes(issue, userId, await userService.FindById(userId)));
     }
 
     [HttpPatch("{issueId:guid}/priority")]
@@ -280,8 +311,18 @@ public class IssuesController(
         if (!issue.CanScheduleRepair())
             return BadRequest("Issue cannot be scheduled for repair");
 
+        var contractor = req.ContractorId.HasValue
+            ? await contractorService.FindActive(userId, req.ContractorId.Value)
+            : null;
+        if (req.ContractorId.HasValue && contractor == null)
+            return NotFound("Contractor not found");
+
+        if (req.RepairCosts?.InvoiceDocumentId is { } documentId &&
+            await issueService.FindDocument(userId, issueId, documentId) == null)
+            return NotFound("Invoice document not found on this issue");
+
         await issueService.ScheduleRepair(issue, user, req.Notes, req.RepairerName, req.RepairerPhoneNumber,
-            req.ScheduledRepairDate, req.ScheduledRepairStartTime, req.ScheduledRepairEndTime);
+            req.ScheduledRepairDate, req.ScheduledRepairStartTime, req.ScheduledRepairEndTime, req.RepairCosts, contractor);
 
         return Ok(await ToIssueRes(issue, userId, user));
     }
@@ -318,7 +359,7 @@ public class IssuesController(
     [ProducesResponseType(typeof(IssueRes), 200)]
     [ProducesResponseType(typeof(GenericRes), 400)]
     [ProducesResponseType(typeof(GenericRes), 404)]
-    public async Task<IActionResult> MarkAsRepaired(Guid issueId, [FromBody] IssueStatusChangeReq req)
+    public async Task<IActionResult> MarkAsRepaired(Guid issueId, [FromBody] CompleteRepairReq req)
     {
         var userId = User.GetCallerId();
         var user = await userService.FindById(userId);
@@ -337,7 +378,11 @@ public class IssuesController(
         if (!issue.CanMarkAsRepaired())
             return BadRequest("Issue cannot be marked as repaired");
 
-        await issueService.MarkAsRepaired(issue, user, req.Notes);
+        if (req.RepairCosts?.InvoiceDocumentId is { } documentId &&
+            await issueService.FindDocument(userId, issueId, documentId) == null)
+            return NotFound("Invoice document not found on this issue");
+
+        await issueService.MarkAsRepaired(issue, user, req.Notes, req.RepairCosts);
 
         return Ok(await ToIssueRes(issue, userId, user));
     }
@@ -372,8 +417,14 @@ public class IssuesController(
         var response = Mapper.Map<IssueRes>(issue);
         response.CanManage = await facilityService.IsOwnerOrManager(userId, issue.Facility.Id);
         response.CanClose = user != null && issue.CanClose(user);
+        response.CanContribute = await CanContribute(issue, userId);
+        response.CanViewFacility = await facilityService.FindById(userId, issue.Facility.Id) != null;
         return response;
     }
+
+    private async Task<bool> CanContribute(Issue issue, Guid userId) =>
+        issue.Filer?.Id == userId || issue.FiledBy?.User?.Id == userId
+            || await facilityService.IsOwnerOrManager(userId, issue.Facility.Id);
 
     [HttpPatch("{issueId:guid}/reopen")]
     [ProducesResponseType(typeof(IssueRes), 200)]

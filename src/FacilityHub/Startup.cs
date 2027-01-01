@@ -1,4 +1,4 @@
-﻿using System.Reflection;
+using System.Reflection;
 using System.Text;
 using System.Text.Json.Serialization;
 using Coravel;
@@ -83,11 +83,14 @@ public class Startup(IWebHostEnvironment environment)
         services.AddHostedService<DatabaseMigrationService>();
         services.AddScheduler();
         services.AddTransient<LeaseExpiryReminderService>();
+        services.AddTransient<MaintenanceScheduleRunner>();
+        services.AddScoped<MaintenanceScheduleService>();
 
         var config = TypeAdapterConfig.GlobalSettings;
         config.Scan(Assembly.GetExecutingAssembly());
         services.AddMapster();
 
+        services.AddScoped<IContractorService, ContractorService>();
         services.AddScoped<IDocumentService, DocumentService>();
         services.AddScoped<IEmailService>(services =>
             ProviderSelector.CreateEmailService(services.GetRequiredService<ILoggerFactory>()));
@@ -103,6 +106,10 @@ public class Startup(IWebHostEnvironment environment)
     {
         app.ApplicationServices.UseScheduler(scheduler =>
         {
+            scheduler.Schedule<MaintenanceScheduleRunner>()
+                .EveryMinute()
+                .PreventOverlapping(nameof(MaintenanceScheduleRunner))
+                .RunOnceAtStart();
             scheduler.Schedule<LeaseExpiryReminderService>()
                 .Daily()
                 .PreventOverlapping(nameof(LeaseExpiryReminderService))

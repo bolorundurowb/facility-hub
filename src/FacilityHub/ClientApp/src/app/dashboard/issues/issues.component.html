@@ -119,6 +119,7 @@
                     <a class="fh-code-link" [routerLink]="['/dashboard/issues', issue.id]">{{ issue.code }}</a>
                   </th>
                   <td>
+                    @if (issue.maintenanceScheduleId) { <div class="muted text-small">Planned maintenance</div> }
                     {{ issue.description | truncate: 60 : { trailingString: '...' } }}
                   </td>
                   <td>{{ issue.facilityName }} @if (issue.isBuildingWide) { <div class="muted text-small">Building-wide issue</div> }</td>
@@ -150,6 +151,7 @@
               </span>
               <span class="item-title">{{ issue.description }}</span>
               @if (issue.isBuildingWide) { <span class="muted text-small">Building-wide issue</span> }
+              @if (issue.maintenanceScheduleId) { <span class="muted text-small">Planned maintenance</span> }
               <span class="item-meta">{{ issue.facilityName }}@if (issue.location) {, {{ issue.location }}}</span>
               <span class="item-meta">{{ issue.filedAt | fhDate: true }}</span>
             </a>

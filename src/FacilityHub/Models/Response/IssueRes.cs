@@ -7,6 +7,9 @@ public class IssueRes
 {
     public Guid Id { get; set; }
 
+    public Guid? MaintenanceScheduleId { get; set; }
+    public DateOnly? MaintenanceDueDate { get; set; }
+
     public Guid? FacilityId { get; set; }
 
     public string? FacilityName { get; set; }

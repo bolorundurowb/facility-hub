@@ -77,6 +77,7 @@ public class IssueService(
     public async Task<Issue?> FindById(Guid userId, Guid issueId)
     {
         return await dbContext.Issues
+            .Include(x => x.MaintenanceSchedule)
             .Include(x => x.Facility)
             .ThenInclude(x => x.Owners)
             .Include(x => x.Facility)

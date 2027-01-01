@@ -96,6 +96,7 @@
       </div>
       <dl class="fh-detail-grid">
         <div><dt>Description</dt><dd>{{ issue.description }}</dd></div>
+        @if (issue.maintenanceScheduleId) { <div><dt>Planned maintenance</dt><dd>Due {{ issue.maintenanceDueDate | fhDate }}</dd></div> }
         <div><dt>Location</dt><dd>{{ issue.location }}</dd></div>
         <div><dt>Remedial action taken</dt><dd>{{ issue.remedialAction || 'None' }}</dd></div>
         <div><dt>Occurred</dt><dd>{{ issue.occurredAt | fhDate: true }}</dd></div>

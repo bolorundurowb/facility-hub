@@ -23,8 +23,9 @@ import {
   styleMap,
 } from '../../utils';
 import {
-  CreateFacilityUnitPayload, FacilityUnit, DocumentRes, DocumentType, IssueCategory, IssuePriority, IssueRes, LocationRes,
-  RenewTenancyPayload, RentDuePattern, RentPaymentPayload, SetRentPayload, TenancyPeriodRes, TenantRes
+  CreateFacilityUnitPayload, FacilityUnit,
+  DocumentRes, DocumentType, IssueCategory, IssuePriority, IssueRes, LocationRes,
+  MaintenanceSchedule, MaintenanceSchedulePayload, RenewTenancyPayload, RentDuePattern, RentPaymentPayload, SetRentPayload, TenancyPeriodRes, TenantRes
 } from '../../models';
 import { HttpEventType } from '@angular/common/http';
 import { FacilityInvitation } from '../../services/invitations.service';
@@ -138,6 +139,65 @@ export class FacilityDetailsComponent implements OnInit {
   issues: Array<IssueRes> = [];
   invitations: FacilityInvitation[] = [];
   invitationError?: string;
+  schedules: MaintenanceSchedule[] = [];
+  scheduleError?: string;
+  isManagingSchedule = false;
+  showScheduleForm = false;
+  scheduleToDelete?: MaintenanceSchedule;
+  scheduleFrequency = 1;
+  schedulePayload: MaintenanceSchedulePayload = this.emptySchedule();
+
+  private emptySchedule(): MaintenanceSchedulePayload {
+    return { taskName: '', category: IssueCategory.OTHER, priority: IssuePriority.MEDIUM, intervalMonths: 1, startDate: '' };
+  }
+
+  async loadSchedules() {
+    this.schedules = [];
+    this.scheduleError = undefined;
+    if (!this.canAdminister) {
+      return;
+    }
+    try {
+      this.schedules = await this.facilityService.getMaintenanceSchedules(this.facilityId!);
+    } catch (e) {
+      this.scheduleError = typeof e === 'string' ? e : 'Maintenance schedules could not be loaded.';
+    }
+  }
+
+  async createSchedule() {
+    this.isManagingSchedule = true;
+    try {
+      const payload = { ...this.schedulePayload, intervalMonths: this.scheduleFrequency || this.schedulePayload.intervalMonths };
+      await this.facilityService.createMaintenanceSchedule(this.facilityId!, payload);
+      this.showScheduleForm = false;
+      this.schedulePayload = this.emptySchedule();
+      this.scheduleFrequency = 1;
+      await this.loadSchedules();
+      this.notificationService.showSuccess('Maintenance schedule created');
+    } catch (e) {
+      this.notificationService.showError(e as string);
+    } finally {
+      this.isManagingSchedule = false;
+    }
+  }
+
+  async manageSchedule(schedule: MaintenanceSchedule, action: 'pause' | 'delete') {
+    this.isManagingSchedule = true;
+    try {
+      if (action === 'delete') {
+        await this.facilityService.deleteMaintenanceSchedule(this.facilityId!, schedule.id);
+      } else {
+        await this.facilityService.pauseMaintenanceSchedule(this.facilityId!, schedule.id, !schedule.isPaused);
+      }
+      this.scheduleToDelete = undefined;
+      await this.loadSchedules();
+      this.notificationService.showSuccess('Maintenance schedule updated');
+    } catch (e) {
+      this.notificationService.showError(e as string);
+    } finally {
+      this.isManagingSchedule = false;
+    }
+  }
   isLoadingInvitations = false;
   isManagingInvitation = false;
   invitationToRevoke?: FacilityInvitation;
@@ -222,6 +282,7 @@ export class FacilityDetailsComponent implements OnInit {
 
       this.facilityId = facilityId;
       await this.loadInvitations();
+      await this.loadSchedules();
     } catch (e: any) {
       this.facility = undefined;
       this.loadError = typeof e === 'string' ? e : 'The facility could not be loaded.';

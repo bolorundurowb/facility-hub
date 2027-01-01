@@ -66,6 +66,8 @@ export interface IssueRes extends RepairCosts {
   isBuildingWide?: boolean;
   canViewFacility?: boolean;
   canContribute?: boolean;
+  maintenanceScheduleId?: string;
+  maintenanceDueDate?: string;
   id: string;
   code: string;
   facilityId?: string;
@@ -193,4 +195,18 @@ export interface CreateFacilityUnitPayload {
   name: string;
   address?: string;
   location?: LocationRes;
+}
+
+export interface MaintenanceSchedulePayload {
+  taskName: string;
+  category: IssueCategory;
+  priority: IssuePriority;
+  intervalMonths: number;
+  startDate: string;
+}
+
+export interface MaintenanceSchedule extends MaintenanceSchedulePayload {
+  id: string;
+  nextDueDate: string;
+  isPaused: boolean;
 }
